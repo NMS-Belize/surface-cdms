@@ -1022,13 +1022,13 @@
                   </p>
                   <p>
                     Historical requests are limited to
-                    <strong>30 days per request</strong>
+                    <strong>6 months (180 days) per request</strong>
                     and processed in windows of up to 24 hours to avoid oversized retrievals.
                   </p>
                   <div class="lrgs-muted" style="color: rgb(245, 104, 104);">
                     Times entered in this page use
                     <strong>[[ timezoneName ]]</strong>
-                    (SURFACE's configured timezone; TIMEZONE_OFFSET setting: [[ timezoneOffset == null ? 'not configured' : timezoneOffset ]]). LRGS search criteria are converted to UTC.
+                    (SURFACE's configured timezone: [[ timezoneOffset == null ? 'not configured' : timezoneOffset ]]). LRGS search criteria are converted to UTC.
                   </div>
                 </div>
                 <div class="lrgs-panel lrgs-help-block">
@@ -1714,7 +1714,7 @@
                 </v-col>
               </v-row>
               <v-alert dense type="info">
-                A single historical request can cover up to 30 days. The server may not retain messages that old.
+                A single historical request can cover up to 6 months (180 days). The server may not retain messages that old.
               </v-alert>
             </div>
           </v-card-text>

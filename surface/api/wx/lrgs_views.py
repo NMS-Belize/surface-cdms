@@ -508,8 +508,8 @@ def lrgs_pull_create(request):
         elif mode == "historical":
             since = parse_user_datetime(data.get("from"), "Start date")
             until = parse_user_datetime(data.get("to"), "End date")
-            if since >= until or (until - since) > dt.timedelta(days=30):
-                raise ValueError("Choose a positive historical range of at most 30 days per request.")
+            if since >= until or (until - since) > dt.timedelta(days=183):
+                raise ValueError("Choose a positive historical range of at most 6 months (180 days) per request.")
             if until > timezone.now() + dt.timedelta(minutes=1):
                 raise ValueError("Historical end time cannot be in the future.")
         else:
