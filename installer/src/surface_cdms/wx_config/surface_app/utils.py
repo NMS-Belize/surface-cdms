@@ -292,47 +292,39 @@ def write_out_surface_variables(form):
     lrgs_input_username = str(form.cleaned_data["lrgs_user"]).strip()
     lrgs_input_password = str(form.cleaned_data["lrgs_password"]).strip()
 
-    enable_lrgs = bool(
-        lrgs_input_username
-        and lrgs_input_password
+    lrgs_client_path = os.path.join(
+        surface_repo_path,
+        "api",
+        "LrgsClient",
     )
 
-    surface_variables_dict["enable_lrgs"] = "true" if enable_lrgs else "false"
-
-    if enable_lrgs:
-        lrgs_client_path = os.path.join(
-            surface_repo_path,
-            "api",
-            "LrgsClient",
-        )
-
-        surface_variables_dict.update(
-            {
-                "LRGSClient_path": lrgs_client_path,
-                "lrgs_decj": os.path.join(
-                    lrgs_client_path,
-                    "bin",
-                    "decj",
-                ),
-                "lrgs_getDcpMessages": os.path.join(
-                    lrgs_client_path,
-                    "bin",
-                    "getDcpMessages",
-                ),
-                "lrgs_msgaccess": os.path.join(
-                    lrgs_client_path,
-                    "bin",
-                    "msgaccess",
-                ),
-                "lrgs_rtstat": os.path.join(
-                    lrgs_client_path,
-                    "bin",
-                    "rtstat",
-                ),
-                "lrgs_install_jar": lrgs_install_jar,
-                "lrgs_installation_script": lrgs_installation_script,
-            }
-        )
+    surface_variables_dict.update(
+        {
+            "LRGSClient_path": lrgs_client_path,
+            "lrgs_decj": os.path.join(
+                lrgs_client_path,
+                "bin",
+                "decj",
+            ),
+            "lrgs_getDcpMessages": os.path.join(
+                lrgs_client_path,
+                "bin",
+                "getDcpMessages",
+            ),
+            "lrgs_msgaccess": os.path.join(
+                lrgs_client_path,
+                "bin",
+                "msgaccess",
+            ),
+            "lrgs_rtstat": os.path.join(
+                lrgs_client_path,
+                "bin",
+                "rtstat",
+            ),
+            "lrgs_install_jar": lrgs_install_jar,
+            "lrgs_installation_script": lrgs_installation_script,
+        }
+    )
 
 
     # ------------------------------------------------------------------
