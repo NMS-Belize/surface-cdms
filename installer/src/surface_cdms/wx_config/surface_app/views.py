@@ -40,7 +40,7 @@ def configure_surface(request):
     else:
         return redirect(reverse('wx_configuration')) # redirecting to the home page
 
-    # processt he completed form
+    # process the completed form
     if request.method == 'POST':
         form = SurfaceConfigurationForm(request.POST)
         # Process the form data
@@ -60,13 +60,8 @@ def configure_surface(request):
         # to display the form for non POST requests
         form = SurfaceConfigurationForm() # form
 
-    # Get the current user's username
-    username = os.getlogin()
-    # Retrieve the home directory for the current user
-    home_directory = pwd.getpwnam(username).pw_dir
-
-    # users home directory to preload into surface_repo_path
-    user_home_dir = home_directory
+    # Preload the home directory of the account running Django.
+    user_home_dir = pwd.getpwuid(os.geteuid()).pw_dir
 
     return render(request, 'surface_app/configuration.html', {'form': form, 'user_home_dir': user_home_dir, 'install_type':  install_type.install_type, })
 
@@ -133,6 +128,7 @@ def gen_db_pwd(request):
 
     pwd = generate_env_safe_secret(32)
     return JsonResponse({"pwd": pwd})
+
 
 # retrieve country details
 def retr_country_details(request):

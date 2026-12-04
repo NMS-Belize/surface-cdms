@@ -122,7 +122,6 @@ GOTCHAS / REMINDERS
 - Downloads:
     * use read for safe exports
     * use write if the export is sensitive or "generates" data
-- manage-permissions should remain superuser-only unless explicitly designed otherwise.
 
 -------------------------------------------------------------------------------
 ENDPOINT → PARENT PAGE PERMISSION MAP
@@ -197,6 +196,47 @@ ENDPOINT_PARENT_PAGE = {
     #   data-inventory (GET page)
     # Helpers:
     #   Uses various api endpoint to retrieve and display data
+
+
+    # -------------------------------------------------------------------------
+    # FTP Ingestion Page (ftp-ingestion)
+    # -------------------------------------------------------------------------
+    # Page:
+    #   ftp-ingestion (GET page)
+    "ftp-ingestion-servers": ("ftp-ingestion", "write"),
+    "ftp-ingestion-server-test": ("ftp-ingestion", "write"),
+    "ftp-ingestion-server-detail": ("ftp-ingestion", "delete"),
+    "ftp-ingestion-server-delete-preview": ("ftp-ingestion", "delete"),
+    "ftp-ingestion-jobs": ("ftp-ingestion", "write"),
+    "ftp-ingestion-job-detail": ("ftp-ingestion", "delete"),
+    "ftp-ingestion-references": ("ftp-ingestion", "read"),
+    "ftp-ingestion-files": ("ftp-ingestion", "read"),
+    "ftp-ingestion-file-availability": ("ftp-ingestion", "read"),
+    "ftp-ingestion-file-download": ("ftp-ingestion", "write"),
+
+    # -------------------------------------------------------------------------
+    # LRGS Config Page (ftp-ingestion)
+    # -------------------------------------------------------------------------
+    # Page:
+    #   lrgs-ingestion (GET page)
+    'lrgs-references': ('lrgs-ingestion', 'read'),
+    'lrgs-dcps-list': ('lrgs-ingestion', 'read'),
+    'lrgs-dcps-create': ('lrgs-ingestion', 'write'),
+    'lrgs-dcp-update': ('lrgs-ingestion', 'write'),
+    'lrgs-dcp-delete': ('lrgs-ingestion', 'delete'),
+    'lrgs-dcp-config': ('lrgs-ingestion', 'write'),
+    'lrgs-dcp-ssf-upload': ('lrgs-ingestion', 'write'),
+    'lrgs-associations-list': ('lrgs-ingestion', 'read'),
+    'lrgs-associations-create': ('lrgs-ingestion', 'write'),
+    'lrgs-association-update': ('lrgs-ingestion', 'write'),
+    'lrgs-association-delete': ('lrgs-ingestion', 'delete'),
+    'lrgs-messages-list': ('lrgs-ingestion', 'read'),
+    'lrgs-message-detail': ('lrgs-ingestion', 'read'),
+    'lrgs-settings-read': ('lrgs-ingestion', 'read'),
+    'lrgs-settings-update': ('lrgs-ingestion', 'write'),
+    'lrgs-pull-create': ('lrgs-ingestion', 'write'),
+    'lrgs-runs-list': ('lrgs-ingestion', 'read'),
+    'lrgs-run-detail': ('lrgs-ingestion', 'read'),
 
 
     # -------------------------------------------------------------------------
@@ -308,9 +348,10 @@ ENDPOINT_PARENT_PAGE = {
     # Page:
     #   quality-control (GET page)
     "get-qc-description": ("quality-control", "read"),
-    "get-update-quality-control": ("quality-control", "write"),
+    "get-quality-control": ("quality-control", "read"),
+    "update-quality-control": ("quality-control", "write"),
     "bulk-update-quality-control": ("quality-control", "write"),
-    "update-threshold-reference-station": ("quality-control", "write"),
+    "fill-missing-quality-control": ("quality-control", "write"),
 
 
     # -------------------------------------------------------------------------
@@ -352,6 +393,7 @@ ENDPOINT_PARENT_PAGE = {
     "persist-threshold-get": ("custom-threshold", "read"),
     "persist-threshold-update": ("custom-threshold", "write"),
     "persist-threshold-delete": ("custom-threshold", "delete"),
+    "update-threshold-reference-station": ("custom-threshold", "write"),
 
 
     # -------------------------------------------------------------------------
@@ -436,15 +478,21 @@ ENDPOINT_PARENT_PAGE = {
 
 
     # -------------------------------------------------------------------------
-    # Manage Permissions Page (manage-permissions)
+    # User Management Page (user-management)
     # -------------------------------------------------------------------------
     # Page:
-    #   manage-permissions (GET page)
-    "groups-info": ("manage-permissions", "read"),
-    "users-groups-info": ("manage-permissions", "read"),
-    "users-groups-update": ("manage-permissions", "write"),
-    "permission-pages-info": ("manage-permissions", "read"),
-    "group-page-access": ("manage-permissions", "write"),  # saving perms is write
+    #   user-management (GET page)
+    #
+    # API endpoints:
+    #   groups-info           - Retrieve available Django groups.
+    #   permission-pages-info - Retrieve available permission pages.
+    #   group-page-access     - View and update group page permissions.
+    # -------------------------------------------------------------------------
+
+    "groups-info": ("user-management", "read"),
+    "group-detail": ("user-management", "read"),
+    "group-page-access": ("user-management", "write"),
+    "permission-pages-info": ("user-management", "read"),
 
 
     # -------------------------------------------------------------------------

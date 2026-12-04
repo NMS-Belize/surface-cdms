@@ -9,11 +9,20 @@ import shutil
 import random
 import pyoscar
 import calendar
+from collections import defaultdict
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import wx.export_surface_oscar as exso
 from datetime import datetime as datetime_constructor
-from datetime import timezone, timedelta, date
+from datetime import timezone, timedelta, date, time as datetime_time
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from dateutil.relativedelta import relativedelta
 from django.utils.dateparse import parse_date
+from django.views.decorators.http import require_POST
+from itertools import islice
+
+from functools import wraps
+import time
+from time import perf_counter
 
 import matplotlib
 
@@ -25,6 +34,7 @@ from openpyxl import Workbook
 import tempfile
 import psycopg2
 import pytz
+from django.db.models import Q
 from wx.decorators import wx_permission_required, wx_mapped_permission_required
 from django.contrib import messages
 from django.core.files.base import ContentFile
@@ -54,6 +64,9 @@ from geopandas import geopandas
 from material import *
 from matplotlib.backends.backend_agg import FigureCanvasAgg as FigureCanvas
 from matplotlib.transforms import Bbox
+from matplotlib import cm, colors
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 from metpy.interpolate import interpolate_to_grid
 from pandas import json_normalize
 from rest_framework import viewsets, status, generics, views, permissions
@@ -64,6 +77,8 @@ from rest_framework.response import Response
 from slugify import slugify
 from celery.result import AsyncResult
 
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_GET, require_POST
 from tempestas_api import settings
 from wx import serializers, tasks
 from wx.decoders.hobo import read_file as read_file_hobo
@@ -72,26 +87,34 @@ from wx.decoders.weatherlink_json import read_file as read_file_weatherlink_json
 from wx.decoders.f2000 import validate_content as f2000_content_check
 from wx.decoders.f2000 import validate_structure as f2000_structure_check
 from wx.forms import StationForm
+
+from wx.permissions import user_can
 from wx.permissions import IsSuperUser
+
 from wx.models import AdministrativeRegion, StationFile, Decoder, QualityFlag, DataFile, DataFileStation, \
     DataFileVariable, StationImage, WMOStationType, WMORegion, WMOProgram, StationCommunication, CombineDataFile, \
     ManualStationDataFile, SynopTableConfiguration
 from wx.models import Country, Unit, Station, Variable, DataSource, StationVariable, StationDataFileStatus,\
     StationProfile, Document, Watershed, Interval, CountryISOCode, Wis2BoxPublish, Wis2PublishOffset, LocalWisCredentials, RegionalWisCredentials,  Wis2BoxPublishLogs, Crop, Soil
 from wx.utils import get_altitude, get_watershed, get_interpolation_image, parse_float_value, \
-    parse_int_value
+    parse_int_value, parse_bool_value, generate_expected_times
 from .utils import get_raw_data, get_station_raw_data
 from wx.models import MaintenanceReport, VisitType, Technician
 from django.views.decorators.http import require_http_methods
 from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from base64 import b64encode
 
 from wx.models import QualityFlag, WxPermissionPages, WxGroupPageAccess
-import time
 from wx.models import HighFrequencyData, MeasurementVariable
 from wx.tasks import fft_decompose, export_station_to_oscar, export_station_to_oscar_wigos, data_inventory_month_view, save_monthly_form, save_synop_form
 import math
 import numpy as np
+
+from wx.templatetags.wx_filters import (
+    has_any_feature_permission,
+    has_any_group_access,
+)
 
 from wx.models import Equipment, EquipmentType, EquipmentModel, Manufacturer, FundingSource, StationProfileEquipmentType
 from django.core.serializers import serialize
@@ -128,131 +151,64 @@ User = get_user_model()
 EPOCH = datetime_constructor(1970, 1, 1, tzinfo=timezone.utc)
 
 
-@csrf_exempt
-@wx_mapped_permission_required
-def ScheduleDataExport(request):
-    if request.method != 'POST':
-        return HttpResponse(status=405)
+def time_monitoring_query(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        start = perf_counter()
 
-    # access values from the response
-    json_body = json.loads(request.body)
-    station_ids = json_body['stations']  # array with station ids
+        try:
+            return func(*args, **kwargs)
+        finally:
+            duration = perf_counter() - start
 
-    data_source = json_body['source']  # could be either raw_data, hourly_summary, daily_summary, monthly_summary or yearly_summary
+            logger.info(
+                "MONITORING | %s | %.3fs | args=%s",
+                func.__name__,
+                duration,
+                args
+            )
 
-    start_date = json_body['start_datetime']  # in format %Y-%m-%d %H:%M:%S (tz naive, but in station timezone)
+    return wrapper
 
-    end_date = json_body['end_datetime']  # in format %Y-%m-%d %H:%M:%S (tz naive, but in station timezone)
+# ######################################################################################
+def parse_export_selection(body, source):
+    """Accept new selections and preserve the original flags for older clients."""
+    if source not in {"raw_data", "hourly_summary", "daily_summary", "monthly_summary", "yearly_summary"}:
+        raise ValueError("Invalid data source.")
+    mode = body.get("export_mode")
+    if source != "raw_data":
+        if mode not in (None, "summary"):
+            raise ValueError("Export selection filters are available for raw data only.")
+        return "summary", False, False
+    if mode is None:
+        aqc = body.get("aqc_checks", False)
+        mqc = body.get("mqc_checks", False)
+        if type(aqc) is not bool or type(mqc) is not bool:
+            raise ValueError("Legacy AQC/MQC settings must be booleans.")
+        return "legacy", aqc, mqc
+    if mode not in ("validated", "qc_good", "all"):
+        raise ValueError("Export selection must be validated, qc_good, or all.")
+    # MQC remains a legacy manual-flag setting; it is never a validation flag.
+    return mode, mode == "qc_good", False
 
-    variable_ids = json_body['variables']  # list of obj in format {id: Int, agg: Str}
 
-    aggregation = json_body['aggregation'] # sets which column in the db will be used when the source is a summary. 
+class DataExportView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
+    template_name = "wx/data_export.html"
 
-    displayUTC = json_body['displayUTC'] # determines whether an offset will be applied based on the truthines of displayUTC
+    def get_context_data(self, **kwargs):
+        context =  super().get_context_data(**kwargs)
 
-    aqc_checks = json_body['aqc_checks'] # determines whether the output should only consist of data which pass aqc checks
-    
-    mqc_checks = json_body['mqc_checks'] # determines whether the output should only consist of data which pass mqc checks
+        context['station_list'] = Station.objects.select_related('profile').exclude(is_reference=True)
+        context['variable_list'] = Variable.objects.select_related('unit').all()
 
-    # If source is raw_data, this will be set to none
-    if data_source == 'raw_data':
-        aggregation = None
+        context['station_profile_list'] = StationProfile.objects.all()
+        context['station_watershed_list'] = Watershed.objects.all()
+        context['station_admin_region_list'] = AdministrativeRegion.objects.all()
 
-    data_interval_seconds = None
-    if data_source == 'raw_data' and 'data_interval' in json_body:  # a number with the data interval in seconds. Only required for raw_data
-        data_interval_seconds = json_body['data_interval']
-    elif data_source == 'raw_data':
-        data_interval_seconds = 300
+        interval_list = Interval.objects.filter(seconds__gte=2).order_by('seconds') # exclude 1 second interval
+        context['interval_list'] = interval_list
 
-    created_data_file_ids = []
-
-    # format start and end date NOTE: START and END dates are all understood to be in UTC.
-    start_date_formatted = datetime.datetime.strptime(start_date, '%Y-%m-%d %H:%M:%S')
-    end_date_formatted = datetime.datetime.strptime(end_date, '%Y-%m-%d %H:%M:%S')
-
-    # Attach UTC timezone info
-    start_date_formatted = start_date_formatted.replace(tzinfo=datetime.timezone.utc)
-    end_date_formatted = end_date_formatted.replace(tzinfo=datetime.timezone.utc)
-
-    if start_date_formatted > end_date_formatted:
-        message = 'The initial date must be greater than final date.'
-        return JsonResponse(data={"message": message}, status=status.HTTP_400_BAD_REQUEST)
-
-    days_interval = (end_date_formatted - start_date_formatted).days
-
-    data_source_dict = {
-        "raw_data": "Raw Data",
-        "hourly_summary": "Hourly Summary",
-        "daily_summary": "Daily Summary",
-        "monthly_summary": "Monthly Summary",
-        "yearly_summary": "Yearly Summary",
-    }
-
-    data_source_description = data_source_dict[data_source]
-
-    prepared_by = None
-    if request.user.first_name and request.user.last_name:
-        prepared_by = f'{request.user.first_name} {request.user.last_name}'
-    else:
-        prepared_by = request.user.username
-
-    for station_id in station_ids:
-        if aggregation:
-            for agg in aggregation:
-                newfile = DataFile.objects.create(ready=False, 
-                                                  initial_date=start_date_formatted, 
-                                                  final_date=end_date_formatted,
-                                                  source=data_source_description, 
-                                                  prepared_by=prepared_by,
-                                                  interval_in_seconds=data_interval_seconds,
-                                                  aqc_checks = aqc_checks,
-                                                  mqc_checks = mqc_checks)
-                
-                DataFileStation.objects.create(datafile=newfile, station_id=station_id)
-
-                try:
-                    for variable_id in variable_ids:
-                        variable = Variable.objects.get(pk=variable_id)
-                        DataFileVariable.objects.create(datafile=newfile, variable=variable)
-
-                    tasks.export_data.delay(station_id, data_source, start_date, end_date, variable_ids, newfile.id, agg, aqc_checks, mqc_checks, displayUTC)
-                    created_data_file_ids.append(newfile.id)
-                except Exception as err:
-                    # if an error occuers udpate the datafile ready_at option whilst leaving ready = false
-                    # this shows that the operation failed
-                    # the function DataExportFiles users both "ready" and "ready_at to determin whether an error occured or not"
-                    # this prevents a possible error state from mascarading as a "processing" status
-
-                    newfile.ready_at = datetime.datetime.now(pytz.utc)
-        else:
-            newfile = DataFile.objects.create(ready=False, 
-                                              initial_date=start_date_formatted, 
-                                              final_date=end_date_formatted,
-                                              source=data_source_description, 
-                                              prepared_by=prepared_by,
-                                              interval_in_seconds=data_interval_seconds,
-                                              aqc_checks = aqc_checks,
-                                              mqc_checks = mqc_checks
-                                            )
-            
-            DataFileStation.objects.create(datafile=newfile, station_id=station_id)
-
-            try:
-                for variable_id in variable_ids:
-                    variable = Variable.objects.get(pk=variable_id)
-                    DataFileVariable.objects.create(datafile=newfile, variable=variable)
-
-                tasks.export_data.delay(station_id, data_source, start_date, end_date, variable_ids, newfile.id, aggregation, aqc_checks, mqc_checks, displayUTC)
-                created_data_file_ids.append(newfile.id)
-            except Exception as err:
-                # if an error occuers udpate the datafile ready_at option whilst leaving ready = false
-                # this shows that the operation failed
-                # the function DataExportFiles users both "ready" and "ready_at to determin whether an error occured or not
-                # this prevents a possible error state from mascarading as a "processing" status
-
-                newfile.ready_at = datetime.datetime.now(pytz.utc)
-
-    return JsonResponse({'data': created_data_file_ids}, status=status.HTTP_200_OK)
+        return context
 
 
 @api_view(('GET',))
@@ -284,6 +240,10 @@ def DataExportFiles(request):
             'status': file_status,
             'aqc_checks': df['aqc_checks'],
             'mqc_checks': df['mqc_checks'],
+            'export_mode': df['export_mode'],
+            'export_mode_label': tasks.describe_export_mode(
+                df['export_mode'], df['aqc_checks'], df['mqc_checks'], df['source']
+            ),
             'initial_date': df['initial_date'],
             'final_date': df['final_date'],
             'source': {'text': df['source'],
@@ -345,58 +305,53 @@ def DownloadDataFileXLSX(request):
 @csrf_exempt
 @wx_mapped_permission_required
 def CombineFilesXLSX(request):
-    # ensure that the request method is post
     if request.method != 'POST':
-        # else return the "method not allowed" error in response
         return HttpResponse(status=405)
-    
-    # processing the request
+
     try:
-        # ensuring that the start date and the end date are valid
         json_body = json.loads(request.body)
-        
-        # grabbing the start and the end date
-        start_date = json_body['start_datetime']  # in format %Y-%m-%d %H:%M:%S
-        end_date = json_body['end_datetime']  # in format %Y-%m-%d %H:%M:%S
 
-        # format start and end date NOTE: START and END dates are all understood to be in UTC.
-        start_date_utc = datetime.datetime.strptime(start_date, '%Y-%m-%d %H:%M:%S')
-        end_date_utc = datetime.datetime.strptime(end_date, '%Y-%m-%d %H:%M:%S')
+        start_date = json_body['start_datetime']
+        end_date = json_body['end_datetime']
+        data_source = json_body['source']
 
-        # Attach UTC timezone info
-        start_date_utc = start_date_utc.replace(tzinfo=datetime.timezone.utc)
-        end_date_utc = end_date_utc.replace(tzinfo=datetime.timezone.utc)
+        # UTC timestamps for raw/hourly exports.
+        # Station-local calendar labels for daily/monthly/yearly exports.
+        try:
+            start_boundary, end_boundary = tasks.parse_export_date_range(
+                data_source, start_date, end_date
+            )
+            start_date_formatted = tasks.export_metadata_datetime(start_boundary)
+            end_date_formatted = tasks.export_metadata_datetime(end_boundary)
+        except ValueError as exc:
+            return JsonResponse(
+                {"message": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
-        # ensuring that the start date and the end date are valid
-        if start_date_utc > end_date_utc:
-            message = 'The initial date must be greater than final date.'
-            return JsonResponse(data={"message": message}, status=status.HTTP_400_BAD_REQUEST)
+        station_ids = json_body['stations']
+        variable_ids = json_body['variables']
+        aggregation = json_body['aggregation']
+        displayUTC = json_body['displayUTC']
 
-        station_ids = json_body['stations']  # array with station ids
+        try:
+            export_mode, aqc_checks, mqc_checks = parse_export_selection(
+                json_body, data_source
+            )
+        except ValueError as exc:
+            return JsonResponse(
+                {"message": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
-        data_source = json_body['source']  # could be either raw_data, hourly_summary, daily_summary, monthly_summary or yearly_summary
-
-        variable_ids = json_body['variables']  # list of obj in format {id: Int, agg: Str}
-
-        aggregation = json_body['aggregation'] # sets which column in the db will be used when the source is a summary. 
-
-        displayUTC = json_body['displayUTC'] # determins wheter an offset will be applied based on the truthines of displayUTC
-
-        aqc_checks = json_body['aqc_checks'] # determines whether the output should only consist of data which pass aqc checks
-        
-        mqc_checks = json_body['mqc_checks'] # determines whether the output should only consist of data which pass mqc checks
-
-        # If source is raw_data, aggregation will be set to none
+        # Raw data does not use summary aggregation.
         if data_source == 'raw_data':
             aggregation = ""
 
         data_interval_seconds = None
-        if data_source == 'raw_data' and 'data_interval' in json_body:  # a number with the data interval in seconds. Only required for raw_data
-            data_interval_seconds = json_body['data_interval']
-        elif data_source == 'raw_data':
-            data_interval_seconds = 300
+        if data_source == 'raw_data':
+            data_interval_seconds = json_body.get('data_interval', 300)
 
-        prepared_by = None
         if request.user.first_name and request.user.last_name:
             prepared_by = f'{request.user.first_name} {request.user.last_name}'
         else:
@@ -409,37 +364,56 @@ def CombineFilesXLSX(request):
             "monthly_summary": "Monthly Summary",
             "yearly_summary": "Yearly Summary",
         }
-
         data_source_description = data_source_dict[data_source]
 
-        # converting the station_ids into a string to pass to the new entry
-        station_ids_string = ""
-        for x in station_ids:
-            station_ids_string += str(x) + "_"
+        station_ids_string = "".join(f"{station_id}_" for station_id in station_ids)
+        variable_ids_string = "".join(f"{variable_id}_" for variable_id in variable_ids)
 
-        # converting the variable_ids into a string to pass to the new entry
-        variable_ids_string = ""
-        for y in variable_ids:
-            variable_ids_string += str(y) + "_"
+        # DateTimeFields store UTC timestamps for raw/hourly exports.
+        # For calendar summaries, UTC-midnight values serve only as
+        # storage markers for the selected local calendar boundaries.
+        new_entry = CombineDataFile.objects.create(
+            ready=False,
+            initial_date=start_date_formatted,
+            final_date=end_date_formatted,
+            source=data_source_description,
+            prepared_by=prepared_by,
+            stations_ids=station_ids_string,
+            variable_ids=variable_ids_string,
+            aggregation="  ".join(aggregation).upper(),
+            aqc_checks=aqc_checks,
+            mqc_checks=mqc_checks,
+            export_mode=export_mode,
+        )
 
-        # add this file entry to the combine data file model
-        new_entry = CombineDataFile.objects.create(ready=False, 
-                                                   initial_date=start_date_utc, 
-                                                   final_date=end_date_utc,
-                                                   source=data_source_description, 
-                                                   prepared_by=prepared_by,
-                                                   stations_ids=station_ids_string, 
-                                                   variable_ids=variable_ids_string, 
-                                                   aggregation="  ".join(aggregation).upper(),                                                  
-                                                   aqc_checks=aqc_checks,
-                                                   mqc_checks=mqc_checks)
+        # Pass the original input strings to Celery.
+        # The task uses the same date parser and exclusive-end convention.
+        tasks.combine_xlsx_files.delay(
+            station_ids,
+            data_source,
+            start_date,
+            end_date,
+            variable_ids,
+            aggregation,
+            displayUTC,
+            data_interval_seconds,
+            prepared_by,
+            data_source_description,
+            aqc_checks,
+            mqc_checks,
+            new_entry.id,
+            export_mode=export_mode,
+        )
 
-        # send the MAIN task unto celery
-        combine_task = tasks.combine_xlsx_files.delay(station_ids, data_source, start_date, end_date, variable_ids, aggregation, displayUTC, data_interval_seconds, prepared_by, data_source_description, aqc_checks, mqc_checks, new_entry.id)
+        return JsonResponse(
+            {'data': new_entry.id},
+            status=status.HTTP_200_OK,
+        )
 
-        return JsonResponse({'data': new_entry.id}, status=status.HTTP_200_OK)
     except Exception as e:
-        logger.error(f'An error occured while attempting to schedule combine task. Error = {e}')
+        logger.error(
+            f'An error occurred while attempting to schedule combine task. Error = {e}'
+        )
         return JsonResponse({"error": str(e)}, status=500)
 
 
@@ -490,6 +464,10 @@ def combineDataExportFiles(request):
                 'station': current_station_names_list,
                 'aqc_checks': df['aqc_checks'],
                 'mqc_checks': df['mqc_checks'],
+                'export_mode': df['export_mode'],
+                'export_mode_label': tasks.describe_export_mode(
+                    df['export_mode'], df['aqc_checks'], df['mqc_checks'], df['source']
+                ),
                 'variables': variable_list,
                 'status': file_status,
                 'initial_date': df['initial_date'],
@@ -537,146 +515,352 @@ def DeleteDataFile(request):
     return JsonResponse({}, status=status.HTTP_200_OK)
 
 
-@wx_mapped_permission_required
-def GetInterpolationData(request):
-    params = {
-        'start_datetime': request.GET.get('start_datetime'),
-        'end_datetime': request.GET.get('end_datetime'),
-        'variable_id': request.GET.get('variable_id'),
-        'agg': request.GET.get('agg', 'instant'),
-        'source': request.GET.get('source', 'raw_data'),
-        'quality_flags': request.GET.get('quality_flags'),
-    }
-
-    task = tasks.fetch_interpolation_data_task.delay(**params)
-
-    return JsonResponse({"task_id": task.id})
-
-
-@wx_mapped_permission_required
-def GetInterpolationImage(request):
-
-    params = {
-        'start_datetime': request.GET.get('start_datetime', None),
-        'end_datetime': request.GET.get('end_datetime', None),
-        'variable_id': request.GET.get('variable_id', None),
-        'cmap': request.GET.get('cmap', 'Spectral_r'),
-        'hres': request.GET.get('hres', 0.01),
-        'minimum_neighbors': request.GET.get('minimum_neighbors', 1),
-        'search_radius': request.GET.get('search_radius', 0.7),
-        'agg': request.GET.get('agg', "instant"),
-        'source': request.GET.get('source', "raw_data"),
-        'vmin': request.GET.get('vmin', 0),
-        'vmax': request.GET.get('vmax', 30),
-        'quality_flags': request.GET.get('quality_flags', None),
-        'stands_llat': settings.SPATIAL_ANALYSIS_INITIAL_LATITUDE,
-        'stands_llon': settings.SPATIAL_ANALYSIS_INITIAL_LONGITUDE,
-        'stands_ulat': settings.SPATIAL_ANALYSIS_FINAL_LATITUDE,
-        'stands_ulon': settings.SPATIAL_ANALYSIS_FINAL_LONGITUDE,
-    }
-
-    task = tasks.fetch_interpolation_img_task.delay(**params)
-
-    return JsonResponse({"task_id": task.id})
-
-
-@wx_mapped_permission_required
-def GetColorMapBar(request):
-    start_datetime_req = request.GET.get('start_datetime', '')
-    end_datetime_req = request.GET.get('end_datetime', '')
-    variable_id = request.GET.get('variable_id', '')
-    cmap = request.GET.get('cmap', 'Spectral_r')
-    agg = request.GET.get('agg', "instant")
-    vmin = request.GET.get('vmin', 0)
-    vmax = request.GET.get('vmax', 30)
-
-    try:
-        start_datetime = pytz.UTC.localize(datetime.datetime.strptime(start_datetime_req, '%Y-%m-%dT%H:%M:%S.%fZ'))
-        end_datetime = pytz.UTC.localize(datetime.datetime.strptime(end_datetime_req, '%Y-%m-%dT%H:%M:%S.%fZ'))
-
-        start_datetime = start_datetime.astimezone(pytz.timezone(settings.TIMEZONE_NAME))
-        end_datetime = end_datetime.astimezone(pytz.timezone(settings.TIMEZONE_NAME))
-    except ValueError:
-        try:
-            start_datetime = pytz.UTC.localize(datetime.datetime.strptime(start_datetime_req, '%Y-%m-%d'))
-            end_datetime = pytz.UTC.localize(datetime.datetime.strptime(end_datetime_req, '%Y-%m-%d'))
-
-        except ValueError:
-            return JsonResponse({"message": "Invalid date format"}, status=status.HTTP_400_BAD_REQUEST)
-
-    with connection.cursor() as cursor:
-        cursor.execute("""
-            SELECT a.name,b.symbol
-            FROM wx_variable a INNER JOIN wx_unit b ON a.unit_id=b.id
-            WHERE a.id=%(variable_id)s
-            """,
-                       params={'variable_id': variable_id}
-                       )
-        variable = cursor.fetchone()
-
-    fig = plt.figure(figsize=(9, 1.5))
-    plt.imshow([[2]], origin='lower', cmap=cmap, vmin=vmin, vmax=vmax)
-    plt.gca().set_visible(False)
-    cax = plt.axes([0.1, 0.2, 0.8, 0.2])
-    title = variable[0] + ' (' + variable[1] + ') - ' + start_datetime.strftime("%d/%m/%Y %H:%M:%S")
-    if agg != 'instant':
-        title += ' to ' + end_datetime.strftime("%d/%m/%Y %H:%M:%S")
-        title += ' (' + agg + ')'
-    cax.set_title(title)
-    plt.colorbar(orientation='horizontal', cax=cax)
-
-    FigureCanvas(fig)
-    buf = io.BytesIO()
-    plt.savefig(buf, dpi='figure', format='png', transparent=True, bbox_inches='tight')
-    plt.close(fig)
-    response = HttpResponse(buf.getvalue(), content_type='image/png')
-
-    return response
-
 
 @csrf_exempt
 @wx_mapped_permission_required
-def InterpolatePostData(request):
+def ScheduleDataExport(request):
     if request.method != 'POST':
         return HttpResponse(status=405)
 
     json_body = json.loads(request.body)
 
-    params = {
-        'stands_llat': settings.SPATIAL_ANALYSIS_INITIAL_LATITUDE,
-        'stands_llon': settings.SPATIAL_ANALYSIS_INITIAL_LONGITUDE,
-        'stands_ulat': settings.SPATIAL_ANALYSIS_FINAL_LATITUDE,
-        'stands_ulon': settings.SPATIAL_ANALYSIS_FINAL_LONGITUDE,
-        'parameters': json_body['parameters'],
-        'vmin': json_body['vmin'],
-        'vmax': json_body['vmax'],
-        'json_body_data': json_body['data'],
+    station_ids = json_body['stations']
+    data_source = json_body['source']
+    start_date = json_body['start_datetime']
+    end_date = json_body['end_datetime']
+    variable_ids = json_body['variables']
+    aggregation = json_body['aggregation']
+    displayUTC = json_body['displayUTC']
+
+    try:
+        export_mode, aqc_checks, mqc_checks = parse_export_selection(
+            json_body, data_source
+        )
+    except ValueError as exc:
+        return JsonResponse(
+            {"message": str(exc)},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Raw data does not use summary aggregation.
+    if data_source == 'raw_data':
+        aggregation = None
+
+    data_interval_seconds = None
+    if data_source == 'raw_data':
+        data_interval_seconds = json_body.get('data_interval', 300)
+
+    # Parse and validate the selected date range.
+    # Raw/hourly: UTC timestamps.
+    # Daily/monthly/yearly: station-local calendar boundaries.
+    # All ranges are start-inclusive and end-exclusive.
+    try:
+        start_boundary, end_boundary = tasks.parse_export_date_range(
+            data_source, start_date, end_date
+        )
+    except ValueError as exc:
+        return JsonResponse(
+            {"message": str(exc)},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Store timestamps or calendar markers in the existing DateTimeFields.
+    start_date_formatted = tasks.export_metadata_datetime(start_boundary)
+    end_date_formatted = tasks.export_metadata_datetime(end_boundary)
+
+    data_source_dict = {
+        "raw_data": "Raw Data",
+        "hourly_summary": "Hourly Summary",
+        "daily_summary": "Daily Summary",
+        "monthly_summary": "Monthly Summary",
+        "yearly_summary": "Yearly Summary",
     }
 
-    task = tasks.fetch_mod_interpolation_img_task.delay(**params)
+    data_source_description = data_source_dict[data_source]
 
-    return JsonResponse({"task_id": task.id})
-    
+    if request.user.first_name and request.user.last_name:
+        prepared_by = f'{request.user.first_name} {request.user.last_name}'
+    else:
+        prepared_by = request.user.username
+
+    created_data_file_ids = []
+
+    for station_id in station_ids:
+
+        # Summary exports can request multiple aggregations.
+        # Raw-data exports create one file per station.
+        if aggregation:
+            for agg in aggregation:
+                newfile = DataFile.objects.create(
+                    ready=False,
+                    initial_date=start_date_formatted,
+                    final_date=end_date_formatted,
+                    source=data_source_description,
+                    prepared_by=prepared_by,
+                    interval_in_seconds=data_interval_seconds,
+                    aqc_checks=aqc_checks,
+                    mqc_checks=mqc_checks,
+                    export_mode=export_mode,
+                )
+
+                DataFileStation.objects.create(
+                    datafile=newfile,
+                    station_id=station_id,
+                )
+
+                try:
+                    for variable_id in variable_ids:
+                        variable = Variable.objects.get(pk=variable_id)
+                        DataFileVariable.objects.create(
+                            datafile=newfile,
+                            variable=variable,
+                        )
+
+                    tasks.export_data.delay(
+                        station_id,
+                        data_source,
+                        start_date,
+                        end_date,
+                        variable_ids,
+                        newfile.id,
+                        agg,
+                        aqc_checks,
+                        mqc_checks,
+                        displayUTC,
+                        export_mode=export_mode,
+                    )
+
+                    created_data_file_ids.append(newfile.id)
+
+                except Exception as err:
+                    # A failed scheduling operation must not remain Processing.
+                    newfile.ready_at = datetime.datetime.now(pytz.utc)
+                    newfile.save(update_fields=["ready_at"])
+
+                    logger.exception(
+                        f"Failed to schedule data export {newfile.id}: {err}"
+                    )
+
+        else:
+            newfile = DataFile.objects.create(
+                ready=False,
+                initial_date=start_date_formatted,
+                final_date=end_date_formatted,
+                source=data_source_description,
+                prepared_by=prepared_by,
+                interval_in_seconds=data_interval_seconds,
+                aqc_checks=aqc_checks,
+                mqc_checks=mqc_checks,
+                export_mode=export_mode,
+            )
+
+            DataFileStation.objects.create(
+                datafile=newfile,
+                station_id=station_id,
+            )
+
+            try:
+                for variable_id in variable_ids:
+                    variable = Variable.objects.get(pk=variable_id)
+                    DataFileVariable.objects.create(
+                        datafile=newfile,
+                        variable=variable,
+                    )
+
+                tasks.export_data.delay(
+                    station_id,
+                    data_source,
+                    start_date,
+                    end_date,
+                    variable_ids,
+                    newfile.id,
+                    aggregation,
+                    aqc_checks,
+                    mqc_checks,
+                    displayUTC,
+                    export_mode=export_mode,
+                )
+
+                created_data_file_ids.append(newfile.id)
+
+            except Exception as err:
+                # Mark the request as failed instead of leaving it Processing.
+                newfile.ready_at = datetime.datetime.now(pytz.utc)
+                newfile.save(update_fields=["ready_at"])
+
+                logger.exception(
+                    f"Failed to schedule data export {newfile.id}: {err}"
+                )
+
+    return JsonResponse(
+        {'data': created_data_file_ids},
+        status=status.HTTP_200_OK,
+    )
 
 
+# ######################################################################################
+from .spatial_analysis_helpers import (
+    clean_custom_points,
+    configured_bounds,
+    parse_analysis_request,
+    validate_image_parameters,
+)
 
-class DataExportView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
-    template_name = "wx/data_export.html"
+# Keep your EXISTING imports of these SURFACE symbols in views.py:
+#   WxPermissionRequiredMixin, LoginRequiredMixin,
+#   wx_mapped_permission_required, QualityFlag
+
+
+class SpatialAnalysisView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
+    template_name = "wx/spatial_analysis.html"
 
     def get_context_data(self, **kwargs):
-        context =  super().get_context_data(**kwargs)
-
-        context['station_list'] = Station.objects.select_related('profile').exclude(is_reference=True)
-        context['variable_list'] = Variable.objects.select_related('unit').all()
-
-        context['station_profile_list'] = StationProfile.objects.all()
-        context['station_watershed_list'] = Watershed.objects.all()
-        context['station_admin_region_list'] = AdministrativeRegion.objects.all()
-
-        interval_list = Interval.objects.filter(seconds__gte=2).order_by('seconds') # exclude 1 second interval
-        context['interval_list'] = interval_list
-
+        context = super().get_context_data(**kwargs)
+        context["quality_flags"] = QualityFlag.objects.exclude(pk=5) # exculding the 'missing' qc flag which has an id of 5
         return context
+
+
+def _spatial_bad_request(message):
+    return JsonResponse({"message": str(message)}, status=400)
+
+
+@require_GET
+@wx_mapped_permission_required
+def GetInterpolationData(request):
+    try:
+        params = parse_analysis_request(request.GET)
+    except ValueError as error:
+        return _spatial_bad_request(error)
+    task = tasks.fetch_interpolation_data_task.delay(**params)
+    return JsonResponse({"task_id": task.id})
+
+
+@require_GET
+@wx_mapped_permission_required
+def GetInterpolationImage(request):
+    try:
+        params = parse_analysis_request(request.GET)
+        bounds = configured_bounds()
+        image_params = validate_image_parameters(request.GET, bounds=bounds)
+    except ValueError as error:
+        return _spatial_bad_request(error)
+
+    task_params = dict(params)
+    task_params.update(image_params)
+    task_params.update({
+        "stands_llat": bounds["south"],
+        "stands_llon": bounds["west"],
+        "stands_ulat": bounds["north"],
+        "stands_ulon": bounds["east"],
+    })
+    task = tasks.fetch_interpolation_img_task.delay(**task_params)
+    return JsonResponse({"task_id": task.id})
+
+
+@require_GET
+@wx_mapped_permission_required
+def GetColorMapBar(request):
+    """Draw only the color scale; raw/hourly timestamps display local time."""
+    try:
+        params = parse_analysis_request(request.GET)
+        image_params = validate_image_parameters(request.GET)
+    except ValueError as error:
+        return _spatial_bad_request(error)
+
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT variable.name, unit.symbol
+            FROM wx_variable variable
+            LEFT JOIN wx_unit unit ON unit.id = variable.unit_id
+            WHERE variable.id = %s
+        """, [params["variable_id"]])
+        variable = cursor.fetchone()
+    if variable is None:
+        return JsonResponse({"message": "Variable not found."}, status=404)
+
+    def format_period(value):
+        if params["source"] in ("raw_data", "hourly"):
+            instant = datetime.datetime.fromisoformat(value)
+            return instant.astimezone(pytz.timezone(settings.TIMEZONE_NAME)).strftime("%d/%m/%Y %H:%M:%S")
+        # Summary dates are calendar labels, NOT UTC timestamps. Don't shift them.
+        return datetime.date.fromisoformat(value).strftime("%d/%m/%Y")
+
+    title = "{} ({}) - {}".format(
+        variable[0], variable[1] or "", format_period(params["start_datetime"])
+    )
+    if params["agg"] != "instant":
+        title += " to {} ({})".format(
+            format_period(params["end_datetime"]), params["agg"]
+        )
+
+    # Figure is created without pyplot's global state to avoid cross-request leaks.
+    fig = Figure(figsize=(9, 1.45))
+    FigureCanvasAgg(fig)
+    axis = fig.add_axes([0.10, 0.27, 0.80, 0.24])
+    scale = cm.ScalarMappable(
+        norm=colors.Normalize(vmin=image_params["vmin"], vmax=image_params["vmax"]),
+        cmap=cm.get_cmap(image_params["cmap"]),
+    )
+    fig.colorbar(scale, cax=axis, orientation="horizontal")
+    axis.set_title(title, fontsize=9, pad=12)
+    output = io.BytesIO()
+    try:
+        fig.savefig(output, format="png", transparent=True, dpi=110)
+        return HttpResponse(output.getvalue(), content_type="image/png")
+    finally:
+        output.close()
+        fig.clear()
+
+
+@csrf_protect  # Do not exempt a POST that accepts user-supplied grid data.
+@require_POST
+@wx_mapped_permission_required
+def InterpolatePostData(request):
+    """Validate edited/custom station points before starting an expensive task."""
+    if request.content_type != "application/json":
+        return _spatial_bad_request("Expected application/json request body.")
+    max_bytes = int(getattr(settings, "SPATIAL_ANALYSIS_MAX_POST_BYTES", 2000000))
+    if len(request.body) > max_bytes:
+        return JsonResponse({"message": "Request body is too large."}, status=413)
+    try:
+        body = json.loads(request.body)
+        if not isinstance(body, dict):
+            raise ValueError("Request body must be a JSON object.")
+        if not isinstance(body.get("parameters"), dict):
+            raise ValueError("parameters must be an object.")
+        if "data" not in body:
+            raise ValueError("data is required.")
+        bounds = configured_bounds()
+        image_params = validate_image_parameters({
+            **body["parameters"],
+            "vmin": body.get("vmin"),
+            "vmax": body.get("vmax"),
+        }, bounds=bounds)
+        points = clean_custom_points(body["data"])
+    except (ValueError, TypeError, json.JSONDecodeError) as error:
+        return _spatial_bad_request(error)
+
+    # Preserve the task's existing argument names and the {task_id: ...} response.
+    task_params = {
+        "stands_llat": bounds["south"],
+        "stands_llon": bounds["west"],
+        "stands_ulat": bounds["north"],
+        "stands_ulon": bounds["east"],
+        "parameters": {
+            "hres": image_params["hres"],
+            "minimum_neighbors": image_params["minimum_neighbors"],
+            "search_radius": image_params["search_radius"],
+            "cmap": image_params["cmap"],
+        },
+        "vmin": image_params["vmin"],
+        "vmax": image_params["vmax"],
+        "json_body_data": points,
+    }
+    task = tasks.fetch_mod_interpolation_img_task.delay(**task_params)
+    return JsonResponse({"task_id": task.id})
+
+
+# ######################################################################################
 
 
 # view to display manual upload page
@@ -987,7 +1171,7 @@ def UploadManualDataFile(request):
             data = json.loads(request.body)
 
             override_data = data.get('override_on_conflict')
-            is_manually_validated = data.get('is_manually_validated')
+            is_manually_reviewed = data.get('is_manually_reviewed')
             selected_decoder = data.get('selected_decoder')
 
             data_file_id_list=[] # holds ManualStationDataFile id's
@@ -1006,7 +1190,7 @@ def UploadManualDataFile(request):
                     # Check if it's a file
                     if os.path.isfile(source_path):
                         # create ManualStationDataFile object
-                        new_data_file = ManualStationDataFile.objects.create(file_name=filename, status_id=1, override_data_on_conflict=override_data, is_manually_validated=is_manually_validated)
+                        new_data_file = ManualStationDataFile.objects.create(file_name=filename, status_id=1, override_data_on_conflict=override_data, is_manually_reviewed=is_manually_reviewed)
 
                         destination_path = os.path.join(PROCESS_DIR, str(new_data_file.id) + ext) # create the destination path based on the file id
 
@@ -1073,7 +1257,7 @@ class StationMetadataViewSet(viewsets.ModelViewSet):
 
 class StationViewSet(viewsets.ModelViewSet):
     permission_classes = (IsAuthenticated,)
-    queryset = Station.objects.all()
+    queryset = Station.objects.exclude(is_reference=True)
 
     # queryset = Station.objects.all().select_related("country").order_by("name")
     # def put(self, request, *args, **kwargs):
@@ -1198,146 +1382,146 @@ def station_telemetry_data(request, date):
 
 
 def raw_data_list(request):
-    search_type = request.GET.get('search_type', None)
-    search_value = request.GET.get('search_value', None)
-    search_value2 = request.GET.get('search_value2', None)
+    search_type = request.GET.get('search_type')
+    search_value = request.GET.get('search_value')
+    search_value2 = request.GET.get('search_value2')
+
+    # The API accepts UTC timestamps (the trailing Z means UTC).
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
     search_date_start = request.GET.get(
         'search_date_start',
-        default=(datetime.datetime.now() - datetime.timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        (now_utc - datetime.timedelta(days=7)).strftime('%Y-%m-%dT%H:%M:%SZ')
     )
     search_date_end = request.GET.get(
         'search_date_end',
-        default=datetime.datetime.now().strftime('%Y-%m-%dT%H:%M:%SZ')
+        now_utc.strftime('%Y-%m-%dT%H:%M:%SZ')
     )
-    sql_string = ""
 
-    response = {
-        'results': [],
-        'messages': [],
-    }
+    if search_type not in ('variable', 'station', 'stationvariable'):
+        return JsonResponse(
+            {'message': 'Invalid search_type.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    if not search_value or (search_type == 'stationvariable' and not search_value2):
+        return JsonResponse(
+            {'message': 'Missing station or variable search parameter.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
     try:
         start_date = datetime.datetime.strptime(search_date_start, '%Y-%m-%dT%H:%M:%SZ')
         end_date = datetime.datetime.strptime(search_date_end, '%Y-%m-%dT%H:%M:%SZ')
-
     except ValueError:
-        message = 'Invalid date format. Expected YYYY-MM-DDTHH:MI:SSZ'
-        return JsonResponse(data={"message": message}, status=status.HTTP_400_BAD_REQUEST)
+        return JsonResponse(
+            {'message': 'Invalid date format. Expected YYYY-MM-DDTHH:MI:SSZ.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
-    delta = end_date - start_date
+    if end_date < start_date:
+        return JsonResponse(
+            {'message': 'End date must be on or after start date.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
-    if delta.days > 8:  # Restrict queries to max seven days
-        message = 'Interval between start date and end date is greater than one week.'
-        return JsonResponse(data={"message": message}, status=status.HTTP_400_BAD_REQUEST)
+    if end_date - start_date > datetime.timedelta(days=10):
+        return JsonResponse(
+            {'message': 'Interval between start and end date cannot exceed 9 days.'},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
-    if search_type in ['station', 'stationvariable']:
+    # The existing endpoint accepts a station code or a numeric station ID.
+    if search_type in ('station', 'stationvariable'):
         try:
             station = Station.objects.get(code=search_value)
-        except ObjectDoesNotExist:
-            station = Station.objects.get(pk=search_value)
-        finally:
-            search_value = station.id
+        except Station.DoesNotExist:
+            try:
+                station = Station.objects.get(pk=search_value)
+            except (Station.DoesNotExist, TypeError, ValueError):
+                return JsonResponse(
+                    {'message': 'Station not found.'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+        search_value = station.id
 
-    if search_type is not None and search_type == 'variable':
-        sql_string = """
-            SELECT station_id,
-                   variable_id,
-                   b.symbol,
-                   b.name,
-                   c.name,
-                   c.symbol,
-                   a.measured,
-                   a.datetime,
-                   q.symbol as quality_flag,
-                   b.variable_type,
-                   a.code
-            FROM raw_data a
-            JOIN wx_variable b ON a.variable_id=b.id
-            LEFT JOIN wx_unit c ON b.unit_id=c.id
-            JOIN wx_qualityflag q ON a.quality_flag=q.id
-        WHERE b.id = %s 
-          AND datetime >= %s 
-          AND datetime <= %s
-        """
+    # Effective measurement and QC precedence:
+    #   validated   -> consisted, validated_flag
+    #   unvalidated -> measured, quality_flag
+    # manual_flag is intentionally not used.
+    sql_string = """
+        SELECT
+            a.station_id,
+            a.variable_id,
+            b.symbol,
+            b.name,
+            c.name,
+            c.symbol,
+            CASE
+                WHEN a.is_validated IS TRUE THEN a.consisted
+                ELSE a.measured
+            END AS effective_value,
+            a.datetime,
+            q.symbol AS quality_flag,
+            b.variable_type,
+            a.code,
+            q.color AS flag_color
+        FROM raw_data a
+        JOIN wx_variable b ON a.variable_id = b.id
+        LEFT JOIN wx_unit c ON b.unit_id = c.id
+        LEFT JOIN wx_qualityflag q
+            ON q.id = CASE
+                WHEN a.is_validated IS TRUE THEN a.validated_flag
+                ELSE a.quality_flag
+            END
+        WHERE a.datetime >= %s AND a.datetime <= %s
+    """
+    params = [search_date_start, search_date_end]
 
-    if search_type is not None and search_type == 'station':
-        sql_string = """
-            SELECT station_id,
-                   variable_id,
-                   b.symbol,
-                   b.name,
-                   c.name,
-                   c.symbol,
-                   a.measured,
-                   a.datetime,
-                   q.symbol as quality_flag,
-                   b.variable_type,
-                   a.code
-            FROM raw_data a
-            JOIN wx_variable b ON a.variable_id=b.id
-            LEFT JOIN wx_unit c ON b.unit_id=c.id
-            JOIN wx_qualityflag q ON a.quality_flag=q.id
-            WHERE station_id=%s AND datetime >= %s AND datetime <= %s"""
+    if search_type == 'variable':
+        sql_string += ' AND a.variable_id = %s'
+        params.append(search_value)
+    else:
+        sql_string += ' AND a.station_id = %s'
+        params.append(search_value)
+        if search_type == 'stationvariable':
+            sql_string += ' AND a.variable_id = %s'
+            params.append(search_value2)
 
-    if search_type is not None and search_type == 'stationvariable':
-        sql_string = """
-            SELECT station_id,
-                   variable_id,
-                   b.symbol,
-                   b.name,
-                   c.name,
-                   c.symbol,
-                   a.measured,
-                   a.datetime,
-                   q.symbol as quality_flag,
-                   b.variable_type,
-                   a.code
-            FROM raw_data a
-            JOIN wx_variable b ON a.variable_id=b.id
-            LEFT JOIN wx_unit c ON b.unit_id=c.id
-            JOIN wx_qualityflag q ON a.quality_flag=q.id
-            WHERE station_id=%s AND variable_id=%s AND datetime >= %s AND datetime <= %s"""
+    sql_string += ' ORDER BY a.datetime'
 
-    if sql_string:
-        sql_string += " ORDER BY datetime"
+    response = {'results': [], 'messages': []}
+    with connection.cursor() as cursor:
+        cursor.execute(sql_string, params)
 
-        with connection.cursor() as cursor:
-
-            if search_type is not None and search_type == 'stationvariable':
-
-                cursor.execute(sql_string, [search_value, search_value2, search_date_start, search_date_end])
-
+        for row in cursor.fetchall():
+            # Code-type observations have historically used the separate code field.
+            if row[9] is not None and row[9].lower() == 'code':
+                value = row[10]
             else:
+                value = round(row[6], 2) if row[6] is not None else None
 
-                cursor.execute(sql_string, [search_value, search_date_start, search_date_end])
-
-            rows = cursor.fetchall()
-
-            for row in rows:
-
-                if row[9] is not None and row[9].lower() == 'code':
-                    value = row[10]
-                else:
-                    value = round(row[6], 2)
-
-                obj = {
-                    'station': row[0],
-                    'date': row[7],
-                    'value': value,
-                    'variable': {
-                        'symbol': row[2],
-                        'name': row[3],
-                        'unit_name': row[4],
-                        'unit_symbol': row[5]
-                    }
+            response['results'].append({
+                'station': row[0],
+                'date': row[7],
+                'value': value,
+                'quality_flag': row[8],
+                'flag_color': row[11],
+                'variable': {
+                    'symbol': row[2],
+                    'name': row[3],
+                    'unit_name': row[4],
+                    'unit_symbol': row[5]
                 }
+            })
 
-                response['results'].append(obj)
+    if response['results']:
+        return JsonResponse(response, status=status.HTTP_200_OK)
 
-            if response['results']:
-                return JsonResponse(response, status=status.HTTP_200_OK)
+    return JsonResponse(
+        {'message': 'No data found.'},
+        status=status.HTTP_404_NOT_FOUND
+    )
 
-    return JsonResponse(data={"message": "No data found."}, status=status.HTTP_404_NOT_FOUND)
 
 
 def hourly_summary_list(request):
@@ -2281,7 +2465,7 @@ class QualityFlagList(viewsets.ReadOnlyModelViewSet):
 
 
 @wx_mapped_permission_required
-def qc_list(request):
+def get_qc_list(request):
     if request.method == 'GET':
         station_id = request.GET.get('station_id', None)
         variable_id = request.GET.get('variable_id', None)
@@ -2307,9 +2491,9 @@ def qc_list(request):
             return JsonResponse({"message": "'Automatic' must be 'true' or 'false'."},
                                 status=status.HTTP_400_BAD_REQUEST)
 
-        # Automatic stations (AWS) → max 7 days
-        # Manual stations → max 30 days
-        limit_days = 7 if is_automatic == "true" else 30
+        # Automatic stations (AWS) → max 9 days
+        # Manual stations → max 33 days
+        limit_days = 9 if is_automatic == "true" else 33
 
         station_type = "Automatic" if is_automatic == "true" else "Manual"
 
@@ -2357,7 +2541,7 @@ def qc_list(request):
 
             # End date must not be before start date
             if end_dt < start_dt:
-                return JsonResponse({"message": "end date must be >= start date."},
+                return JsonResponse({"message": "end date must be greater than or equal to the start date."},
                                     status=status.HTTP_400_BAD_REQUEST)
 
             # Inclusive day count (e.g. Feb 1 → Feb 7 = 7 days, not 6)
@@ -2393,6 +2577,10 @@ def qc_list(request):
                             ,value.qc_range_quality_flag
                             ,value.qc_step_quality_flag
                             ,value.qc_persist_quality_flag
+                            ,value.proposed_value
+                            ,value.validated_flag
+                            ,value.validated_remarks
+                            ,value.is_validated
                         FROM raw_data as value
                         WHERE value.station_id=%s
                         AND value.variable_id=%s
@@ -2418,7 +2606,25 @@ def qc_list(request):
 
         return JsonResponse({"task_id": task.id})
 
+    return JsonResponse({'message': 'Only the GET method is allowed.'}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@wx_mapped_permission_required
+def update_qc_list(request):
     if request.method == "PATCH":
+
+        can_write = bool(has_any_feature_permission(request, "quality-control:write"))
+        if not can_write:
+            return JsonResponse(
+                {"message": "You do not have permission to save quality-control changes."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Compute this on the server; never read it from the request body.
+        can_validate = bool(
+            can_write and has_any_group_access(request, "5,7")
+        )
+
         station_id = request.GET.get("station_id")
         variable_id = request.GET.get("variable_id")
         req_datetime = request.GET.get("datetime")
@@ -2436,18 +2642,63 @@ def qc_list(request):
         try:
             station_id = int(station_id)
             variable_id = int(variable_id)
+
+            # variable id is < 0 and not <= because precipitation has an id of 0
+            if station_id <= 0 or variable_id < 0:
+                return JsonResponse(
+                    {"message": "Station Id and Variable Id must be positive integers."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             # expecting the a UTC datetime value
             req_datetime = datetime.datetime.strptime(req_datetime, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
         except ValueError:
             return JsonResponse({"message": "Invalid parameter type."},
                                 status=status.HTTP_400_BAD_REQUEST)
 
-        body = json.loads(request.body.decode("utf-8"))
+        # BODY JSON
+        try:
+            body = json.loads(request.body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JsonResponse(
+                {"message": "Invalid JSON body."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not isinstance(body, dict):
+            return JsonResponse(
+                {"message": "The request body must be a JSON object."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+
+        validation_fields = tasks.QC_VALIDATION_FIELDS.intersection(body)
+        if validation_fields and not can_validate:
+            return JsonResponse(
+                {"message": "You do not have permission to change validation fields."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if set(body) - tasks.ALLOWED_UPDATE_FIELDS:
+            return JsonResponse(
+                {"message": "Unsupported QC update fields."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        
         set_parts = []
         params = []
 
         updates = {}
 
+        # catch ValueError & TypeError rather than only ValueError for the "manual_flag", "validated_flag", "proposed_value", "consisted" feilds
+        for field in ("manual_flag", "validated_flag", "proposed_value", "consisted"):
+            if field in body and isinstance(body[field], bool):
+                return JsonResponse(
+                    {"message": f"{field} cannot be a boolean."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        # manual flag, proposed value & remarks options
         if "manual_flag" in body:
             try:
                 updates["manual_flag"] = parse_int_value(body["manual_flag"])
@@ -2455,30 +2706,94 @@ def qc_list(request):
                 return JsonResponse({"message": "Wrong manual flag value type."},
                                     status=status.HTTP_400_BAD_REQUEST)
 
-        if "consisted" in body:
+        if "proposed_value" in body:
             try:
-                updates["consisted"] = parse_float_value(body["consisted"])
+                updates["proposed_value"] = parse_float_value(body["proposed_value"])
             except ValueError:
-                return JsonResponse({"message": "Wrong consisted value type. Please enter a float value."},
+                return JsonResponse({"message": "Wrong proposed value value type. Please enter a float value."},
                                     status=status.HTTP_400_BAD_REQUEST)
 
         if "remarks" in body:
             updates["remarks"] = body["remarks"]
 
+        # validation options:
+        if "validated_flag" in body:
+            try:
+                updates["validated_flag"] = parse_int_value(body["validated_flag"])
+            except ValueError:
+                return JsonResponse({"message": "Wrong validated flag value type."},
+                                    status=status.HTTP_400_BAD_REQUEST)
+
+        if "consisted" in body:
+            try:
+                updates["consisted"] = parse_float_value(body["consisted"])
+            except ValueError:
+                return JsonResponse({"message": "Wrong validated value (consisted) value type. Please enter a float value."},
+                                    status=status.HTTP_400_BAD_REQUEST)
+
+        if "validated_remarks" in body:
+            updates["validated_remarks"] = body["validated_remarks"]
+
+        if "is_validated" in body:
+            if type(body["is_validated"]) is not bool:
+                return JsonResponse(
+                    {"message": "is_validated must be true or false."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            updates["is_validated"] = body["is_validated"]
+
+
+        if "validated_flag" in updates:
+            flag = updates["validated_flag"]
+            if flag is not None and (
+                type(flag) is not int or flag not in tasks.QC_VALIDATED_FLAG_IDS
+            ):
+                return JsonResponse(
+                    {"message": "Validated Flag must be Not Checked, Good, or Missing."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        for field in ("proposed_value", "consisted"):
+            if field in updates and updates[field] is not None:
+                if not math.isfinite(updates[field]):
+                    return JsonResponse(
+                        {"message": f"{field} must be a finite number."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+        for field in ("remarks", "validated_remarks"):
+            if field in updates and updates[field] is not None:
+                if not isinstance(updates[field], str) or len(updates[field]) > 120:
+                    return JsonResponse(
+                        {"message": f"{field} must be text of at most 120 characters."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                    
+        # Single view, after parsing manual_flag and before enqueueing:
+        flag = updates.get("manual_flag")
+        if flag is not None and not QualityFlag.objects.filter(pk=flag).exists():
+            return JsonResponse(
+                {"message": "Invalid manual flag."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # updates must be populated
         if not updates:
-            return JsonResponse({"message": "You must send 'manual_flag', 'consisted' or 'remarks' data to update."},
+            return JsonResponse({"message": "Send at least one QC field to update."},
                                 status=status.HTTP_400_BAD_REQUEST)
 
-        task = tasks.qc_manual_checks.delay(
+        task = tasks.qc_validation_save.delay(
             station_id=station_id,
             variable_id=variable_id,
             req_datetime=req_datetime.strftime("%Y-%m-%dT%H:%M:%SZ"),
             updates=updates,
+            can_validate=can_validate,
         )
 
         return JsonResponse({"task_id": task.id})
 
-    return JsonResponse({'message': 'Only the GET and PATCH methods is allowed.'}, status=status.HTTP_400_BAD_REQUEST)
+    return JsonResponse({'message': 'Only the PATCH method is allowed.'}, status=status.HTTP_400_BAD_REQUEST)
 
 
 @api_view(['GET'])
@@ -2568,11 +2883,97 @@ def get_qc_description(request):
     )
 
 
+@require_POST
+@wx_mapped_permission_required
+def qc_validate_fill_missing(request):
+    ALLOWED_INTERVALS = {60, 300, 600, 900, 1800, 3600}
+    
+    try:
+        data = json.loads(request.body)
+
+        station_id = data["station_id"]
+        variable_id = data["variable_id"]
+        interval = data["interval_seconds"]
+
+        # These are station-local naive datetimes.
+        start = datetime.datetime.strptime(
+            data["start_date"], "%Y-%m-%dT%H:%M:%S"
+        )
+        end = datetime.datetime.strptime(
+            data["end_date"], "%Y-%m-%dT%H:%M:%S"
+        )
+
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return JsonResponse(
+            {"message": "Invalid or missing request parameters."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if (
+        type(station_id) is not int
+        or type(variable_id) is not int
+        or station_id <= 0
+        or variable_id < 0
+        or type(interval) is not int
+        or interval not in ALLOWED_INTERVALS
+    ):
+        return JsonResponse(
+            {"message": "Invalid station, variable or interval."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if start >= end:
+        return JsonResponse(
+            {"message": "End date must be after start date."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    station = Station.objects.filter(pk=station_id).first()
+
+    if station is None:
+        return JsonResponse(
+            {"message": "Station not found."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    if not StationVariable.objects.filter(
+        station_id=station_id,
+        variable_id=variable_id,
+    ).exists():
+        return JsonResponse(
+            {"message": "Variable is not assigned to this station."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Pass strings to Celery rather than relying on datetime serialization.
+    # The station offset is also passed so the task does not need another DB lookup.
+    task = tasks.fill_missing_data.delay(
+        station_id,
+        variable_id,
+        start.isoformat(),
+        end.isoformat(),
+        interval,
+        station.utc_offset_minutes,
+    )
+
+    return JsonResponse(
+        {"task_id": task.id},
+        status=status.HTTP_200_OK,
+    )
+
+
 @wx_mapped_permission_required
 def qc_validate_bulk(request):
     if request.method != "PATCH":
         return JsonResponse({"message": "Only the PATCH method is allowed."},
                             status=status.HTTP_400_BAD_REQUEST)
+
+    can_write = bool(has_any_feature_permission(request, "quality-control:write"))
+    if not can_write:
+        return JsonResponse(
+            {"message": "You do not have permission to save quality-control changes."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
 
     # get station and variable ids and check them
     station_id = request.GET.get("station_id")
@@ -2588,6 +2989,12 @@ def qc_validate_bulk(request):
     try:
         station_id = int(station_id)
         variable_id = int(variable_id)
+
+        if station_id <= 0 or variable_id < 0:
+            return JsonResponse(
+                {"message": "Station Id and Variable Id must be positive integers."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
     except ValueError:
         return JsonResponse({"message": "Invalid Station Id or Variable Id."},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -2595,9 +3002,30 @@ def qc_validate_bulk(request):
     # Body JSON
     try:
         body = json.loads(request.body.decode("utf-8"))
-    except Exception:
-        return JsonResponse({"message": "Invalid JSON body."},
-                            status=status.HTTP_400_BAD_REQUEST)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse(
+            {"message": "Invalid JSON body."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not isinstance(body, dict):
+        return JsonResponse(
+            {"message": "The request body must be a JSON object."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+    if tasks.QC_VALIDATION_FIELDS.intersection(body):
+        return JsonResponse(
+            {"message": "Validation fields cannot be changed through Bulk Update."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if set(body) - {"manual_flag", "remarks", "datetime_list"}:
+        return JsonResponse(
+            {"message": "Unsupported bulk update fields."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     manual_flag = body.get("manual_flag")
     remarks = body.get("remarks", "")
@@ -2606,16 +3034,28 @@ def qc_validate_bulk(request):
     if manual_flag is None:
         return JsonResponse({"message": "'Manual Flag' cannot be null."},
                             status=status.HTTP_400_BAD_REQUEST)
+                            
     if datetime_list is None or not isinstance(datetime_list, list) or len(datetime_list) == 0:
         return JsonResponse({"message": "'Datetime List' must be a non-empty list."},
                             status=status.HTTP_400_BAD_REQUEST)
 
-    try:
-        manual_flag = int(manual_flag)
-        remarks = str(remarks)
-    except ValueError:
-        return JsonResponse({"message": "Invalid manual_flag or remarks."},
-                            status=status.HTTP_400_BAD_REQUEST)
+    if type(manual_flag) is not int:
+        return JsonResponse(
+            {"message": "manual_flag must be an integer."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not QualityFlag.objects.filter(pk=manual_flag).exists():
+        return JsonResponse(
+            {"message": "Invalid manual flag."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not isinstance(remarks, str) or len(remarks) > 120:
+        return JsonResponse(
+            {"message": "Remarks must be text of at most 120 characters."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
     req_datetime_list = []
 
@@ -2804,7 +3244,9 @@ class StationDetailView(LoginRequiredMixin, DetailView):
                 ),
         Fieldset('Instrumentation and Maintenance'),
         Fieldset('Observing Practices'),
-        Fieldset('Data Processing'),
+        Fieldset('Data Processing',
+                 Row('reference_station'),
+                ),
         Fieldset('Historical Events'),
         Fieldset('Other Metadata',
                  Row('hydrology_station_type', 'ground_water_province'),
@@ -3014,7 +3456,7 @@ class StationUpdate(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
                 #  Row(''),
                 ),
         Fieldset('Data Processing',
-                #  Row(''),
+                 Row('reference_station'),
                 ),
         Fieldset('Historical Events',
                 #  Row(''),
@@ -3035,39 +3477,6 @@ class StationUpdate(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
                  Row('casing_type', 'datum'),
                  Row('zone')
                  )
-    #     Fieldset('Editing station',
-    #              Row('latitude', 'longitude'),
-    #              Row('name', 'is_active'),
-    #              Row('alias_name', 'is_automatic'),
-    #              Row('code', 'profile'),
-    #              Row('wmo', 'organization'),
-    #              Row('wigos', 'observer'),
-    #              Row('begin_date', 'data_source'),
-    #              Row('end_date', 'communication_type')
-    #              ),
-    #     Fieldset('Other information',
-    #              Row('elevation', 'watershed'),
-    #              Row('country', 'region'),
-    #              Row('utc_offset_minutes', 'local_land_use'),
-    #              Row('soil_type', 'station_details'),
-    #              Row('site_description', 'alternative_names')
-    #              ),
-    #     Fieldset('Hydrology information',
-    #              Row('hydrology_station_type', 'ground_water_province'),
-    #              Row('existing_gauges', 'flow_direction_at_station'),
-    #              Row('flow_direction_above_station', 'flow_direction_below_station'),
-    #              Row('bank_full_stage', 'bridge_level'),
-    #              Row('temporary_benchmark', 'mean_sea_level'),
-    #              Row('river_code', 'river_course'),
-    #              Row('catchment_area_station', 'river_origin'),
-    #              Row('easting', 'northing'),
-    #              Row('river_outlet', 'river_length'),
-    #              Row('z', 'land_surface_elevation'),
-    #              Row('top_casing_land_surface', 'casing_diameter'),
-    #              Row('screen_length', 'depth_midpoint'),
-    #              Row('casing_type', 'datum'),
-    #              Row('zone')
-    #              )
         )
 
        
@@ -3327,301 +3736,155 @@ def MonthlyFormUpdate(request):
 @wx_mapped_permission_required
 def MonthlyFormDelete(request):
     """
-    Delete monthly capture data for one selected day.
+    Delete one or multiple monthly capture days in a single request.
 
-    IMPORTANT:
-    This delete is based on the station's local day, not exact datetime equality.
+    Backward compatible:
+        Old: POST .../delete/?station_id=1&date=2026-10&day=5
+             body: {"variable_ids": [10, 16]}
+        New: POST .../delete/?station_id=1&date=2026-10
+             body: {"days": [5, 6, 7], "variable_ids": [10, 16]}
 
-    Why?
-        raw_data.datetime is a full timestamp.
-        The monthly form shows one row per station-local day.
-        So deleting a row should delete all matching station/variable records
-        within that local day.
-
-    Performance notes:
-        - Uses datetime range filtering:
-              datetime >= day_start
-              datetime < day_end
-
-          This is faster than:
-              (datetime + offset)::date = local_date
-
-        - Does not use SELECT COUNT before DELETE.
-        - Does not use DELETE ... RETURNING.
-        - Uses cursor.rowcount to report how many rows were deleted.
+    Uses one database connection and transaction for all selected days.
+    Keeps the original date-range predicates for index/chunk pruning.
     """
+    from time import perf_counter
+    from contextlib import closing
 
-    request_date_str = request.GET.get('date')      # Expected format: YYYY-MM
-    day = request.GET.get('day')                    # Expected: 1-31 depending on month
+    started = perf_counter()
+    date_str = request.GET.get('date')
     station_id = request.GET.get('station_id')
-    variable_id_list = request.data.get('variable_ids')
+    variable_ids = request.data.get('variable_ids')
 
-    logger.info(
-        "MonthlyFormDelete called | date=%s | day=%s | station_id=%s | variable_ids=%s",
-        request_date_str,
-        day,
-        station_id,
-        variable_id_list,
-    )
+    # Accept the original single-day endpoint as well as the new batch payload.
+    raw_days = request.data.get('days')
+    if raw_days is None:
+        raw_day = request.GET.get('day')
+        raw_days = [raw_day] if raw_day is not None else None
 
-    # ---------------------------------------------------------------------
-    # 1. Basic request validation
-    # ---------------------------------------------------------------------
-    if not request_date_str or day is None or not station_id or variable_id_list is None:
-        message = "Invalid request. 'date', 'day', 'station_id', and 'variable_ids' must be provided."
-
-        logger.warning("MonthlyFormDelete validation failed | %s", message)
-
+    if not date_str or not station_id or raw_days is None or variable_ids is None:
         return JsonResponse(
-            {
-                "success": False,
-                "message": message,
-                "received": {
-                    "date": request_date_str,
-                    "day": day,
-                    "station_id": station_id,
-                    "variable_ids": variable_id_list,
-                },
-            },
-            status=status.HTTP_400_BAD_REQUEST
+            {'success': False, 'message': 'date, station_id, day/days and variable_ids are required.'},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # ---------------------------------------------------------------------
-    # 2. Parse selected month and selected day
-    # ---------------------------------------------------------------------
+    if not isinstance(raw_days, (list, tuple)) or not raw_days:
+        return JsonResponse(
+            {'success': False, 'message': 'days must be a nonempty list.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not isinstance(variable_ids, (list, tuple)):
+        return JsonResponse(
+            {'success': False, 'message': 'variable_ids must be a list.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     try:
-        month_start = datetime.datetime.strptime(request_date_str, '%Y-%m')
-        day = int(day)
-
-    except ValueError:
-        message = "Invalid date/day format. Expected date='YYYY-MM' and day as integer."
-
-        logger.warning(
-            "MonthlyFormDelete date parse failed | date=%s | day=%s",
-            request_date_str,
-            day,
-        )
-
+        month_start = datetime.datetime.strptime(date_str, '%Y-%m')
+        station_pk = int(station_id)
+        days = sorted({int(value) for value in raw_days})
+        selected_variable_ids = sorted({int(value) for value in variable_ids})
+    except (ValueError, TypeError):
         return JsonResponse(
-            {
-                "success": False,
-                "message": message,
-                "received": {
-                    "date": request_date_str,
-                    "day": day,
-                },
-            },
-            status=status.HTTP_400_BAD_REQUEST
+            {'success': False, 'message': 'Invalid date, station, day or variable ID.'},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Reject invalid dates like February 30.
     days_in_month = calendar.monthrange(month_start.year, month_start.month)[1]
-
-    if day < 1 or day > days_in_month:
-        message = f"Day must be between 1 and {days_in_month}. Received: {day}"
-
-        logger.warning("MonthlyFormDelete invalid day | %s", message)
-
+    if any(day < 1 or day > days_in_month for day in days):
         return JsonResponse(
-            {
-                "success": False,
-                "message": message,
-            },
-            status=status.HTTP_400_BAD_REQUEST
+            {'success': False, 'message': f'Days must be between 1 and {days_in_month}.'},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # ---------------------------------------------------------------------
-    # 3. Validate variable IDs
-    # ---------------------------------------------------------------------
     try:
-        variable_id_list = [int(v) for v in variable_id_list]
-
-    except (TypeError, ValueError):
-        message = "Invalid variable_ids. All variable IDs must be integers."
-
-        logger.warning(
-            "MonthlyFormDelete invalid variable_ids | variable_ids=%s",
-            variable_id_list,
-        )
-
-        return JsonResponse(
-            {
-                "success": False,
-                "message": message,
-                "received_variable_ids": variable_id_list,
-            },
-            status=status.HTTP_400_BAD_REQUEST
-        )
-
-    # ---------------------------------------------------------------------
-    # 4. Fetch station so we can use its UTC offset
-    # ---------------------------------------------------------------------
-    try:
-        station = Station.objects.get(id=station_id)
-
+        station = Station.objects.get(id=station_pk)
     except Station.DoesNotExist:
-        message = "Station not found"
-
-        logger.warning(
-            "MonthlyFormDelete station not found | station_id=%s",
-            station_id,
-        )
-
         return JsonResponse(
-            {
-                "success": False,
-                "message": message,
-                "station_id": station_id,
-            },
-            status=status.HTTP_400_BAD_REQUEST
+            {'success': False, 'message': 'Station not found.'},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # ---------------------------------------------------------------------
-    # 5. Build station-local day range
-    # ---------------------------------------------------------------------
-    datetime_offset = pytz.FixedOffset(station.utc_offset_minutes)
+    offset = pytz.FixedOffset(station.utc_offset_minutes)
+    day_ranges = []
+    for day in days:
+        local_day = month_start.replace(day=day)
+        day_start = offset.localize(local_day)
+        day_ranges.append((day, local_day.date(), day_start,
+                           day_start + datetime.timedelta(days=1)))
 
-    local_day = month_start.replace(
-        day=day,
-        hour=0,
-        minute=0,
-        second=0,
-        microsecond=0,
-    )
+    delete_sql = '''
+        DELETE FROM raw_data
+        WHERE station_id = %s
+          AND is_daily = TRUE
+          AND variable_id = ANY(%s)
+          AND datetime >= %s
+          AND datetime < %s
+    '''
 
-    # Example:
-    #   local_day = 2026-05-02 00:00
-    #   station offset = -360
-    #
-    #   day_start = 2026-05-02 00:00:00-06:00
-    #   day_end   = 2026-05-03 00:00:00-06:00
-    day_start = datetime_offset.localize(local_day)
-    day_end = day_start + datetime.timedelta(days=1)
+    summary_sql = '''
+        INSERT INTO wx_dailysummarytask
+            (station_id, date, created_at, updated_at)
+        SELECT %s, days.local_date, NOW(), NOW()
+        FROM UNNEST(%s::date[]) AS days(local_date)
+        ON CONFLICT DO NOTHING
+    '''
 
-    local_date = local_day.date()
-
-    logger.info(
-        "MonthlyFormDelete prepared | station_id=%s | station_offset=%s | local_date=%s | day_start=%s | day_end=%s | variable_ids=%s",
-        station_id,
-        station.utc_offset_minutes,
-        local_date,
-        day_start,
-        day_end,
-        variable_id_list,
-    )
-
-    queries = {
-        # Delete rows matching the selected station-local day.
-        #
-        # We intentionally do not use:
-        #   datetime = exact_datetime
-        #
-        # and we also avoid:
-        #   (datetime + offset)::date = local_date
-        #
-        # because this range version is much faster.
-        "delete_raw_data": """
-            DELETE FROM raw_data
-            WHERE station_id = %s
-              AND is_daily = TRUE
-              AND variable_id = ANY(%s)
-              AND datetime >= %s
-              AND datetime < %s
-        """,
-
-        # Queue daily summary recalculation for the selected local day.
-        "create_daily_summary": """
-            INSERT INTO wx_dailysummarytask (
-                station_id,
-                date,
-                created_at,
-                updated_at
-            )
-            VALUES (%s, %s, now(), now())
-            ON CONFLICT DO NOTHING
-        """,
-    }
-
-    response_payload = {
-        "success": True,
-        "message": "",
-        "station_id": station_id,
-        "station_offset_minutes": station.utc_offset_minutes,
-        "date": request_date_str,
-        "day": day,
-        "local_date": str(local_date),
-        "day_start": str(day_start),
-        "day_end": str(day_end),
-        "variable_ids": variable_id_list,
-        "deleted_rows": 0,
-    }
+    deleted_total = 0
+    deleted_by_day = {}
+    local_dates = []
 
     try:
-        with psycopg2.connect(settings.SURFACE_CONNECTION_STRING) as conn:
+        # Close the connection explicitly after commit/rollback.
+        with closing(psycopg2.connect(settings.SURFACE_CONNECTION_STRING)) as conn, conn:
             with conn.cursor() as cursor:
+                for day, local_date, day_start, day_end in day_ranges:
+                    cursor.execute(delete_sql, (
+                        station_pk, selected_variable_ids, day_start, day_end,
+                    ))
+                    count = cursor.rowcount
+                    deleted_total += count
+                    deleted_by_day[str(local_date)] = count
+                    local_dates.append(local_date)
 
-                # ---------------------------------------------------------
-                # Delete matching rows
-                # ---------------------------------------------------------
-                cursor.execute(
-                    queries["delete_raw_data"],
-                    [
-                        station_id,
-                        variable_id_list,
-                        day_start,
-                        day_end,
-                    ]
-                )
+                # One summary-task insertion for the selected dates.
+                # As in the original endpoint, selected dates are queued even
+                # when no rows matched the DELETE.
+                cursor.execute(summary_sql, (station_pk, local_dates))
 
-                deleted_count = cursor.rowcount
-                response_payload["deleted_rows"] = deleted_count
+            # psycopg2's connection context commits, or rolls back on failure.
 
-                if deleted_count > 0:
-                    response_payload["message"] = f"Deleted {deleted_count} database row(s)."
-                else:
-                    response_payload["message"] = "No matching database rows were deleted."
-
-                logger.info(
-                    "MonthlyFormDelete deleted rows | deleted_rows=%s | station_id=%s | local_date=%s | day_start=%s | day_end=%s | variable_ids=%s",
-                    deleted_count,
-                    station_id,
-                    local_date,
-                    day_start,
-                    day_end,
-                    variable_id_list,
-                )
-
-                # ---------------------------------------------------------
-                # Queue daily summary recalculation
-                # ---------------------------------------------------------
-                # This is queued even if deleted_count is 0.
-                # That is harmless and keeps behavior simple.
-                cursor.execute(
-                    queries["create_daily_summary"],
-                    [station_id, local_date]
-                )
-
-            conn.commit()
-
-    except Exception as e:
-        logger.error(
-            "MonthlyFormDelete failed | error=%s | debug=%s",
-            repr(e),
-            response_payload,
-        )
-
+    except Exception:
+        logger.exception('MonthlyFormDelete failed | station=%s | days=%s', station_pk, days)
         return JsonResponse(
-            {
-                "success": False,
-                "message": "Monthly delete failed",
-                "error": repr(e),
-                "debug": response_payload,
-            },
-            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            {'success': False, 'message': 'Monthly delete failed.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
-    return Response(response_payload, status=status.HTTP_200_OK)
+    elapsed = perf_counter() - started
+    logger.info(
+        'MonthlyFormDelete finished | station=%s | days=%d | deleted=%d | seconds=%.3f',
+        station_pk, len(days), deleted_total, elapsed,
+    )
 
+    # Preserve existing response fields for the legacy one-day caller.
+    single = day_ranges[0] if len(day_ranges) == 1 else None
+    return Response({
+        'success': True,
+        'message': f'Deleted {deleted_total} database row(s).' if deleted_total
+                   else 'No matching database rows were deleted.',
+        'station_id': station_pk,
+        'station_offset_minutes': station.utc_offset_minutes,
+        'date': date_str,
+        'day': single[0] if single else None,
+        'days': days,
+        'local_date': str(single[1]) if single else None,
+        'day_start': str(single[2]) if single else None,
+        'day_end': str(single[3]) if single else None,
+        'variable_ids': selected_variable_ids,
+        'deleted_rows': deleted_total,
+        'deleted_by_day': deleted_by_day,
+    }, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])
@@ -3653,6 +3916,8 @@ def monthly_capture_update_empty_col(request):
 
     because PostgreSQL/Timescale can use datetime indexes and chunk pruning.
     """
+
+    from contextlib import closing
 
     request_date_str = request.GET.get('date')      # Expected format: YYYY-MM
     station_id = request.GET.get('station_id')
@@ -3748,136 +4013,91 @@ def monthly_capture_update_empty_col(request):
         """,
 
         # Repair StationVariable.last_data_* using the latest remaining raw_data row.
-        "update_last_data_from_remaining_raw_data": """
+        # For each affected StationVariable, use one indexed lookup for the
+        # latest remaining observation; also clears fields if none remain.
+        "refresh_last_data": """
             WITH latest AS (
-                SELECT DISTINCT ON (station_id, variable_id)
-                    station_id,
-                    variable_id,
-                    measured,
-                    code,
-                    datetime
-                FROM raw_data
-                WHERE station_id = %s
-                  AND variable_id = ANY(%s)
-                ORDER BY station_id, variable_id, datetime DESC
+                SELECT
+                    sv.station_id,
+                    sv.variable_id,
+                    rd.datetime,
+                    rd.measured,
+                    rd.code
+                FROM wx_stationvariable AS sv
+                LEFT JOIN LATERAL (
+                    SELECT rd.datetime, rd.measured, rd.code
+                    FROM raw_data AS rd
+                    WHERE rd.station_id = sv.station_id
+                      AND rd.variable_id = sv.variable_id
+                    ORDER BY rd.datetime DESC
+                    LIMIT 1
+                ) AS rd ON TRUE
+                WHERE sv.station_id = %s
+                  AND sv.variable_id = ANY(%s)
             )
-            UPDATE wx_stationvariable sv
+            UPDATE wx_stationvariable AS sv
             SET last_data_datetime = latest.datetime,
                 last_data_value = latest.measured,
                 last_data_code = latest.code
             FROM latest
             WHERE sv.station_id = latest.station_id
               AND sv.variable_id = latest.variable_id
-        """,
-
-        # If no raw_data remains for a variable, clear last_data_*.
-        "clear_last_data_if_no_remaining_raw_data": """
-            UPDATE wx_stationvariable sv
-            SET last_data_datetime = NULL,
-                last_data_value = NULL,
-                last_data_code = NULL
-            WHERE sv.station_id = %s
-              AND sv.variable_id = ANY(%s)
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM raw_data rd
-                  WHERE rd.station_id = sv.station_id
-                    AND rd.variable_id = sv.variable_id
+              AND (
+                  sv.last_data_datetime IS DISTINCT FROM latest.datetime
+                  OR sv.last_data_value IS DISTINCT FROM latest.measured
+                  OR sv.last_data_code IS DISTINCT FROM latest.code
               )
         """
     }
+
+    # Validate every day before starting a transaction. The original code
+    # validated inside the transaction, which could commit earlier deletions
+    # if a later day had invalid input and returned a 400 response.
+    normalized_days = []
+    for day_key, variable_id_list in empty_cols_data.items():
+        try:
+            day = int(day_key)
+        except (TypeError, ValueError):
+            return JsonResponse(
+                {"success": False, "message": f"Invalid day value: {day_key}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if day < 1 or day > days_in_month:
+            return JsonResponse(
+                {"success": False, "message": f"Day must be between 1 and {days_in_month}. Received: {day}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not isinstance(variable_id_list, (list, tuple)):
+            return JsonResponse(
+                {"success": False, "message": f"variable_ids for day {day} must be a list."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not variable_id_list:
+            continue
+
+        try:
+            variable_id_list = [int(value) for value in variable_id_list]
+        except (TypeError, ValueError):
+            return JsonResponse(
+                {"success": False, "message": f"Invalid variable_ids for day {day}."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        local_day = month_start.replace(day=day)
+        day_start = datetime_offset.localize(local_day)
+        day_end = day_start + datetime.timedelta(days=1)
+        normalized_days.append((local_day.date(), variable_id_list, day_start, day_end))
 
     deleted_total = 0
     deleted_by_day = {}
 
     try:
-        with psycopg2.connect(settings.SURFACE_CONNECTION_STRING) as conn:
+        with closing(psycopg2.connect(settings.SURFACE_CONNECTION_STRING)) as conn, conn:
             with conn.cursor() as cursor:
-
-                # Loop through each day that had cleared cells.
-                for day_key, variable_id_list in empty_cols_data.items():
-
-                    # -----------------------------------------------------
-                    # 4. Validate day
-                    # -----------------------------------------------------
-                    try:
-                        day = int(day_key)
-                    except (TypeError, ValueError):
-                        return JsonResponse(
-                            {
-                                "success": False,
-                                "message": f"Invalid day value: {day_key}"
-                            },
-                            status=status.HTTP_400_BAD_REQUEST
-                        )
-
-                    if day < 1 or day > days_in_month:
-                        return JsonResponse(
-                            {
-                                "success": False,
-                                "message": f"Day must be between 1 and {days_in_month}. Received: {day}"
-                            },
-                            status=status.HTTP_400_BAD_REQUEST
-                        )
-
-                    # -----------------------------------------------------
-                    # 5. Validate variable IDs for this day
-                    # -----------------------------------------------------
-                    if variable_id_list is None:
-                        return JsonResponse(
-                            {
-                                "success": False,
-                                "message": f"variable_ids must be provided for day {day}."
-                            },
-                            status=status.HTTP_400_BAD_REQUEST
-                        )
-
-                    if not isinstance(variable_id_list, (list, tuple)):
-                        return JsonResponse(
-                            {
-                                "success": False,
-                                "message": f"variable_ids for day {day} must be a list."
-                            },
-                            status=status.HTTP_400_BAD_REQUEST
-                        )
-
-                    # Nothing was cleared for this day.
-                    if not variable_id_list:
-                        continue
-
-                    try:
-                        variable_id_list = [int(v) for v in variable_id_list]
-                    except (TypeError, ValueError):
-                        return JsonResponse(
-                            {
-                                "success": False,
-                                "message": f"Invalid variable_ids for day {day}. All variable IDs must be integers."
-                            },
-                            status=status.HTTP_400_BAD_REQUEST
-                        )
-
-                    # -----------------------------------------------------
-                    # 6. Build station-local day range
-                    # -----------------------------------------------------
-                    # Example:
-                    #   date=2026-05, day=2, station UTC offset=-360
-                    #
-                    #   day_start = 2026-05-02 00:00:00-06
-                    #   day_end   = 2026-05-03 00:00:00-06
-                    #
-                    # PostgreSQL can compare these directly to raw_data.datetime.
-                    local_day = month_start.replace(
-                        day=day,
-                        hour=0,
-                        minute=0,
-                        second=0,
-                        microsecond=0
-                    )
-
-                    day_start = datetime_offset.localize(local_day)
-                    day_end = day_start + datetime.timedelta(days=1)
-
-                    local_date = local_day.date()
+                for local_date, variable_id_list, day_start, day_end in normalized_days:
 
                     # -----------------------------------------------------
                     # 7. Find affected StationVariable rows before delete
@@ -3924,7 +4144,7 @@ def monthly_capture_update_empty_col(request):
                     # -----------------------------------------------------
                     # 9. Queue daily summary recalculation (only something was deleted)
                     # -----------------------------------------------------
-                    if deleted_count == 0:
+                    if deleted_count > 0:
                         cursor.execute(
                             queries["create_daily_summary"],
                             [station_id, local_date]
@@ -3935,12 +4155,7 @@ def monthly_capture_update_empty_col(request):
                     # -----------------------------------------------------
                     if affected_variable_ids:
                         cursor.execute(
-                            queries["update_last_data_from_remaining_raw_data"],
-                            [station_id, affected_variable_ids]
-                        )
-
-                        cursor.execute(
-                            queries["clear_last_data_if_no_remaining_raw_data"],
+                            queries["refresh_last_data"],
                             [station_id, affected_variable_ids]
                         )
 
@@ -3972,6 +4187,7 @@ def monthly_capture_update_empty_col(request):
         },
         status=status.HTTP_200_OK
     )
+
 
 
 
@@ -4657,11 +4873,6 @@ class VariableReportView(WxPermissionRequiredMixin, LoginRequiredMixin, Template
         context['station_list'] = Station.objects.exclude(is_reference=True)
 
         return context
-
-
-
-class ProductReportView(LoginRequiredMixin, TemplateView):
-    template_name = "wx/products/report.html"
 
 
 class ProductCompareView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
@@ -5628,7 +5839,17 @@ class customThresholdView(WxPermissionRequiredMixin, LoginRequiredMixin, Templat
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        context['station_list'] = Station.objects.select_related('profile').exclude(is_reference=True)
+        # context['station_list'] = Station.objects.select_related('profile').exclude(is_reference=True)
+
+        # use the code below if you only want to include the default reference station
+        # Explicitly forces station 0 (Default Reference Station) to be included, bypassing the reference check.
+        # context['station_list'] = Station.objects.select_related('profile').filter(
+        #     ~Q(is_reference=True) | Q(id=0)
+        # )
+
+        # Explicitly get all Stations to be included, bypassing the reference check.
+        context['station_list'] = Station.objects.select_related('profile')
+
         context['reference_station_list'] = Station.objects.filter(is_reference=True).order_by('name')
         context['station_profile_list'] = StationProfile.objects.all()
         context['station_watershed_list'] = Watershed.objects.all()
@@ -5647,7 +5868,8 @@ def copy_custom_thresholds(request):
         target_id = int(data["target_station_id"])
         overwrite = data.get("overwrite", False)
 
-        if source_id <= 0 or target_id <= 0:
+        # source is just set to "< 0"
+        if source_id < 0 or target_id <= 0:
             raise ValueError("Invalid station ID.")
 
         if not isinstance(overwrite, bool):
@@ -5676,11 +5898,12 @@ def copy_custom_thresholds(request):
         )
 
     # Keep automatic and manual configurations separate.
-    if source.is_automatic != target.is_automatic:
-        return JsonResponse(
-            {"detail": "Stations must be of the same type."},
-            status=400
-        )
+    if source.id != 0: # don't run the check below if copying from the SURFACE Default Reference
+        if source.is_automatic != target.is_automatic:
+            return JsonResponse(
+                {"detail": "Stations must be of the same type."},
+                status=400
+            )
 
     # Only copy variables configured at BOTH stations.
     source_variables = set(
@@ -5796,45 +6019,108 @@ class QualityControlView(WxPermissionRequiredMixin, LoginRequiredMixin, Template
 
 
 
-@csrf_exempt
-@wx_mapped_permission_required 
+"""
+SURFACE Yearly Average: monthly averages of EFFECTIVE QC-Good observations.
+"""
+@wx_mapped_permission_required
 def get_yearly_average(request):
-    begin_date = request.GET.get('begin_date', None)
-    end_date = request.GET.get('end_date', None)
-    station_id = request.GET.get('station_id', None)
-    variable_id = request.GET.get('variable_id', None)
+    """Return per-month averages of effectively QC-Good observations."""
+    if request.method != "GET":
+        return JsonResponse({"message": "Method not allowed."}, status=405)
 
-    sql_string = """
-        select avg(val.measured) as average, extract ('year' from month)::varchar as year, extract ('month' from month)::varchar as month, round(avg(val.measured)::decimal, 2)
-        from generate_series(date_trunc('year', date %s),date_trunc('year', date %s) + interval '1 year' - interval '1 day', interval '1 month')  month
-        left outer join raw_data as val on date_trunc('month', val.datetime) = date_trunc('month', month) and val.station_id = %s and val.variable_id = %s
-        group by month
-        order by month
+    begin_text = request.GET.get("begin_date")
+    end_text = request.GET.get("end_date")
+    station_text = request.GET.get("station_id")
+    variable_text = request.GET.get("variable_id")
+
+    if not all((begin_text, end_text, station_text, variable_text)):
+        return JsonResponse({"message": "Missing required parameters."}, status=400)
+
+    try:
+        begin_date = date.fromisoformat(begin_text)
+        end_date = date.fromisoformat(end_text)
+        station_id = int(station_text)
+        variable_id = int(variable_text)
+    except (TypeError, ValueError):
+        return JsonResponse({"message": "Invalid date, station or variable."}, status=400)
+
+    if station_id <= 0 or variable_id < 0:
+        return JsonResponse({"message": "Station and variable must be positive IDs."}, status=400)
+    if begin_date > end_date:
+        return JsonResponse({"message": "Start date must not exceed end date."}, status=400)
+    if end_date.year >= 9999:
+        return JsonResponse({"message": "End year is out of range."}, status=400)
+
+    # Maintain the original report behavior: dates select inclusive *years*,
+    # not partial first or last calendar years.
+    first_month = date(begin_date.year, 1, 1)
+    end_exclusive_month = date(end_date.year + 1, 1, 1)
+
+
+    sql = """
+        WITH months AS (
+            -- Generate every reporting month, including months without data.
+            SELECT generate_series(
+                %s::date,
+                %s::date - INTERVAL '1 month',
+                INTERVAL '1 month'
+            )::date AS month_start
+        ),
+        monthly_data AS (
+            SELECT
+                make_date(ms.year::int, ms.month::int, 1) AS month_start,
+
+                -- Use the already validated/QC-Good summary data.
+                -- Weight by record count rather than averaging averages.
+                ROUND(
+                    SUM(ms.sum_value)::numeric /
+                    NULLIF(SUM(ms.num_records), 0),
+                    2
+                ) AS average
+
+            FROM monthly_summary AS ms
+            WHERE ms.station_id = %s
+            AND ms.variable_id = %s
+            AND ms.year BETWEEN %s AND %s
+
+            GROUP BY ms.year, ms.month
+        )
+        SELECT
+            EXTRACT(YEAR FROM months.month_start)::int AS year,
+            EXTRACT(MONTH FROM months.month_start)::int AS month,
+            monthly_data.average
+
+        FROM months
+        LEFT JOIN monthly_data USING (month_start)
+
+        ORDER BY months.month_start;
     """
-    where_parameters = [begin_date, end_date, station_id, variable_id]
 
     with connection.cursor() as cursor:
-        cursor.execute(sql_string, where_parameters)
+        cursor.execute(
+            sql,
+            [
+                first_month,
+                end_exclusive_month,
+                station_id,
+                variable_id,
+                begin_date.year,
+                end_date.year,
+            ],
+        )
         rows = cursor.fetchall()
 
-        years = {}
-        for row in rows:
-            if row[1] not in years.keys():
-                years[row[1]] = {}
+    years = {}
+    for year, month, average in rows:
+        # Preserve string keys / string decimals as expected by the frontend.
+        # A null average means there were no eligible QC-Good readings.
+        years.setdefault(str(year), {})[str(month)] = (
+            str(average) if average is not None else None
+        )
 
-            if row[2] not in years[row[1]].keys():
-                years[row[1]][row[2]] = row[3]
+    return JsonResponse({"next": None, "results": years}, status=200)
 
-            years[row[1]][row[2]] = row[3]
-
-        if not years:
-            return JsonResponse({'message': 'No data found.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        return JsonResponse({'next': None, 'results': years}, safe=False, status=status.HTTP_200_OK)
-
-    return JsonResponse({'message': 'Missing parameters.'}, status=status.HTTP_400_BAD_REQUEST)
-
-
+    
 
 class YearlyAverageReport(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     template_name = 'wx/reports/yearly_average.html'
@@ -5856,6 +6142,7 @@ class StationVariableStationViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(variable__id=variable_id)
 
         return queryset
+
 
 def last24_summary_list(request):
     search_type = request.GET.get('search_type', None)
@@ -5937,45 +6224,127 @@ def last24_summary_list(request):
     return JsonResponse(data={"message": "No data found."}, status=status.HTTP_404_NOT_FOUND)
 
 
-def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_type, datetime_picked):
+# #########################################################################################################################
+# Shared period validation for the three Station Monitoring APIs.
+# Manual summaries use logical station-local dates; raw-data queries use UTC
+# boundaries derived from the selected station's offset where available.
+MONITORING_MANUAL_MAX_DAYS = 31
+
+
+def _monitoring_period(station_type, time_type, date_picked=None,
+                       start_date=None, end_date=None, retrieval_days=1,
+                       station_offset_minutes=None):
+    if station_type not in ('automatic', 'manual'):
+        raise ValueError('Invalid station type.')
+
+    surface_zone = pytz.timezone(settings.TIMEZONE_NAME)
+
+    if station_type == 'manual':
+        if time_type not in ('Last 31 days', 'Pick a range'):
+            raise ValueError('Invalid Manual reporting period.')
+
+        if time_type == 'Last 31 days':
+            # Today is determined in SURFACE's configured timezone, not the
+            # browser timezone; both endpoints use these identical dates.
+            ending = datetime.datetime.now(pytz.UTC).astimezone(surface_zone).date()
+            starting = ending - datetime.timedelta(days=30)
+        else:
+            try:
+                starting = datetime.datetime.strptime(start_date, '%Y-%m-%d').date()
+                ending = datetime.datetime.strptime(end_date, '%Y-%m-%d').date()
+            except (TypeError, ValueError):
+                raise ValueError('Select valid start and end dates (YYYY-MM-DD).')
+
+        num_days = (ending - starting).days + 1
+        if not 1 <= num_days <= MONITORING_MANUAL_MAX_DAYS:
+            raise ValueError('Manual ranges must contain between 1 and 31 days, inclusive.')
+
+        # Each station's daily_summary.day is a *station-local* date. Use its
+        # stored fixed offset for station details and chart raw-data windows.
+        # The map uses SURFACE's timezone for its coarse cross-station window.
+        zone = (pytz.FixedOffset(int(station_offset_minutes))
+                if station_offset_minutes is not None else surface_zone)
+        start_local = zone.localize(datetime.datetime.combine(starting, datetime.time.min))
+        end_local = zone.localize(datetime.datetime.combine(
+            ending + datetime.timedelta(days=1), datetime.time.min))
+
+    else:
+        if time_type not in ('Last 24h', 'Pick a day'):
+            raise ValueError('Invalid Automatic reporting period.')
+
+        if time_type == 'Last 24h':
+            try:
+                days = int(retrieval_days or 1)
+            except (TypeError, ValueError):
+                raise ValueError('Invalid history length.')
+            if not 1 <= days <= 31:
+                raise ValueError('History length must be between 1 and 31 days.')
+            end_utc = datetime.datetime.now(pytz.UTC)
+            start_utc = end_utc - datetime.timedelta(days=days)
+            return {
+                'start_utc': start_utc, 'end_utc': end_utc,
+                'start_date': None, 'end_date': None, 'days': days,
+            }
+
+        try:
+            ending = datetime.datetime.strptime(date_picked, '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            raise ValueError('Select a valid reporting date (YYYY-MM-DD).')
+        try:
+            days = int(retrieval_days or 1)
+        except (TypeError, ValueError):
+            raise ValueError('Invalid history length.')
+        if not 1 <= days <= 31:
+            raise ValueError('History length must be between 1 and 31 days.')
+        starting = ending - datetime.timedelta(days=days - 1)
+        zone = surface_zone
+        start_local = zone.localize(datetime.datetime.combine(starting, datetime.time.min))
+        end_local = zone.localize(datetime.datetime.combine(
+            ending + datetime.timedelta(days=1), datetime.time.min))
+        num_days = days
+
+    return {
+        'start_utc': start_local.astimezone(pytz.UTC),
+        'end_utc': end_local.astimezone(pytz.UTC),
+        'start_date': starting, 'end_date': ending, 'days': num_days,
+    }
+
+
+def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_type,
+                                    datetime_picked, station_type='automatic',
+                                    start_date=None, end_date=None):
     station = Station.objects.get(id=station_id)
     variable = Variable.objects.get(id=variable_id)
 
-    # Last 24h is handled in UTC.
-    # Pick-a-day is based on the configured SURFACE timezone.
-    if time_type == 'Last 24h':
-        chart_timezone = pytz.UTC
-        timezone_name = 'UTC'
-        chart_time_label = 'UTC calendar days'
-    else:
-        chart_timezone = pytz.timezone(settings.TIMEZONE_NAME)
+    if station_type == 'manual':
+        # Use the requested range, not the Automatic chart's seven-day history.
+        period = _monitoring_period(station_type, time_type,
+                                    start_date=start_date, end_date=end_date,
+                                    station_offset_minutes=station.utc_offset_minutes)
+        chart_start_date = period['start_date']
+        chart_end_date = period['end_date']
+        query_start_datetime = period['start_utc']
+        query_end_datetime = period['end_utc']
         timezone_name = settings.TIMEZONE_NAME
-        chart_time_label = 'SURFACE local calendar days'
-
-    # Convert datetime_picked into the timezone whose calendar dates
-    # should be displayed/grouped on the chart.
-    datetime_picked_local = datetime_picked.astimezone(chart_timezone)
-
-    chart_end_date = datetime_picked_local.date()
-    chart_start_date = chart_end_date - datetime.timedelta(days=6)
-    chart_next_date = chart_end_date + datetime.timedelta(days=1)
-
-    # Build the actual datetime boundaries represented by those
-    # calendar dates, then convert them to UTC for comparison with
-    # timestamptz columns.
-    query_start_datetime = chart_timezone.localize(
-        datetime.datetime.combine(
-            chart_start_date,
-            datetime.time.min
-        )
-    ).astimezone(pytz.UTC)
-
-    query_end_datetime = chart_timezone.localize(
-        datetime.datetime.combine(
-            chart_next_date,
-            datetime.time.min
-        )
-    ).astimezone(pytz.UTC)
+        chart_time_label = 'Station-local reporting days'
+    else:
+        # Keep the existing seven-day Automatic chart behavior unchanged.
+        chart_timezone = (pytz.UTC if time_type == 'Last 24h'
+                          else pytz.timezone(settings.TIMEZONE_NAME))
+        timezone_name = ('UTC' if time_type == 'Last 24h'
+                         else settings.TIMEZONE_NAME)
+        chart_time_label = ('UTC calendar days' if time_type == 'Last 24h'
+                            else 'SURFACE local calendar days')
+        datetime_picked_local = datetime_picked.astimezone(chart_timezone)
+        chart_end_date = datetime_picked_local.date()
+        chart_start_date = chart_end_date - datetime.timedelta(days=6)
+        chart_next_date = chart_end_date + datetime.timedelta(days=1)
+        query_start_datetime = chart_timezone.localize(
+            datetime.datetime.combine(chart_start_date, datetime.time.min)
+        ).astimezone(pytz.UTC)
+        query_end_datetime = chart_timezone.localize(
+            datetime.datetime.combine(chart_next_date, datetime.time.min)
+        ).astimezone(pytz.UTC)
 
     date_start = str(chart_start_date)
     date_end = str(chart_end_date)
@@ -5988,10 +6357,64 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
         "timezone_name": timezone_name,
         "station_id": station_id,
         "variable_id": variable_id,
+        "station_offset_minutes": station.utc_offset_minutes,
     }
 
-    if data_type == 'Communication':
 
+    if data_type == 'Communication' and station_type == 'manual':
+        # One summary with num_records > 0 makes that reporting day complete.
+        # Missing days remain visible as 0% bars in the 31-day timeline.
+        query = """
+            WITH dates AS (
+                SELECT generate_series(
+                    %(chart_start_date)s::date,
+                    %(chart_end_date)s::date,
+                    INTERVAL '1 day'
+                )::date AS day
+            )
+            SELECT
+                dates.day,
+                CASE WHEN ds.num_records > 0 THEN 100 ELSE 0 END AS percentage
+            FROM dates
+            LEFT JOIN daily_summary AS ds
+              ON ds.day = dates.day
+             AND ds.station_id = %(station_id)s
+             AND ds.variable_id = %(variable_id)s
+            ORDER BY dates.day
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(query, query_params)
+            results = cursor.fetchall()
+
+        good_color = QualityFlag.objects.get(name='Good').color
+        bad_color = QualityFlag.objects.get(name='Bad').color
+        chart_options = {
+            'chart': {'type': 'column'},
+            'title': {'text': f'Daily Reporting - {date_start} to {date_end}'},
+            'subtitle': {
+                'text': f'{station.name} {station.code} - {variable.name} '
+                        '(Station-local reporting days)'
+            },
+            'xAxis': {'categories': [str(row[0]) for row in results]},
+            'yAxis': {'title': {'text': 'Reporting completeness (%)'},
+                      'min': 0, 'max': 100, 'tickInterval': 20},
+            'tooltip': {'pointFormat': 'Reported: <b>{point.y:.0f}%</b>'},
+            'series': [{
+                'name': 'Daily reporting',
+                'data': [{'y': row[1],
+                          'color': good_color if row[1] else bad_color}
+                         for row in results],
+                'showInLegend': False,
+            }],
+            'plotOptions': {'column': {'minPointLength': 4,
+                                      'pointPadding': 0.01,
+                                      'groupPadding': 0.05}},
+        }
+
+    elif data_type == 'Communication':
+
+        # hourly_summary contains QC-eligible data. This therefore counts
+        # hours with usable summaries, rather than proving data receipt.
         query = """
             WITH date_range AS (
                 SELECT
@@ -6008,9 +6431,7 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
                         datetime AT TIME ZONE %(timezone_name)s
                     )::date AS date,
 
-                    COUNT(
-                        DISTINCT date_trunc('hour', datetime)
-                    ) AS amount
+                    COUNT(*) AS amount
 
                 FROM hourly_summary
 
@@ -6121,6 +6542,7 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
             'suspicious': QualityFlag.objects.get(name='Suspicious').color,
             'bad': QualityFlag.objects.get(name='Bad').color,
             'not_checked': QualityFlag.objects.get(name='Not checked').color,
+            'missing': QualityFlag.objects.get(name='Missing').color,
         }
 
         query = """
@@ -6132,78 +6554,72 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
                         INTERVAL '1 day'
                     )::date AS date
             ),
-
-            hs AS (
+            record_flags AS (
                 SELECT
                     (
                         rd.datetime AT TIME ZONE %(timezone_name)s
                     )::date AS date,
-
-                    date_trunc(
-                        'hour',
-                        rd.datetime AT TIME ZONE %(timezone_name)s
-                    ) AS hour,
-
                     CASE
-                        WHEN COUNT(
-                            CASE WHEN name = 'Bad' THEN 1 END
-                        ) > 0
-                            THEN 'Bad'
-
-                        WHEN COUNT(
-                            CASE WHEN name = 'Suspicious' THEN 1 END
-                        ) > 0
-                            THEN 'Suspicious'
-
-                        WHEN COUNT(
-                            CASE WHEN name = 'Good' THEN 1 END
-                        ) > 0
-                            THEN 'Good'
-
+                        WHEN qf.name IN (
+                            'Good', 'Suspicious', 'Bad', 'Not checked', 'Missing'
+                        ) THEN qf.name
                         ELSE 'Not checked'
                     END AS quality_flag
-
                 FROM raw_data AS rd
 
-                LEFT JOIN wx_qualityflag qf
-                    ON COALESCE(rd.manual_flag, rd.quality_flag) = qf.id
-
+                -- Classify each reading independently. Multiple statuses in
+                -- the same hour each contribute their own reading counts.
+                LEFT JOIN wx_qualityflag AS qf
+                    ON qf.id = CASE
+                        WHEN rd.is_validated THEN rd.validated_flag
+                        WHEN NOT rd.is_validated THEN rd.quality_flag
+                        ELSE NULL
+                    END
                 WHERE rd.datetime >= %(query_start_datetime)s
                   AND rd.datetime < %(query_end_datetime)s
                   AND rd.station_id = %(station_id)s
                   AND rd.variable_id = %(variable_id)s
-
-                GROUP BY 1, 2
-                ORDER BY 1, 2
             )
-
             SELECT
                 date_range.date,
-
-                COUNT(
-                    CASE WHEN hs.quality_flag = 'Good' THEN 1 END
-                ) AS good,
-
-                COUNT(
-                    CASE WHEN hs.quality_flag = 'Suspicious' THEN 1 END
-                ) AS suspicious,
-
-                COUNT(
-                    CASE WHEN hs.quality_flag = 'Bad' THEN 1 END
-                ) AS bad,
-
-                COUNT(
-                    CASE WHEN hs.quality_flag = 'Not checked' THEN 1 END
-                ) AS not_checked
-
+                COUNT(CASE WHEN r.quality_flag = 'Good' THEN 1 END) AS good,
+                COUNT(CASE WHEN r.quality_flag = 'Suspicious' THEN 1 END) AS suspicious,
+                COUNT(CASE WHEN r.quality_flag = 'Bad' THEN 1 END) AS bad,
+                COUNT(CASE WHEN r.quality_flag = 'Not checked' THEN 1 END) AS not_checked,
+                COUNT(CASE WHEN r.quality_flag = 'Missing' THEN 1 END) AS missing
             FROM date_range
-
-            LEFT JOIN hs
-                ON date_range.date = hs.date
-
+            LEFT JOIN record_flags AS r
+                ON date_range.date = r.date
             GROUP BY date_range.date
             ORDER BY date_range.date
         """
+
+        if station_type == 'manual':
+            # The daily-summary task assigns midnight non-daily observations
+            # to the *previous* reporting date. Mirror that rule in this chart.
+            local_timestamp = (
+                "((rd.datetime AT TIME ZONE 'UTC') + "
+                "(%(station_offset_minutes)s * INTERVAL '1 minute'))"
+            )
+            local_reporting_day = (
+                "(CASE WHEN rd.is_daily THEN " + local_timestamp + "::date "
+                "WHEN " + local_timestamp + "::time = TIME '00:00:00' "
+                "THEN " + local_timestamp + "::date - 1 "
+                "ELSE " + local_timestamp + "::date END)"
+            )
+            query = query.replace(
+                '(\n                        rd.datetime AT TIME ZONE %(timezone_name)s\n                    )::date',
+                local_reporting_day
+            )
+            query = query.replace(
+                'rd.datetime >= %(query_start_datetime)s',
+                '((rd.is_daily AND rd.datetime >= %(query_start_datetime)s', 1
+            ).replace(
+                'AND rd.datetime < %(query_end_datetime)s',
+                'AND rd.datetime < %(query_end_datetime)s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %(query_start_datetime)s '
+                'AND rd.datetime <= %(query_end_datetime)s))', 1
+            )
 
         with connection.cursor() as cursor:
             cursor.execute(query, query_params)
@@ -6215,7 +6631,7 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
             data = [r[i + 1] for r in results]
 
             series.append({
-                'name': flag.capitalize(),
+                'name': flag.replace('_', ' ').capitalize(),
                 'data': data,
                 'color': flags[flag]
             })
@@ -6226,7 +6642,7 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
             },
             'title': {
                 'text': " ".join([
-                    'Amount of Flags -',
+                    'Readings by QC Status -',
                     date_start,
                     'to',
                     date_end
@@ -6244,64 +6660,164 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
                 'categories': [r[0] for r in results]
             },
             'yAxis': {
-                'title': None,
-                'categories': [str(i) + 'h' for i in range(25)],
-                'tickInterval': 2,
+                'title': {'text': 'Readings'},
+                'allowDecimals': False,
                 'min': 0,
-                'max': 24,
             },
             'series': series,
             'plotOptions': {
                 'column': {
-                    'minPointLength': 10,
+                    'minPointLength': 0,
                     'pointPadding': 0.01,
                     'groupPadding': 0.05
                 }
             }
         }
 
+    elif data_type == 'Validation':
+        query = """
+            WITH date_range AS (
+                SELECT generate_series(
+                    %(chart_start_date)s::date,
+                    %(chart_end_date)s::date,
+                    INTERVAL '1 day'
+                )::date AS date
+            ),
+            daily_counts AS (
+                SELECT
+                    (rd.datetime AT TIME ZONE %(timezone_name)s)::date AS date,
+                    COUNT(CASE WHEN rd.is_validated IS TRUE THEN 1 END) AS validated,
+                    COUNT(CASE WHEN rd.is_validated IS NOT TRUE THEN 1 END) AS unvalidated
+                FROM raw_data AS rd
+                WHERE rd.datetime >= %(query_start_datetime)s
+                  AND rd.datetime < %(query_end_datetime)s
+                  AND rd.station_id = %(station_id)s
+                  AND rd.variable_id = %(variable_id)s
+                GROUP BY 1
+            )
+            SELECT
+                date_range.date,
+                COALESCE(c.validated, 0) AS validated,
+                COALESCE(c.unvalidated, 0) AS unvalidated
+            FROM date_range
+            LEFT JOIN daily_counts AS c ON c.date = date_range.date
+            ORDER BY date_range.date
+        """
+
+        # Use the same validation-state definition as the station table.
+        # Empty days contribute zero readings, not one unvalidated LEFT JOIN row.
+        if station_type == 'manual':
+            # The daily-summary task assigns midnight non-daily observations
+            # to the *previous* reporting date. Mirror that rule in this chart.
+            local_timestamp = (
+                "((rd.datetime AT TIME ZONE 'UTC') + "
+                "(%(station_offset_minutes)s * INTERVAL '1 minute'))"
+            )
+            local_reporting_day = (
+                "(CASE WHEN rd.is_daily THEN " + local_timestamp + "::date "
+                "WHEN " + local_timestamp + "::time = TIME '00:00:00' "
+                "THEN " + local_timestamp + "::date - 1 "
+                "ELSE " + local_timestamp + "::date END)"
+            )
+            query = query.replace(
+                '(rd.datetime AT TIME ZONE %(timezone_name)s)::date',
+                local_reporting_day
+            )
+            query = query.replace(
+                'rd.datetime >= %(query_start_datetime)s',
+                '((rd.is_daily AND rd.datetime >= %(query_start_datetime)s', 1
+            ).replace(
+                'AND rd.datetime < %(query_end_datetime)s',
+                'AND rd.datetime < %(query_end_datetime)s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %(query_start_datetime)s '
+                'AND rd.datetime <= %(query_end_datetime)s))', 1
+            )
+
+        with connection.cursor() as cursor:
+            cursor.execute(query, query_params)
+            results = cursor.fetchall()
+
+        chart_options = {
+            'chart': {'type': 'column'},
+            'title': {
+                'text': f'Validation Counts - {date_start} to {date_end}'
+            },
+            'subtitle': {
+                'text': f'{station.name} {station.code} - {variable.name} ({chart_time_label})'
+            },
+            'xAxis': {'categories': [row[0] for row in results]},
+            'yAxis': {
+                'title': {'text': 'Readings'},
+                'allowDecimals': False,
+                'min': 0,
+            },
+            'series': [
+                {
+                    'name': 'Validated',
+                    'color': '#1976D2',
+                    'data': [row[1] for row in results],
+                },
+                {
+                    'name': 'Unvalidated',
+                    'color': '#78909C',
+                    'data': [row[2] for row in results],
+                },
+            ],
+            'tooltip': {'shared': True},
+            'plotOptions': {
+                'column': {
+                    'stacking': 'normal',
+                    'minPointLength': 0,
+                    'pointPadding': 0.01,
+                    'groupPadding': 0.05,
+                }
+            },
+        }
+
     return chart_options
 
 
-@require_http_methods(["GET"])   
-@wx_mapped_permission_required 
+@require_http_methods(["GET"])
+@wx_mapped_permission_required
 def get_stationsmonitoring_chart_data(request, station_id, variable_id):
+    station_type = request.GET.get('station_type', 'automatic')
     time_type = request.GET.get('time_type', 'Last 24h')
     data_type = request.GET.get('data_type', 'Communication')
-    date_picked = request.GET.get('date_picked', None)
+    date_picked = request.GET.get('date_picked')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
 
-    if time_type == 'Last 24h':
-        # Get the current time directly in UTC.
-        # This returns a timezone-aware datetime.
-        datetime_picked = datetime.datetime.now(pytz.UTC)
+    try:
+        station = Station.objects.get(pk=station_id)
+    except Station.DoesNotExist:
+        return JsonResponse({'message': 'Station not found.'}, status=404)
+    if station.is_automatic != (station_type == 'automatic') or station_type not in ('automatic', 'manual'):
+        return JsonResponse({'message': 'Station does not belong to the selected type.'}, status=400)
+    if data_type not in ('Communication', 'Quality Control', 'Validation'):
+        return JsonResponse({'message': 'Charts are unavailable for this monitoring view.'}, status=400)
 
-    else:
-        # Parse the user-selected date.
-        # At this point the datetime is naive and represents
-        # midnight in the SURFACE default timezone.
-        datetime_picked = datetime.datetime.strptime(
-            date_picked,
-            '%Y-%m-%d'
-        )
+    try:
+        _monitoring_period(station_type, time_type, date_picked,
+                           start_date, end_date,
+                           station_offset_minutes=(station.utc_offset_minutes
+                                                   if station_type == 'manual' else None))
+        if station_type == 'manual':
+            datetime_picked = datetime.datetime.now(pytz.UTC)
+        elif time_type == 'Last 24h':
+            datetime_picked = datetime.datetime.now(pytz.UTC)
+        else:
+            default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
+            datetime_picked = default_timezone.localize(
+                datetime.datetime.strptime(date_picked, '%Y-%m-%d')
+            ).astimezone(pytz.UTC)
+    except ValueError as exc:
+        return JsonResponse({'message': str(exc)}, status=400)
 
-        # Get the timezone configured in Django's TIMEZONE_NAME setting.
-        default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
-
-        # Tell Python that the selected datetime belongs to
-        # the application's default timezone.
-        datetime_picked = default_timezone.localize(datetime_picked)
-
-        # Convert that local datetime to UTC before sending it
-        # to PostgreSQL.
-        datetime_picked = datetime_picked.astimezone(pytz.UTC)
-
-    chart_data = query_stationsmonintoring_chart(station_id, variable_id, data_type, time_type, datetime_picked)
-
-    response = {
-        "chartOptions": chart_data
-    }
-
-    return JsonResponse(response, status=status.HTTP_200_OK)
+    chart_data = query_stationsmonintoring_chart(
+        station_id, variable_id, data_type, time_type, datetime_picked,
+        station_type=station_type, start_date=start_date, end_date=end_date
+    )
+    return JsonResponse({'chartOptions': chart_data}, status=status.HTTP_200_OK)
 
 
 def get_station_lastupdate(station_id):
@@ -6318,53 +6834,112 @@ def get_station_lastupdate(station_id):
     return lastupdate
 
 
-def query_stationsmonitoring_station(data_type, time_type, date_picked, station_id):
-    if time_type == 'Last 24h':
-        # True rolling 24-hour UTC window.
-        query_end = datetime.datetime.now(pytz.UTC)
-        query_start = query_end - datetime.timedelta(hours=24)
-
-    else:
-        # Pick-a-day represents a calendar day in the SURFACE timezone.
-        selected_date = datetime.datetime.strptime(
-            date_picked,
-            '%Y-%m-%d'
-        ).date()
-
-        default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
-
-        local_start = default_timezone.localize(
-            datetime.datetime.combine(
-                selected_date,
-                datetime.time.min
-            )
-        )
-
-        local_end = default_timezone.localize(
-            datetime.datetime.combine(
-                selected_date + datetime.timedelta(days=1),
-                datetime.time.min
-            )
-        )
-
-        query_start = local_start.astimezone(pytz.UTC)
-        query_end = local_end.astimezone(pytz.UTC)
+@time_monitoring_query
+def query_stationsmonitoring_station(data_type, time_type, date_picked, station_id,
+                                    retrieval_days, station_type='automatic',
+                                    start_date=None, end_date=None):
+    station = Station.objects.get(pk=station_id)
+    period = _monitoring_period(
+        station_type, time_type, date_picked, start_date, end_date,
+        retrieval_days=retrieval_days,
+        station_offset_minutes=(station.utc_offset_minutes if station_type == 'manual' else None)
+    )
+    query_start = period['start_utc']
+    query_end = period['end_utc']
 
     station_data = []
 
     # ------------------------------------------------------------
     # Communication
     # ------------------------------------------------------------
-    if data_type == 'Communication':
+    if data_type == 'Communication' and station_type == 'manual':
+        # A usable daily summary (num_records > 0) earns one reported day.
+        # Keep all assigned variables, including those with zero summary days.
+        query = """
+            WITH ds AS (
+                SELECT variable_id, COUNT(*) AS days_reported
+                FROM daily_summary
+                WHERE station_id = %s
+                  AND day >= %s AND day <= %s
+                  AND num_records > 0
+                GROUP BY variable_id
+            )
+            SELECT
+                v.id,
+                v.name,
+                COALESCE(ds.days_reported, 0) AS reported_days,
+                latest.latest_value,
+                u.symbol,
+                CASE
+                    WHEN COALESCE(ds.days_reported, 0) * 100.0 / %s >= 90
+                      THEN (SELECT color FROM wx_qualityflag WHERE name = 'Good')
+                    WHEN COALESCE(ds.days_reported, 0) * 100.0 / %s >= 50
+                      THEN (SELECT color FROM wx_qualityflag WHERE name = 'Suspicious')
+                    ELSE (SELECT color FROM wx_qualityflag WHERE name = 'Bad')
+                END AS color
+            FROM wx_stationvariable AS sv
+            JOIN wx_variable AS v ON v.id = sv.variable_id
+            LEFT JOIN ds ON ds.variable_id = sv.variable_id
+            LEFT JOIN wx_unit AS u ON u.id = v.unit_id
+            LEFT JOIN LATERAL (
+                SELECT CASE
+                         WHEN rd.is_validated THEN COALESCE(rd.consisted, rd.measured)
+                         ELSE rd.measured
+                       END AS latest_value
+                FROM raw_data AS rd
+                WHERE rd.station_id = sv.station_id
+                  AND rd.variable_id = sv.variable_id
+                  -- Match daily-summary reporting-day rules at midnight.
+                  AND (
+                    (NOT rd.is_daily AND rd.datetime > %s AND rd.datetime <= %s)
+                    OR (rd.is_daily AND rd.datetime >= %s AND rd.datetime < %s)
+                  )
+                  AND (
+                    (rd.is_validated AND rd.validated_flag = 4)
+                    OR (NOT rd.is_validated AND rd.quality_flag IN (1, 4))
+                  )
+                  AND COALESCE(
+                    CASE WHEN rd.is_validated THEN COALESCE(rd.consisted, rd.measured)
+                         ELSE rd.measured END, %s
+                  ) <> %s
+                ORDER BY rd.datetime DESC
+                LIMIT 1
+            ) AS latest ON TRUE
+            WHERE sv.station_id = %s
+            ORDER BY v.id
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(query, (
+                station_id, period['start_date'], period['end_date'],
+                period['days'], period['days'],
+                query_start, query_end, query_start, query_end,
+                settings.MISSING_VALUE, settings.MISSING_VALUE, station_id,
+            ))
+            results = cursor.fetchall()
+
+        station_data = [{
+            'id': row[0],
+            'name': row[1],
+            'amount': row[2],
+            'expected_days': period['days'],
+            'completeness': round(100.0 * row[2] / period['days'], 2),
+            'latestvalue': (' '.join(str(part) for part in (row[3], row[4])
+                                     if part is not None and str(part) != '')
+                            if row[3] is not None else '---'),
+            'color': row[5],
+        } for row in results]
+
+    elif data_type == 'Communication':
+        # These counts describe hours with summaries, not all data received.
+        # Historical counts also depend on those summaries being recalculated
+        # under the updated QC policy.
         query = """
             WITH hs AS (
                 SELECT
                     station_id,
                     variable_id,
 
-                    COUNT(
-                        DISTINCT date_trunc('hour', datetime)
-                    ) AS number_hours
+                    COUNT(*) AS number_hours
 
                 FROM hourly_summary
 
@@ -6419,9 +6994,37 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
                 ON sv.station_id = hs.station_id
                 AND sv.variable_id = hs.variable_id
 
-            LEFT JOIN last24h_summary AS ls
-                ON sv.station_id = ls.station_id
-                AND sv.variable_id = ls.variable_id
+            -- Select the latest QC-eligible value within this request's
+            -- period. A picked historical day must not use last24h_summary.
+            LEFT JOIN LATERAL (
+                SELECT eligible.value AS latest_value
+                FROM (
+                    SELECT
+                        rd.datetime,
+                        CASE
+                            WHEN rd.is_validated
+                                THEN COALESCE(rd.consisted, rd.measured)
+                            ELSE rd.measured
+                        END AS value
+                    FROM raw_data AS rd
+                    WHERE rd.station_id = sv.station_id
+                      AND rd.variable_id = sv.variable_id
+                      AND rd.datetime >= %s
+                      AND rd.datetime < %s
+                      AND rd.is_daily = false
+                      AND (
+                            (rd.is_validated AND rd.validated_flag = 4)
+                            OR (
+                                NOT rd.is_validated
+                                AND rd.quality_flag IN (1, 4)
+                            )
+                      )
+                ) AS eligible
+                WHERE eligible.value IS NOT NULL
+                  AND eligible.value <> %s
+                ORDER BY eligible.datetime DESC
+                LIMIT 1
+            ) AS ls ON TRUE
 
             LEFT JOIN wx_variable AS v
                 ON sv.variable_id = v.id
@@ -6443,6 +7046,9 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
                     query_start,
                     query_end,
                     station_id,
+                    query_start,
+                    query_end,
+                    settings.MISSING_VALUE,
                     station_id
                 )
             )
@@ -6454,7 +7060,10 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
                 'name': r[1],
                 'amount': r[2] if r[2] is not None else 0,
                 'latestvalue': (
-                    " ".join([str(r[3]), str(r[4])])
+                    " ".join(
+                        str(part) for part in (r[3], r[4])
+                        if part is not None and str(part) != ''
+                    )
                     if r[3] is not None
                     else '---'
                 ),
@@ -6468,128 +7077,74 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
     # ------------------------------------------------------------
     elif data_type == 'Quality Control':
         query = """
-            WITH h AS (
+            WITH record_flags AS (
                 SELECT
                     rd.station_id,
                     rd.variable_id,
 
-                    -- Anchor hourly buckets to the start of the requested
-                    -- period. A rolling 24h window therefore has 24 buckets.
-                    FLOOR(
-                        EXTRACT(
-                            EPOCH FROM (
-                                rd.datetime - %s
-                            )
-                        ) / 3600
-                    ) AS hour,
-
-                    -- Worst QC status inside each one-hour bucket.
+                    -- Unknown/null flags remain visible as Not checked.
                     CASE
-                        WHEN COUNT(
-                            CASE
-                                WHEN qf.name = 'Bad' THEN 1
-                            END
-                        ) > 0 THEN 'Bad'
-
-                        WHEN COUNT(
-                            CASE
-                                WHEN qf.name = 'Suspicious' THEN 1
-                            END
-                        ) > 0 THEN 'Suspicious'
-
-                        WHEN COUNT(
-                            CASE
-                                WHEN qf.name = 'Good' THEN 1
-                            END
-                        ) > 0 THEN 'Good'
-
+                        WHEN qf.name IN (
+                            'Good', 'Suspicious', 'Bad', 'Not checked', 'Missing'
+                        ) THEN qf.name
                         ELSE 'Not checked'
                     END AS quality_flag
-
                 FROM raw_data AS rd
 
-                -- Manual QC overrides the automatic QC flag.
+                -- Final validation overrides AQC. Manual review does not
+                -- change the effective flag used by monitoring.
                 LEFT JOIN wx_qualityflag AS qf
-                    ON COALESCE(
-                        rd.manual_flag,
-                        rd.quality_flag
-                    ) = qf.id
-
-                WHERE
-                    rd.datetime >= %s
-                    AND rd.datetime < %s
-                    AND rd.station_id = %s
-
-                GROUP BY
-                    rd.station_id,
-                    rd.variable_id,
-                    hour
-
-                ORDER BY
-                    rd.station_id,
-                    rd.variable_id,
-                    hour
+                    ON qf.id = CASE
+                        WHEN rd.is_validated THEN rd.validated_flag
+                        WHEN NOT rd.is_validated THEN rd.quality_flag
+                        ELSE NULL
+                    END
+                WHERE rd.datetime >= %s
+                  AND rd.datetime < %s
+                  AND rd.station_id = %s
             )
-
             SELECT
                 v.id,
                 v.name,
+                COUNT(CASE WHEN r.quality_flag = 'Good' THEN 1 END) AS good,
+                COUNT(CASE WHEN r.quality_flag = 'Suspicious' THEN 1 END) AS suspicious,
+                COUNT(CASE WHEN r.quality_flag = 'Bad' THEN 1 END) AS bad,
+                COUNT(CASE WHEN r.quality_flag = 'Not checked' THEN 1 END) AS not_checked,
+                COUNT(CASE WHEN r.quality_flag = 'Missing' THEN 1 END) AS missing,
 
-                COUNT(
-                    CASE
-                        WHEN h.quality_flag = 'Good' THEN 1
-                    END
-                ) AS good,
-
-                COUNT(
-                    CASE
-                        WHEN h.quality_flag = 'Suspicious' THEN 1
-                    END
-                ) AS suspicious,
-
-                COUNT(
-                    CASE
-                        WHEN h.quality_flag = 'Bad' THEN 1
-                    END
-                ) AS bad,
-
-                COUNT(
-                    CASE
-                        WHEN h.quality_flag = 'Not checked' THEN 1
-                    END
-                ) AS not_checked
-
+                -- Count matched raw records, not the empty LEFT JOIN row.
+                -- Explicit Missing records count; absent timestamps do not.
+                COUNT(r.variable_id) AS total
             FROM wx_stationvariable AS sv
-
             LEFT JOIN wx_variable AS v
                 ON sv.variable_id = v.id
-
-            LEFT JOIN h
-                ON sv.station_id = h.station_id
-                AND sv.variable_id = h.variable_id
-
-            WHERE
-                sv.station_id = %s
-
-            GROUP BY
-                v.id,
-                v.name
-
-            ORDER BY
-                v.id,
-                v.name
+            LEFT JOIN record_flags AS r
+                ON sv.station_id = r.station_id
+                AND sv.variable_id = r.variable_id
+            WHERE sv.station_id = %s
+            GROUP BY v.id, v.name
+            -- Show variables with the most Bad observations first.
+            ORDER BY bad DESC, suspicious DESC, not_checked DESC, good DESC, v.id, v.name
         """
+
+        if station_type == 'manual':
+            # The daily-summary task treats daily and non-daily midnight
+            # observations differently. Match those inclusive boundaries.
+            query = query.replace(
+                'rd.datetime >= %s', '((rd.is_daily AND rd.datetime >= %s', 1
+            ).replace(
+                'AND rd.datetime < %s',
+                'AND rd.datetime < %s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %s AND rd.datetime <= %s))', 1
+            )
+            date_params = (query_start, query_end, query_start, query_end)
+        else:
+            date_params = (query_start, query_end)
 
         with connection.cursor() as cursor:
             cursor.execute(
                 query,
-                (
-                    query_start,  # origin of the hourly buckets
-                    query_start,  # requested period start
-                    query_end,    # requested period end
-                    station_id,
-                    station_id
-                )
+                (*date_params, station_id, station_id)
             )
             results = cursor.fetchall()
 
@@ -6600,9 +7155,81 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
                 'good': r[2],
                 'suspicious': r[3],
                 'bad': r[4],
-                'not_checked': r[5]
+                'not_checked': r[5],
+                'missing': r[6],
+                'total': r[7],
             }
             for r in results
+        ]
+
+    # ------------------------------------------------------------
+    # Validation progress
+    # ------------------------------------------------------------
+    elif data_type == 'Validation':
+        query = """
+            WITH validation_counts AS (
+                SELECT
+                    rd.station_id,
+                    rd.variable_id,
+                    COUNT(*) AS total,
+                    COUNT(CASE WHEN rd.is_validated IS TRUE THEN 1 END) AS validated,
+                    COUNT(CASE WHEN rd.is_validated IS NOT TRUE THEN 1 END) AS unvalidated
+                FROM raw_data AS rd
+                WHERE rd.datetime >= %s
+                  AND rd.datetime < %s
+                  AND rd.station_id = %s
+                GROUP BY rd.station_id, rd.variable_id
+            )
+            SELECT
+                v.id,
+                v.name,
+                COALESCE(c.total, 0) AS total,
+                COALESCE(c.validated, 0) AS validated,
+                COALESCE(c.unvalidated, 0) AS unvalidated
+            FROM wx_stationvariable AS sv
+            JOIN wx_variable AS v ON v.id = sv.variable_id
+            LEFT JOIN validation_counts AS c
+                ON c.station_id = sv.station_id
+                AND c.variable_id = sv.variable_id
+            WHERE sv.station_id = %s
+            ORDER BY v.id
+        """
+
+        # Count all stored readings, including Bad/Suspicious/Missing readings.
+        # Validation completion is independent of numerical-summary eligibility.
+        # A legacy NULL state is pending; only TRUE counts as validated.
+        if station_type == 'manual':
+            # The daily-summary task treats daily and non-daily midnight
+            # observations differently. Match those inclusive boundaries.
+            query = query.replace(
+                'rd.datetime >= %s', '((rd.is_daily AND rd.datetime >= %s', 1
+            ).replace(
+                'AND rd.datetime < %s',
+                'AND rd.datetime < %s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %s AND rd.datetime <= %s))', 1
+            )
+            date_params = (query_start, query_end, query_start, query_end)
+        else:
+            date_params = (query_start, query_end)
+
+        with connection.cursor() as cursor:
+            cursor.execute(query, (*date_params, station_id, station_id))
+            results = cursor.fetchall()
+
+        station_data = [
+            {
+                'id': row[0],
+                'name': row[1],
+                'total': row[2],
+                'validated': row[3],
+                'unvalidated': row[4],
+                # No readings means no meaningful percentage, rather than 0%.
+                'validated_percentage': (
+                    round(100.0 * row[3] / row[2], 2)
+                    if row[2] else None
+                ),
+            }
+            for row in results
         ]
 
     # ------------------------------------------------------------
@@ -6790,87 +7417,123 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
     return station_data
 
 
+
 @require_http_methods(["GET"])
 @wx_mapped_permission_required
 def get_stationsmonitoring_station_data(request, id):
     data_type = request.GET.get('data_type', 'Communication')
+    station_type = request.GET.get('station_type', 'automatic')
     time_type = request.GET.get('time_type', 'Last 24h')
-    date_picked = request.GET.get('date_picked', None)
+    date_picked = request.GET.get('date_picked')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+    retrieval_days = request.GET.get('retrieval_days')
 
-    station = Station.objects.get(id=id)
+    try:
+        station = Station.objects.get(pk=id)
+    except Station.DoesNotExist:
+        return JsonResponse({'message': 'Station not found.'}, status=404)
+    if station_type not in ('automatic', 'manual') or station.is_automatic != (station_type == 'automatic'):
+        return JsonResponse({'message': 'Station does not belong to the selected type.'}, status=400)
+    if data_type not in ('Communication', 'Quality Control', 'Validation', 'Visits', 'Equipment'):
+        return JsonResponse({'message': 'Invalid monitoring view.'}, status=400)
+    try:
+        _monitoring_period(
+            station_type, time_type, date_picked, start_date, end_date,
+            retrieval_days=retrieval_days,
+            station_offset_minutes=station.utc_offset_minutes if station_type == 'manual' else None,
+        )
+    except ValueError as exc:
+        return JsonResponse({'message': str(exc)}, status=400)
+
     station_offset = station.utc_offset_minutes
-
     response = {
         'lastupdate': tasks.convert_utc_to_offset(get_station_lastupdate(id), station_offset),
         'station_hr_offset_str': tasks.convert_offset_min_to_hrs(station_offset),
         'station_min_offset': station_offset,
-        'station_data': query_stationsmonitoring_station(data_type, time_type, date_picked, id),
+        'station_data': query_stationsmonitoring_station(
+            data_type, time_type, date_picked, id, retrieval_days,
+            station_type=station_type, start_date=start_date, end_date=end_date,
+        ),
     }
-
     return JsonResponse(response, status=status.HTTP_200_OK)
 
 
-def query_stationsmonitoring_map(data_type, time_type, date_picked):
-
-    selected_date = None
-
-    # Determine the datetime window used by Communication and QC.
-    if time_type == 'Last 24h':
-        query_end = datetime.datetime.now(pytz.UTC)
-        query_start = query_end - datetime.timedelta(hours=24)
-
-    else:
-        selected_date = datetime.datetime.strptime(
-            date_picked,
-            '%Y-%m-%d'
-        ).date()
-
-        default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
-
-        local_start = default_timezone.localize(
-            datetime.datetime.combine(
-                selected_date,
-                datetime.time.min
-            )
-        )
-
-        local_end = default_timezone.localize(
-            datetime.datetime.combine(
-                selected_date + datetime.timedelta(days=1),
-                datetime.time.min
-            )
-        )
-
-        query_start = local_start.astimezone(pytz.UTC)
-        query_end = local_end.astimezone(pytz.UTC)
+@time_monitoring_query
+def query_stationsmonitoring_map(data_type, time_type, date_picked,
+                                 station_type='automatic', start_date=None, end_date=None):
+    period = _monitoring_period(station_type, time_type, date_picked,
+                                start_date, end_date)
+    query_start = period['start_utc']
+    query_end = period['end_utc']
+    selected_date = period['end_date']
 
     results = []
 
-    # Current mode shows active stations.
-    # Pick-a-day shows stations that existed on the selected date.
-    if time_type == 'Last 24h':
-        station_filter = "s.is_active"
-        station_filter_params = []
+    # For historical selection, show stations that existed within the period.
+    # For current monitoring, retain the existing active-only behavior.
+    if time_type in ('Last 24h', 'Last 31 days'):
+        station_filter = 's.is_active AND s.is_automatic = %s'
+        station_filter_params = [station_type == 'automatic']
+    elif station_type == 'manual':
+        station_filter = ("s.begin_date <= %s "
+                          "AND (s.end_date IS NULL OR s.end_date >= %s) "
+                          "AND s.is_automatic = %s")
+        station_filter_params = [period['end_date'], period['start_date'], False]
     else:
-        station_filter = """
-            s.begin_date <= %s
-            AND (s.end_date IS NULL OR s.end_date >= %s)
-        """
-        station_filter_params = [
-            selected_date,
-            selected_date
-        ]
+        station_filter = ("s.begin_date <= %s "
+                          "AND (s.end_date IS NULL OR s.end_date >= %s) "
+                          "AND s.is_automatic = %s")
+        station_filter_params = [selected_date, selected_date, True]
 
-    if data_type == 'Communication':
+    if data_type == 'Communication' and station_type == 'manual':
+        # Average all assigned variables, including those with no summaries.
+        # Excluding empty variables would overstate station completeness.
+        query = f"""
+            WITH ds AS (
+                SELECT station_id, variable_id, COUNT(*) AS reported_days
+                FROM daily_summary
+                WHERE day >= %s AND day <= %s AND num_records > 0
+                GROUP BY station_id, variable_id
+            ), station_scores AS (
+                SELECT s.id, s.name, s.code, s.latitude, s.longitude,
+                       AVG(COALESCE(ds.reported_days, 0) * 100.0 / %s)
+                         FILTER (WHERE sv.variable_id IS NOT NULL) AS average_completeness
+                FROM wx_station AS s
+                LEFT JOIN wx_stationvariable AS sv ON sv.station_id = s.id
+                LEFT JOIN ds ON ds.station_id = sv.station_id
+                            AND ds.variable_id = sv.variable_id
+                WHERE {station_filter}
+                GROUP BY s.id, s.name, s.code, s.latitude, s.longitude
+            )
+            SELECT id, name, code, latitude, longitude,
+                   CASE
+                     WHEN average_completeness IS NULL
+                       THEN (SELECT color FROM wx_qualityflag WHERE name = 'Not checked')
+                     WHEN average_completeness >= 90
+                       THEN (SELECT color FROM wx_qualityflag WHERE name = 'Good')
+                     WHEN average_completeness >= 50
+                       THEN (SELECT color FROM wx_qualityflag WHERE name = 'Suspicious')
+                     ELSE (SELECT color FROM wx_qualityflag WHERE name = 'Bad')
+                   END AS color,
+                   average_completeness
+            FROM station_scores
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(query, [
+                period['start_date'], period['end_date'], period['days'],
+                *station_filter_params,
+            ])
+            results = cursor.fetchall()
+
+    elif data_type == 'Communication':
 
         query = f"""
             WITH hs AS (
                 SELECT
                     station_id,
                     variable_id,
-                    COUNT(
-                        DISTINCT date_trunc('hour', datetime)
-                    ) AS number_hours
+                    COUNT(*) AS number_hours
                 FROM hourly_summary
                 WHERE
                     datetime >= %s
@@ -6889,19 +7552,21 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
 
                 -- Station color is based on the worst-performing variable greater than 0.
                 CASE
-                    WHEN MIN(hs.number_hours) FILTER (WHERE hs.number_hours > 0) >= 20 THEN (
+                    WHEN AVG(COALESCE(hs.number_hours, 0)) FILTER (WHERE sv.variable_id IS NOT NULL) >= 20 THEN (
                         SELECT color FROM wx_qualityflag WHERE name = 'Good'
                     )
-                    WHEN MIN(hs.number_hours) FILTER (WHERE hs.number_hours > 0) >= 8 THEN (
+                    WHEN AVG(COALESCE(hs.number_hours, 0)) FILTER (WHERE sv.variable_id IS NOT NULL) >= 8 THEN (
                         SELECT color FROM wx_qualityflag WHERE name = 'Suspicious'
                     )
-                    WHEN MIN(hs.number_hours) FILTER (WHERE hs.number_hours > 0) >= 1 THEN (
+                    WHEN AVG(COALESCE(hs.number_hours, 0)) FILTER (WHERE sv.variable_id IS NOT NULL) >= 1 THEN (
                         SELECT color FROM wx_qualityflag WHERE name = 'Bad'
                     )
                     ELSE (
                         SELECT color FROM wx_qualityflag WHERE name = 'Not checked'
                     )
-                END AS color
+                END AS color,
+                AVG(COALESCE(hs.number_hours, 0))
+                    FILTER (WHERE sv.variable_id IS NOT NULL) AS communication_average
 
             FROM wx_station AS s
 
@@ -6977,11 +7642,14 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
                     ON sv.station_id = rd.station_id
                     AND sv.variable_id = rd.variable_id
 
+                -- Final validation takes precedence over automatic QC.
+                -- Manual flags do not affect monitoring status.
                 LEFT JOIN wx_qualityflag AS qf
-                    ON COALESCE(
-                        rd.manual_flag,
-                        rd.quality_flag
-                    ) = qf.id
+                    ON qf.id = CASE
+                        WHEN rd.is_validated IS TRUE
+                            THEN rd.validated_flag
+                        ELSE rd.quality_flag
+                    END
 
                 WHERE
                     rd.datetime >= %s
@@ -7015,11 +7683,37 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
             WHERE {station_filter}
         """
 
-        query_params = [
-            query_start,
-            query_end,
-            *station_filter_params
-        ]
+        if station_type == 'manual':
+            query = query.replace(
+                'LEFT JOIN wx_qualityflag AS qf',
+                'INNER JOIN wx_station AS source_station '
+                'ON source_station.id = rd.station_id AND source_station.is_automatic = FALSE\n'
+                '                LEFT JOIN wx_qualityflag AS qf'
+            )
+            query = query.replace(
+                'AND rd.datetime < %s',
+                "AND rd.datetime < %s\n"
+                "                    AND (CASE "
+                "WHEN rd.is_daily THEN "
+                "((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::date "
+                "WHEN (((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::time = TIME '00:00:00') "
+                "THEN ((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::date - 1 "
+                "ELSE ((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::date "
+                "END) BETWEEN %s AND %s",
+                1
+            )
+            query_params = [
+                query_start - datetime.timedelta(days=1),
+                query_end + datetime.timedelta(days=1),
+                period['start_date'], period['end_date'],
+                *station_filter_params,
+            ]
+        else:
+            query_params = [query_start, query_end, *station_filter_params]
 
         with connection.cursor() as cursor:
             cursor.execute(query, query_params)
@@ -7082,11 +7776,11 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
                         THEN q.symbol = 'B'
                 END
 
-            WHERE s.is_active
+            WHERE s.is_active AND s.is_automatic = %s
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(query)
+            cursor.execute(query, [station_type == 'automatic'])
             results = cursor.fetchall()
 
     elif data_type == 'Equipment':
@@ -7175,11 +7869,11 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
                     ELSE q.symbol = 'G'
                 END
 
-            WHERE s.is_active
+            WHERE s.is_active AND s.is_automatic = %s
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(query)
+            cursor.execute(query, [station_type == 'automatic'])
             results = cursor.fetchall()
 
     return results
@@ -7190,37 +7884,54 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
 def get_stationsmonitoring_map_data(request):
     time_type = request.GET.get('time_type', 'Last 24h')
     data_type = request.GET.get('data_type', 'Communication')
-    date_picked = request.GET.get('date_picked', None)
+    date_picked = request.GET.get('date_picked')
+    station_type = request.GET.get('station_type', 'automatic')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
 
-    results = query_stationsmonitoring_map(data_type, time_type, date_picked)
+    if data_type not in ('Communication', 'Quality Control', 'Validation', 'Visits', 'Equipment'):
+        return JsonResponse({'message': 'Invalid monitoring view.'}, status=400)
+    try:
+        _monitoring_period(station_type, time_type, date_picked, start_date, end_date)
+    except ValueError as exc:
+        return JsonResponse({'message': str(exc)}, status=400)
 
+    # Validation retains its existing neutral-marker communication query.
+    map_data_type = 'Communication' if data_type == 'Validation' else data_type
+    results = query_stationsmonitoring_map(
+        map_data_type, time_type, date_picked,
+        station_type=station_type, start_date=start_date, end_date=end_date,
+    )
     response = {
-        'stations': [{'id': r[0],
-                      'name': r[1],
-                      'code': r[2],
-                      'position': [r[3], r[4]],
-                      'color': r[5]} for r in results ],
+        'stations': [{
+            'id': row[0], 'name': row[1], 'code': row[2],
+            'position': [row[3], row[4]], 'color': row[5],
+            # Only the Communication queries return an average metric.
+            'communication_average': (round(float(row[6]), 2)
+                                      if map_data_type == 'Communication' and row[6] is not None
+                                      else None),
+        } for row in results],
     }
-
     return JsonResponse(response, status=status.HTTP_200_OK)
 
 
-
-class stationsmonitoring_form(LoginRequiredMixin, TemplateView):
+class stationsmonitoring_form(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     template_name = "wx/stations/stations_monitoring.html"
 
     def get_context_data(self, **kwargs):
-        # call the base implementation to get a context dict
         context = super().get_context_data(**kwargs)
 
-        # add flags
+        # Expose all five QC colors to the table and the map legend.
         context['flags'] = {
             'good': QualityFlag.objects.get(name='Good').color,
             'suspicious': QualityFlag.objects.get(name='Suspicious').color,
             'bad': QualityFlag.objects.get(name='Bad').color,
             'not_checked': QualityFlag.objects.get(name='Not checked').color,
+            'missing': QualityFlag.objects.get(name='Missing').color,
         }
         return context
+
+# #########################################################################################################################
 
 
 class ComingSoonView(LoginRequiredMixin, TemplateView):
@@ -8980,16 +9691,6 @@ def update_maintenance_report_summary(request, id):
 
     return JsonResponse(response, status=status.HTTP_200_OK)
 
-class SpatialAnalysisView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
-    template_name = "wx/spatial_analysis.html"
-    
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-
-        context['quality_flags'] = QualityFlag.objects.all()
-
-        return context
-
 
 @api_view(['GET'])
 def raw_data_last_24h(request, station_id):
@@ -9399,7 +10100,7 @@ def get_range_threshold(request):
     variable_ids = [int(variable_id) for variable_id in variable_ids.split(",")]
 
     reference_station_id = station.reference_station_id
-    if reference_station_id:
+    if reference_station_id is not None:
         reference_station = Station.objects.get(id=station.reference_station_id)
         reference_station_name = reference_station.name+' - '+reference_station.code
     else:
@@ -9613,7 +10314,7 @@ def get_step_threshold(request):
     variable_ids = [int(variable_id) for variable_id in variable_ids.split(",")]
 
     reference_station_id = station.reference_station_id
-    if reference_station_id:
+    if reference_station_id is not None:
         reference_station = Station.objects.get(id=station.reference_station_id)
         reference_station_name = reference_station.name+' - '+reference_station.code
     else:
@@ -9809,7 +10510,7 @@ def get_persist_threshold(request):
     variable_ids = [int(variable_id) for variable_id in variable_ids.split(",")]
 
     reference_station_id = station.reference_station_id
-    if reference_station_id:
+    if reference_station_id is not None:
         reference_station = Station.objects.get(id=station.reference_station_id)
         reference_station_name = reference_station.name+' - '+reference_station.code
     else:
@@ -9941,239 +10642,346 @@ def delete_persist_threshold(request):
     response = {}
     return JsonResponse(response, status=status.HTTP_200_OK)
 
+# ##################################################################################
+# EXTREMES AND MEANS
+_TWO_DECIMALS = Decimal('0.01')
+
+
+def _em_decimal(value):
+    """Convert stored daily-summary numerics without losing valid zero values."""
+    if value is None:
+        return None
+    try:
+        result = Decimal(str(value))
+    except (TypeError, ValueError, InvalidOperation):
+        return None
+    return result if result.is_finite() else None
+
+
+def _em_new_metric():
+    return {'total': Decimal(0), 'count': 0, 'high': None, 'low': None,
+            'high_years': set(), 'low_years': set()}
+
+
+def _em_new_bucket():
+    # All four stored daily statistics are aggregated independently. For
+    # example, missing avg_value does not invalidate a real min_value.
+    return {'metrics': {name: _em_new_metric()
+                        for name in ('avg_value', 'max_value', 'min_value', 'sum_value')},
+            'mean_years': set(), 'total_years': set()}
+
+
+def _em_add(bucket, year, row):
+    """Accumulate one calendar day's stored daily_summary measurements.
+
+    Compare unrounded values: rounding before comparing could falsely declare
+    two different extremes a tie. Preserve all tied years, not just one row.
+    """
+    for name, value in row.items():
+        metric_value = _em_decimal(value)
+        if metric_value is None:
+            continue
+        metric = bucket['metrics'][name]
+        metric['total'] += metric_value
+        metric['count'] += 1
+        if metric['high'] is None or metric_value > metric['high']:
+            metric['high'] = metric_value
+            metric['high_years'] = {year}
+        elif metric_value == metric['high']:
+            metric['high_years'].add(year)
+        if metric['low'] is None or metric_value < metric['low']:
+            metric['low'] = metric_value
+            metric['low_years'] = {year}
+        elif metric_value == metric['low']:
+            metric['low_years'].add(year)
+        if name == 'avg_value':
+            bucket['mean_years'].add(year)
+        if name == 'sum_value':
+            bucket['total_years'].add(year)
+
+
+def _em_display_number(value):
+    """Return numeric JSON values rounded to two decimals, without altering ties."""
+    if value is None:
+        return None
+    return float(value.quantize(_TWO_DECIMALS, rounding=ROUND_HALF_UP))
+
+
+def _em_year_label(years):
+    """Show earliest tied year + count; the response also includes all ties.
+
+    Dry days can have 20+ years sharing a zero minimum total. Rendering every
+    tied year in a table cell would make a multi-variable report unreadable.
+    """
+    ordered = sorted(years)
+    if not ordered:
+        return None, []
+    label = str(ordered[0])
+    if len(ordered) > 1:
+        label += ' (+%d)' % (len(ordered) - 1)
+    return label, ordered
+
+
+def _em_bucket_result(bucket, is_accumulation, aggregation_type):
+    """Serialize one day-of-month bucket (or the entire selected month).
+
+    'mean_value' is the mean of *daily avg_value* records, NOT AVG(raw_data).
+    This gives each valid station/day one vote, not each sensor observation.
+    'mean_total' is separately the mean daily sum_value for accumulations.
+    """
+    metrics = bucket['metrics']
+    daily_mean = metrics['avg_value']
+    daily_max = metrics['max_value']
+    daily_min = metrics['min_value']
+    daily_total = metrics['sum_value']
+    result = {}
+
+    for key, metric in (
+        ('mean', daily_mean), ('max', daily_max), ('min', daily_min),
+        ('total', daily_total),
+    ):
+        if key in ('mean', 'total'):
+            result['mean_value' if key == 'mean' else 'mean_total'] = (
+                _em_display_number(metric['total'] / metric['count'])
+                if metric['count'] else None
+            )
+        result['high_' + key] = _em_display_number(metric['high'])
+        result['low_' + key] = _em_display_number(metric['low'])
+        high_label, high_ties = _em_year_label(metric['high_years'])
+        low_label, low_ties = _em_year_label(metric['low_years'])
+        result['high_' + key + '_years'] = high_label
+        result['high_' + key + '_ties'] = high_ties
+        result['low_' + key + '_years'] = low_label
+        result['low_' + key + '_ties'] = low_ties
+
+    # Explicit field names for the observed absolute extremes. These aliases
+    # let the UI say 'Highest max' / 'Lowest min' instead of an ambiguous 'high'.
+    result['high_max'] = _em_display_number(daily_max['high'])
+    result['low_min'] = _em_display_number(daily_min['low'])
+    result['high_max_years'], result['high_max_ties'] = _em_year_label(daily_max['high_years'])
+    result['low_min_years'], result['low_min_ties'] = _em_year_label(daily_min['low_years'])
+
+    # 'Years' counts the independent years contributing the operation's
+    # primary daily statistic. Some other statistic may have more/fewer years.
+    contributing_years = sorted(bucket['total_years'] if is_accumulation
+                                else bucket['mean_years'])
+    result['years'] = len(contributing_years)
+    # The plain Years column displays only a count. The frontend now uses this
+    # explicit list for hover details and CSV export. A test instance with only
+    # one populated year should correctly say which year it was; no missing
+    # months or placeholder rows are added to the list.
+    result['years_list'] = contributing_years
+
+    # Preserve old field aliases for any other consumers of the endpoint;
+    # the NEW frontend uses the explicit names in metadata.columns instead.
+    result['value'] = result['mean_total'] if is_accumulation else result['mean_value']
+    if aggregation_type == 'Minimum':
+        alias_key = 'low_min'
+    elif is_accumulation:
+        alias_key = 'high_total'
+    else:
+        alias_key = 'high_max'
+    result['agg_value'] = result[alias_key]
+    alias_years = result.get(alias_key + '_ties') or []
+    result['year'] = alias_years[0] if alias_years else None
+    return result
+
+
+def _em_metadata(variable):
+    """Describe columns once so the Vue table remains metadata-driven."""
+    aggregation_type = (variable.sampling_operation.name
+                        if variable.sampling_operation is not None else None)
+    is_accumulation = aggregation_type == 'Accumulation'
+
+    # Every variable gets a comparable six-column daily-mean section.
+    columns = ['mean_value', 'high_mean', 'high_mean_years',
+               'low_mean', 'low_mean_years', 'years']
+    headers = ['Mean', 'Highest avg', 'Year(s)', 'Lowest avg', 'Year(s)', 'Years']
+    groups = [{'label': 'Daily averages', 'colspan': 6, 'tone': 'mean'}]
+
+    if is_accumulation:
+        # Daily precipitation/other accumulations: compare totals from
+        # sum_value. Do not substitute the mean of individual samples.
+        columns += ['mean_total', 'high_total', 'high_total_years',
+                    'low_total', 'low_total_years']
+        headers += ['Mean total', 'Greatest total', 'Year(s)', 'Lowest total', 'Year(s)']
+        groups += [{'label': 'Daily totals', 'colspan': 5, 'tone': 'total'}]
+    else:
+        columns += ['high_max', 'high_max_years', 'low_min', 'low_min_years']
+        headers += ['Highest max', 'Year(s)', 'Lowest min', 'Year(s)']
+        groups += [{'label': 'Observed extremes', 'colspan': 4, 'tone': 'extreme'}]
+
+    return {
+        'name': variable.symbol,
+        'id': variable.id,
+        'unit': variable.unit.name if variable.unit is not None else '',
+        'unit_symbol': variable.unit.symbol if variable.unit is not None else '',
+        'aggregation': aggregation_type,
+        'colspan': len(columns),
+        'headers': headers,
+        'columns': columns,
+        'groups': groups,
+        'method': 'daily_summary; unweighted valid station-days',
+    }, is_accumulation, aggregation_type
+
 
 @api_view(['GET'])
 def daily_means_data_view(request):
-    station_id = request.GET.get('station_id', None)
-    month = request.GET.get('month', None)
-    variable_id_list = request.GET.get('variable_id_list', None)
-    begin_year = request.GET.get('begin_year', None)
-    end_year = request.GET.get('end_year', None)
-    filter_year_query = ""
-    filter_year_query_avg = ""
-    period = "All years"
+    """Extremes and Means grouped by day-of-month over selected years.
 
-    if station_id is None:
-        JsonResponse(data={"message": "'station_id' parameter cannot be null."}, status=status.HTTP_400_BAD_REQUEST)
+    Response contract stays station / params / variables. Metadata describes
+    columns dynamically, so existing Vue rendering can adapt per variable.
+    """
+    try:
+        station_id = int(request.GET.get('station_id', ''))
+        month = int(request.GET.get('month', ''))
+        raw_variable_ids = json.loads(request.GET.get('variable_id_list', ''))
+        if month < 1 or month > 12 or station_id <= 0:
+            raise ValueError('Invalid station or month.')
+        if not isinstance(raw_variable_ids, list) or not raw_variable_ids:
+            raise ValueError('Select at least one variable.')
+        # Reject booleans, floats, strings and duplicates without silently
+        # broadening the query; use a deterministic user-selected order.
+        if any(type(value) is not int or value <= 0 for value in raw_variable_ids):
+            raise ValueError('Variable IDs must be positive integers.')
+        variable_ids = list(dict.fromkeys(raw_variable_ids))
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return JsonResponse(
+            {'message': 'A valid station, month and variable_id_list are required.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
-    if month is None:
-        JsonResponse(data={"message": "'month' parameter cannot be null."}, status=status.HTTP_400_BAD_REQUEST)
+    raw_begin = request.GET.get('begin_year')
+    raw_end = request.GET.get('end_year')
+    if bool(raw_begin) != bool(raw_end):
+        return JsonResponse(
+            {'message': 'Provide both begin_year and end_year, or neither.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
-    if variable_id_list is not None:
-        variable_id_list = json.loads(variable_id_list)
-    else:
-        JsonResponse(data={"message": "'variable_id_list' parameter cannot be null."},
-                     status=status.HTTP_400_BAD_REQUEST)
-
-    if begin_year is not None and end_year is not None:
+    begin_year = end_year = None
+    if raw_begin is not None and raw_end is not None:
         try:
-            filter_year_query = "AND EXTRACT(YEAR from day) >= %(begin_year)s AND EXTRACT(YEAR from day) <= %(end_year)s"
-            period = f"{begin_year} - {end_year}"
-
-            begin_year = int(begin_year)
-            end_year = int(end_year)
+            begin_year = int(raw_begin)
+            end_year = int(raw_end)
+            if begin_year < 1 or end_year > 9998 or begin_year > end_year:
+                raise ValueError('Invalid year range.')
         except ValueError:
-            JsonResponse(data={"message": "Invalid 'begin_year' or 'end_year' parameters."},
-                         status=status.HTTP_400_BAD_REQUEST)
+            return JsonResponse(
+                {'message': 'Invalid reporting years: start must be no later than end.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+    period = '%d - %d' % (begin_year, end_year) if begin_year is not None else 'All years'
 
-    month = int(month)
-    res = {}
+    # Avoid N+1 model lookups for sampling operation/unit, especially when
+    # users select a large group of station variables.
+    station = Station.objects.select_related('region').filter(pk=station_id).first()
+    if station is None:
+        return JsonResponse({'message': 'Station not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    variable_lookup = {
+        variable.id: variable
+        for variable in Variable.objects.filter(pk__in=variable_ids)
+                                      .select_related('sampling_operation', 'unit')
+    }
+    missing_ids = [identifier for identifier in variable_ids if identifier not in variable_lookup]
+    if missing_ids:
+        return JsonResponse(
+            {'message': 'Unknown variable ID(s): ' + ', '.join(map(str, missing_ids))},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     variable_dict = {}
     variable_symbol_dict = {}
-    for variable_id in variable_id_list:
-        query_params_dict = {"station_id": station_id, "month": month, "variable_id": variable_id,
-                             "begin_year": begin_year, "end_year": end_year}
-        variable = Variable.objects.get(pk=variable_id)
-
+    variable_config = {}
+    for variable_id in variable_ids:
+        variable = variable_lookup[variable_id]
+        metadata, is_accumulation, aggregation_type = _em_metadata(variable)
+        variable_dict[variable_id] = {'metadata': metadata, 'data': {}, 'summary': {}}
         variable_symbol_dict[variable.symbol] = variable.name
-        aggregation_type = variable.sampling_operation.name if variable.sampling_operation is not None else None
-        data_dict = {}
-        summary_dict = {}
-        colspan = 1
-        headers = ['Average']
-        columns = ['value']
+        variable_config[variable_id] = (is_accumulation, aggregation_type)
 
-        if aggregation_type == 'Accumulation':
-            colspan = 3
-            headers = ['Greatest', 'Year', 'Years']
-            columns = ['agg_value', 'year', 'years']
+    params = {'station_id': station_id, 'variable_ids': variable_ids, 'month': month}
+    year_where = ''
+    if begin_year is not None:
+        # day is a reporting DATE/local-calendar day, not an observation time.
+        # Use an index-friendly half-open year range for bounded reports.
+        year_where = 'AND day >= %(first_day)s AND day < %(end_day_exclusive)s'
+        params['first_day'] = date(begin_year, 1, 1)
+        params['end_day_exclusive'] = date(end_year + 1, 1, 1)
 
-            with connection.cursor() as cursor:
-                cursor.execute(f"""
-                    SELECT data.day
-                          ,data.sum_value
-                          ,data.year
-                          ,data.years
-                    FROM (SELECT EXTRACT(DAY from day) as day
-                                ,sum_value
-                                ,EXTRACT(YEAR from day) as year
-                                ,RANK () OVER (PARTITION BY EXTRACT(DAY from day) ORDER BY sum_value DESC) as rank
-                                ,count(1) OVER (PARTITION BY EXTRACT(DAY from day)) as years
-                         FROM daily_summary
-                         WHERE station_id  = %(station_id)s
-                           AND EXTRACT(MONTH from day) = %(month)s
-                           AND variable_id = %(variable_id)s
-                           {filter_year_query}) data
-                    WHERE data.rank = 1
-                """, query_params_dict)
-                rows = cursor.fetchall()
+    # One database round trip for all selected variables. No Pandas required.
+    # EXTRACT(MONTH FROM day) is necessary for all-years seasonal comparisons;
+    # station+variable+day indexes can still help narrow eligible rows.
+    sql = f"""
+        SELECT day, variable_id, min_value, max_value,
+               avg_value, sum_value, num_records
+        FROM daily_summary
+        WHERE station_id = %(station_id)s
+          AND variable_id = ANY(%(variable_ids)s)
+          AND EXTRACT(MONTH FROM day) = %(month)s
+          {year_where}
+        ORDER BY variable_id, day
+    """
+    
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
 
-                if len(rows) > 0:
-                    df = pd.DataFrame(data=rows, columns=("day", "sum_value", "year", "years"))
-                    for index, row in df.iterrows():
-                        data_dict[int(row['day'])] = {"agg_value": round(row['sum_value'], 2), "year": row['year'],
-                                                      "years": row['years']}
-
-                    max_row = df.loc[df["sum_value"].idxmax()]
-                    summary_dict = {"agg_value": round(max_row['sum_value'], 2), "year": max_row['year']}
-
-
-        elif aggregation_type == 'Maximum':
-            colspan = 4
-            headers = ['Average', 'Extreme', 'Year', 'Years']
-            columns = ['value', 'agg_value', 'year', 'years']
-
-            with connection.cursor() as cursor:
-                cursor.execute(f"""
-                    SELECT data.day
-                          ,summary.value
-                          ,data.max_value
-                          ,data.year
-                          ,data.years
-                    FROM (SELECT EXTRACT(DAY from day) as day
-                                ,max_value
-                                ,EXTRACT(YEAR from day) as year
-                                ,RANK () OVER (PARTITION BY EXTRACT(DAY from day) ORDER BY max_value DESC) as rank
-                                ,count(1) OVER (PARTITION BY EXTRACT(DAY from day)) as years
-                         FROM daily_summary
-                         WHERE station_id  = %(station_id)s
-                           AND EXTRACT(MONTH from day) = %(month)s
-                           AND variable_id = %(variable_id)s
-                           {filter_year_query}) data,
-                        (SELECT EXTRACT(DAY from day) as day
-                                ,avg(max_value) as value
-                         FROM daily_summary
-                         WHERE station_id  = %(station_id)s
-                           AND EXTRACT(MONTH from day) = %(month)s
-                           AND variable_id = %(variable_id)s
-                           {filter_year_query}
-                         GROUP BY 1) summary
-                    WHERE data.rank = 1
-                    AND summary.day = data.day
-                """, query_params_dict)
-                rows = cursor.fetchall()
-
-                if len(rows) > 0:
-                    df = pd.DataFrame(data=rows, columns=("day", "value", "max_value", "year", "years"))
-                    for index, row in df.iterrows():
-                        data_dict[int(row['day'])] = {"value": round(row['value'], 2),
-                                                      "agg_value": round(row['max_value'], 2), "year": row['year'],
-                                                      "years": row['years']}
-
-                    max_row = df.loc[df["max_value"].idxmax()]
-                    summary_dict = {"value": round(df["value"].mean(), 2), "agg_value": round(max_row['max_value'], 2),
-                                    "year": max_row['year']}
-
-        elif aggregation_type == 'Minimum':
-            headers = ['Average', 'Extreme', 'Year', 'Years']
-            columns = ['value', 'agg_value', 'year', 'years']
-            colspan = 4
-            with connection.cursor() as cursor:
-                cursor.execute(f"""
-                    SELECT data.day
-                          ,summary.value
-                          ,data.min_value
-                          ,data.year
-                          ,data.years
-                    FROM (SELECT EXTRACT(DAY from day) as day
-                                ,min_value
-                                ,EXTRACT(YEAR from day) as year
-                                ,RANK () OVER (PARTITION BY EXTRACT(DAY from day) ORDER BY min_value ASC) as rank
-                                ,count(1) OVER (PARTITION BY EXTRACT(DAY from day)) as years
-                         FROM daily_summary
-                         WHERE station_id  = %(station_id)s
-                           AND EXTRACT(MONTH from day) = %(month)s
-                           AND variable_id = %(variable_id)s
-                           {filter_year_query}) data,
-                        (SELECT EXTRACT(DAY from day) as day
-                                ,avg(min_value) as value
-                         FROM daily_summary
-                         WHERE station_id  = %(station_id)s
-                           AND EXTRACT(MONTH from day) = %(month)s
-                           AND variable_id = %(variable_id)s
-                           {filter_year_query}
-                         GROUP BY 1) summary
-                    WHERE data.rank = 1
-                    AND summary.day = data.day
-                """, query_params_dict)
-                rows = cursor.fetchall()
-
-                if len(rows) > 0:
-                    df = pd.DataFrame(data=rows, columns=("day", "value", "min_value", "year", "years"))
-                    for index, row in df.iterrows():
-                        data_dict[int(row['day'])] = {"value": round(row['value'], 2),
-                                                      "agg_value": round(row['min_value'], 2), "year": row['year'],
-                                                      "years": row['years']}
-
-                    max_row = df.loc[df["min_value"].idxmin()]
-                    summary_dict = {"value": round(df["value"].mean(), 2), "agg_value": round(max_row['min_value'], 2),
-                                    "year": max_row['year']}
-
-        else:
-            with connection.cursor() as cursor:
-                cursor.execute(f"""
-                    SELECT EXTRACT(DAY from day)
-                          ,avg(avg_value)
-                    FROM daily_summary data
-                    WHERE station_id = %(station_id)s
-                    AND EXTRACT(MONTH from day) = %(month)s
-                    AND variable_id = %(variable_id)s
-                    {filter_year_query}
-                    GROUP BY 1
-                """, query_params_dict)
-                rows = cursor.fetchall()
-
-                if len(rows) > 0:
-                    for row in rows:
-                        day = int(row[0])
-                        value = round(row[1], 2)
-                        data_dict[day] = {"value": value}
-
-                    df = pd.DataFrame(data=rows, columns=("day", "value"))
-                    summary_dict = {"value": round(df["value"].mean(), 2)}
-
-        variable_dict[variable_id] = {
-            'metadata': {
-                "name": variable.symbol,
-                "id": variable.id,
-                "unit": variable.unit.name if variable.unit is not None else "",
-                "unit_symbol": variable.unit.symbol if variable.unit is not None else "",
-                "aggregation": aggregation_type,
-                "colspan": colspan,
-                "headers": headers,
-                "columns": columns
-            },
-            'data': data_dict,
-            'summary': summary_dict,
+    daily_buckets = defaultdict(dict)
+    month_buckets = {identifier: _em_new_bucket() for identifier in variable_ids}
+    for summary_day, variable_id, min_value, max_value, avg_value, sum_value, num_records in rows:
+        # Some summary generators store placeholder rows for days with no
+        # observations. A zero record count must never contribute a synthetic
+        # zero total or an extreme. If legacy num_records is NULL, the actual
+        # non-null measurement columns determine whether it contributes.
+        if num_records is not None and num_records <= 0:
+            continue
+        year, calendar_day = summary_day.year, summary_day.day
+        metric_row = {
+            'avg_value': avg_value,
+            'min_value': min_value,
+            'max_value': max_value,
+            'sum_value': sum_value,
         }
+        by_day = daily_buckets[variable_id]
+        if calendar_day not in by_day:
+            by_day[calendar_day] = _em_new_bucket()
+        _em_add(by_day[calendar_day], year, metric_row)
+        _em_add(month_buckets[variable_id], year, metric_row)
 
-    res['variables'] = variable_dict
-    station = Station.objects.get(pk=station_id)
-    res['station'] = {
-        "name": station.name,
-        "admin_region": station.region.name,
-        "latitude": station.latitude,
-        "longitude": station.longitude,
-        "elevation": station.elevation,
-        "variables": variable_symbol_dict,
+    for variable_id in variable_ids:
+        is_accumulation, aggregation_type = variable_config[variable_id]
+        bucket_days = daily_buckets.get(variable_id, {})
+        variable_dict[variable_id]['data'] = {
+            day: _em_bucket_result(bucket, is_accumulation, aggregation_type)
+            for day, bucket in sorted(bucket_days.items())
+        }
+        if bucket_days:
+            variable_dict[variable_id]['summary'] = _em_bucket_result(
+                month_buckets[variable_id], is_accumulation, aggregation_type
+            )
+
+    result = {
+        'variables': variable_dict,
+        'station': {
+            'name': station.name,
+            'admin_region': station.region.name if station.region is not None else '',
+            'latitude': station.latitude,
+            'longitude': station.longitude,
+            'elevation': station.elevation,
+            'variables': variable_symbol_dict,
+        },
+        'params': {
+            'month': month,
+            'period': period,
+            'begin_year': begin_year,
+            'end_year': end_year,
+        },
     }
+    return JsonResponse(result, status=status.HTTP_200_OK)
 
-    res['params'] = {
-        "month": month,
-        "period": period,
-    }
-
-    return JsonResponse(res, status=status.HTTP_200_OK)
+# ##################################################################################
 
 
 class DataInventoryView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
@@ -10196,26 +11004,82 @@ def get_data_inventory(request):
     result = []
 
     query = """
-        SELECT EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') AS year
-            ,station.id
-            ,station.name
-            ,station.code
-            ,station.is_automatic
-            ,station.begin_date
-            ,region.name
-            ,TRUNC(AVG(station_data.record_count_percentage)::numeric, 2) AS avg_record_count
-        FROM wx_stationdataminimuminterval AS station_data
-        JOIN wx_station AS station ON station.id = station_data.station_id
-        JOIN wx_administrativeregion AS region ON region.id = station.region_id
-        WHERE EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') >= %(start_year)s
-        AND EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') <  %(end_year)s
-        AND station.is_automatic = %(is_automatic)s
-        GROUP BY 1, station.id, region.name
-        ORDER BY region.name, station.name
+        WITH yearly_data AS (
+            SELECT
+                EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC')::int AS year,
+                station_data.station_id,
+
+                -- Include all existing daily percentages, including zeros.
+                SUM(COALESCE(station_data.record_count_percentage, 0))::numeric
+                    AS total_percentage,
+
+                -- Count distinct variables represented in the year.
+                COUNT(DISTINCT station_data.variable_id) AS variable_count
+
+            FROM wx_stationdataminimuminterval AS station_data
+
+            WHERE EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') >= %(start_year)s
+              AND EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') < %(end_year)s
+
+            GROUP BY
+                1,
+                station_data.station_id
+        )
+
+        SELECT
+            yearly_data.year,
+            station.id,
+            station.name,
+            station.code,
+            station.is_automatic,
+            station.begin_date,
+            region.name,
+
+            TRUNC(
+                yearly_data.total_percentage
+                / NULLIF(
+                    yearly_data.variable_count * (
+                        -- Always use the full calendar year (365 or 366 days).
+                        MAKE_DATE(yearly_data.year + 1, 1, 1)
+                        - MAKE_DATE(yearly_data.year, 1, 1)
+                    ),
+                    0
+                ),
+                2
+            ) AS avg_record_count
+
+        FROM yearly_data
+
+        JOIN wx_station AS station
+            ON station.id = yearly_data.station_id
+
+        JOIN wx_administrativeregion AS region
+            ON region.id = station.region_id
+
+        WHERE station.is_automatic = %(is_automatic)s
+
+          -- Exclude future years based on the station's local date.
+          AND yearly_data.year <= EXTRACT(
+              YEAR FROM (
+                  (NOW() AT TIME ZONE 'UTC')
+                  + station.utc_offset_minutes * INTERVAL '1 minute'
+              )
+          )
+
+        ORDER BY
+            region.name,
+            station.name;
     """
 
     with connection.cursor() as cursor:
-        cursor.execute(query, {"start_year": start_year, "end_year": end_year, "is_automatic": is_automatic})
+        cursor.execute(
+            query,
+            {
+                "start_year": start_year,
+                "end_year": end_year,
+                "is_automatic": is_automatic,
+            }
+        )
         rows = cursor.fetchall()
 
         for row in rows:
@@ -10236,61 +11100,6 @@ def get_data_inventory(request):
     return Response(result, status=status.HTTP_200_OK)
 
 
-@api_view(['GET'])
-def get_data_inventory_by_station(request):
-    start_year = request.GET.get('start_date', None)
-    end_year = request.GET.get('end_date', None)
-    station_id: list = request.GET.get('station_id', None)
-    record_limit = request.GET.get('record_limit', None)
-
-    if station_id is None or len(station_id) == 0:
-        return JsonResponse({"message": "\"station_id\" must not be null"}, status=status.HTTP_400_BAD_REQUEST)
-
-    record_limit_lexical = ""
-    if record_limit is not None:
-        record_limit_lexical = f"LIMIT {record_limit}"
-
-    result = []
-    query = f"""
-       WITH variable AS (
-            SELECT variable.id, variable.name 
-            FROM wx_variable AS variable
-            JOIN wx_stationvariable AS station_variable ON station_variable.variable_id = variable.id
-            WHERE station_variable.station_id = %(station_id)s
-            ORDER BY variable.name
-            {record_limit_lexical}
-        )
-        SELECT EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC')
-              ,limited_variable.id
-              ,limited_variable.name
-              ,TRUNC(AVG(station_data.record_count_percentage)::numeric, 2)
-        FROM wx_stationdataminimuminterval AS station_data
-        JOIN variable AS limited_variable ON limited_variable.id = station_data.variable_id
-        JOIN wx_station station ON station_data.station_id = station.id
-        WHERE EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') >= %(start_year)s
-          AND EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') <  %(end_year)s
-          AND station_data.station_id = %(station_id)s
-        GROUP BY 1, limited_variable.id, limited_variable.name
-        ORDER BY 1, limited_variable.name
-    """
-
-    with connection.cursor() as cursor:
-        cursor.execute(query, {"start_year": start_year, "end_year": end_year, "station_id": station_id})
-        rows = cursor.fetchall()
-
-        for row in rows:
-            obj = {
-                'year': row[0],
-                'variable': {
-                    'id': row[1],
-                    'name': row[2],
-                },
-                'percentage': row[3],
-            }
-            result.append(obj)
-
-    return Response(result, status=status.HTTP_200_OK)
-
 
 @api_view(['GET'])
 def get_station_variable_month_data_inventory(request):
@@ -10298,26 +11107,84 @@ def get_station_variable_month_data_inventory(request):
     station_id = request.GET.get('station_id', None)
 
     if station_id is None:
-        return JsonResponse({"message": "Invalid request. Station id must be provided"},
-                            status=status.HTTP_400_BAD_REQUEST)
+        return JsonResponse(
+            {"message": "Invalid request. Station id must be provided"},
+            status=status.HTTP_400_BAD_REQUEST
+        )
 
     result = []
+
     query = """
-        SELECT EXTRACT(MONTH FROM station_data.datetime AT TIME ZONE 'UTC') AS month
-              ,variable.id
-              ,variable.name
-              ,measurementvariable.name
-              ,TRUNC(AVG(station_data.record_count_percentage)::numeric, 2)
-        FROM wx_stationdataminimuminterval AS station_data
-        JOIN wx_variable variable ON station_data.variable_id=variable.id
-        LEFT JOIN wx_measurementvariable measurementvariable ON measurementvariable.id = variable.measurement_variable_id
-        WHERE EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') = %(year)s
-          AND station_data.station_id = %(station_id)s
-        GROUP BY 1, variable.id, variable.name, measurementvariable.name
+        WITH monthly_data AS (
+            SELECT
+                DATE_TRUNC(
+                    'month',
+                    station_data.datetime AT TIME ZONE 'UTC'
+                )::date AS month_start,
+
+                station_data.variable_id,
+
+                -- Include all existing daily percentages, including zeros.
+                SUM(COALESCE(station_data.record_count_percentage, 0))::numeric
+                    AS total_percentage
+
+            FROM wx_stationdataminimuminterval AS station_data
+
+            WHERE EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') = %(year)s
+              AND station_data.station_id = %(station_id)s
+
+            GROUP BY
+                1,
+                station_data.variable_id
+        )
+
+        SELECT
+            EXTRACT(MONTH FROM md.month_start) AS month,
+            variable.id,
+            variable.name,
+            measurementvariable.name,
+
+            TRUNC(
+                md.total_percentage
+                / NULLIF(
+                    -- Always use the total days in the calendar month.
+                    (md.month_start + INTERVAL '1 month')::date
+                    - md.month_start,
+                    0
+                ),
+                2
+            ) AS percentage
+
+        FROM monthly_data AS md
+
+        JOIN wx_variable AS variable
+            ON md.variable_id = variable.id
+
+        JOIN wx_station AS station
+            ON station.id = %(station_id)s
+
+        LEFT JOIN wx_measurementvariable AS measurementvariable
+            ON measurementvariable.id = variable.measurement_variable_id
+
+        -- Exclude future months based on the station's local date.
+        WHERE md.month_start <= (
+            (NOW() AT TIME ZONE 'UTC')
+            + station.utc_offset_minutes * INTERVAL '1 minute'
+        )::date
+
+        ORDER BY
+            month,
+            variable.name;
     """
 
     with connection.cursor() as cursor:
-        cursor.execute(query, {"year": year, "station_id": station_id})
+        cursor.execute(
+            query,
+            {
+                "year": year,
+                "station_id": station_id,
+            }
+        )
         rows = cursor.fetchall()
 
         for row in rows:
@@ -10326,7 +11193,10 @@ def get_station_variable_month_data_inventory(request):
                 'variable': {
                     'id': row[1],
                     'name': row[2],
-                    'measurement_variable_name': row[3] if row[3] is None else row[3].lower().replace(' ', '-'),
+                    'measurement_variable_name': (
+                        row[3] if row[3] is None
+                        else row[3].lower().replace(' ', '-')
+                    ),
                 },
                 'percentage': row[4],
             }
@@ -10469,334 +11339,6 @@ class AvailableDataView(views.APIView):
             return JsonResponse({'data': result}, status=status.HTTP_200_OK)
         except json.JSONDecodeError:
             return Response({'error': 'Invalid JSON format'}, status=status.HTTP_400_BAD_REQUEST)
-
-
-def DataExportQueryData(initial_datetime, final_datetime, data_source, series, interval):
-    DB_NAME=os.getenv('SURFACE_DB_NAME')
-    DB_USER=os.getenv('SURFACE_DB_USER')
-    DB_PASSWORD=os.getenv('SURFACE_DB_PASSWORD')
-    DB_HOST=os.getenv('SURFACE_DB_HOST')
-    config = f"dbname={DB_NAME} user={DB_USER} password={DB_PASSWORD} host={DB_HOST}"
-
-    config = settings.SURFACE_CONNECTION_STRING
-
-    series = [(row['station_id'], row['variable_id']) for row in series]
-
-    if (data_source=='raw_data'):
-      dfs = []
-      ini_day = initial_datetime;
-      while (ini_day <= final_datetime):
-        fin_day = ini_day + datetime.timedelta(days=1)
-        fin_day = fin_day.replace(hour=0, minute=0, second=0, microsecond=0) 
-
-        fin_day = min(fin_day, final_datetime)
-
-        query = f"""
-          WITH time_series AS(
-            SELECT 
-              timestamp AS datetime
-            FROM
-              GENERATE_SERIES(
-                '{ini_day}'::TIMESTAMP
-                ,'{fin_day}'::TIMESTAMP
-                ,'{interval} SECONDS'
-              ) AS timestamp
-            WHERE timestamp BETWEEN '{ini_day}' AND '{fin_day}'
-          )          
-          ,series AS (
-              SELECT station_id, variable_id
-              FROM UNNEST(ARRAY{series}) AS t(station_id int, variable_id int)
-          )
-          ,processed_data AS (
-            SELECT datetime
-                ,station_id
-                ,var.id as variable_id
-                ,COALESCE(CASE WHEN var.variable_type ilike 'code' THEN data.code ELSE data.measured::varchar END, '-99.9') AS value
-            FROM raw_data data
-            LEFT JOIN wx_variable var ON data.variable_id = var.id
-            WHERE (data.datetime >= '{ini_day}')
-              AND ((data.datetime < '{fin_day}') OR (data.datetime='{fin_day}' AND {fin_day > final_datetime}))
-              AND (station_id, variable_id) IN (SELECT station_id, variable_id FROM series)
-          )
-          SELECT 
-            ts.datetime AS datetime
-            ,series.variable_id AS variable_id
-            ,series.station_id AS station_id
-            ,COALESCE(data.value, '-99.9') AS value
-          FROM time_series ts
-          CROSS JOIN series
-          LEFT JOIN processed_data AS data
-            ON data.datetime = ts.datetime
-            AND data.variable_id = series.variable_id
-            AND data.station_id = series.station_id;
-        """
-        with psycopg2.connect(config) as conn:
-          with conn.cursor() as cursor:
-            logging.info(query)
-            cursor.execute(query)
-            data = cursor.fetchall()
-
-        dfs.append(pd.DataFrame(data))
-
-        ini_day += datetime.timedelta(days=1)
-        ini_day = ini_day.replace(hour=0, minute=0, second=0, microsecond=0)
-
-        if ini_day == final_datetime:
-          break
-
-      df = pd.concat(dfs)
-      return df
-    else:
-      if (data_source=='hourly_summary'):
-        query = f'''
-            WITH time_series AS(
-              SELECT 
-                timestamp AS datetime
-              FROM
-                GENERATE_SERIES(
-                  DATE_TRUNC('HOUR', '{initial_datetime}'::TIMESTAMP)
-                  ,DATE_TRUNC('HOUR', '{final_datetime}'::TIMESTAMP)
-                  ,'1 HOUR'
-                ) AS timestamp
-              WHERE timestamp BETWEEN '{initial_datetime}' AND '{final_datetime}'
-            )       
-            ,series AS (
-                SELECT station_id, variable_id
-                FROM UNNEST(ARRAY{series}) AS t(station_id int, variable_id int)
-            )
-            ,processed_data AS (
-              SELECT
-                datetime
-                ,station_id
-                ,var.id as variable_id
-                ,COALESCE(CASE 
-                  WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-                  WHEN var.sampling_operation_id = 3      THEN data.min_value
-                  WHEN var.sampling_operation_id = 4      THEN data.max_value
-                  WHEN var.sampling_operation_id = 6      THEN data.sum_value
-                  ELSE data.sum_value END, '-99.9') as value
-              FROM hourly_summary data
-              LEFT JOIN wx_variable var ON data.variable_id = var.id
-              WHERE data.datetime BETWEEN '{initial_datetime}' AND '{final_datetime}'
-                AND (station_id, variable_id) IN (SELECT station_id, variable_id FROM series)
-            )
-            SELECT 
-              ts.datetime AS datetime
-              ,series.variable_id AS variable_id
-              ,series.station_id AS station_id
-              ,COALESCE(data.value, '-99.9') AS value
-            FROM time_series ts
-            CROSS JOIN series
-            LEFT JOIN processed_data AS data
-              ON data.datetime = ts.datetime
-              AND data.variable_id = series.variable_id
-              AND data.station_id = series.station_id;
-        '''    
-      elif (data_source=='daily_summary'):      
-        query = f'''
-            WITH time_series AS(
-              SELECT 
-                timestamp::DATE AS date
-              FROM
-                GENERATE_SERIES(
-                  DATE_TRUNC('DAY', '{initial_datetime}'::TIMESTAMP)
-                  ,DATE_TRUNC('DAY', '{final_datetime}'::TIMESTAMP)
-                  ,'1 DAY'
-                ) AS timestamp
-              WHERE timestamp BETWEEN '{initial_datetime}' AND '{final_datetime}'
-            )       
-            ,series AS (
-                SELECT station_id, variable_id
-                FROM UNNEST(ARRAY{series}) AS t(station_id int, variable_id int)
-            )
-            ,processed_data AS (
-              SELECT
-                day
-                ,station_id
-                ,var.id as variable_id
-                ,COALESCE(CASE 
-                  WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-                  WHEN var.sampling_operation_id = 3      THEN data.min_value
-                  WHEN var.sampling_operation_id = 4      THEN data.max_value
-                  WHEN var.sampling_operation_id = 6      THEN data.sum_value
-                  ELSE data.sum_value END, '-99.9') as value
-              FROM daily_summary data
-              LEFT JOIN wx_variable var ON data.variable_id = var.id
-              WHERE data.day BETWEEN '{initial_datetime}' AND '{final_datetime}'
-                AND (station_id, variable_id) IN (SELECT station_id, variable_id FROM series)
-            )
-            SELECT 
-              ts.date AS date
-              ,series.variable_id AS variable_id
-              ,series.station_id AS station_id
-              ,COALESCE(data.value, '-99.9') AS value
-            FROM time_series ts
-            CROSS JOIN series
-            LEFT JOIN processed_data AS data
-              ON data.day = ts.date
-              AND data.variable_id = series.variable_id
-              AND data.station_id = series.station_id;
-        '''
-      elif (data_source=='monthly_summary'):
-        query = f'''
-            WITH time_series AS(
-              SELECT 
-                timestamp::DATE AS date
-              FROM
-                GENERATE_SERIES(
-                  DATE_TRUNC('MONTH', '{initial_datetime}'::TIMESTAMP)
-                  ,DATE_TRUNC('MONTH', '{final_datetime}'::TIMESTAMP)
-                  ,'1 MONTH'
-                ) AS timestamp
-              WHERE timestamp BETWEEN '{initial_datetime}' AND '{final_datetime}'
-            )       
-            ,series AS (
-                SELECT station_id, variable_id
-                FROM UNNEST(ARRAY{series}) AS t(station_id int, variable_id int)
-            )
-            ,processed_data AS (
-              SELECT
-                date
-                ,station_id
-                ,var.id as variable_id
-                ,COALESCE(CASE 
-                  WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-                  WHEN var.sampling_operation_id = 3      THEN data.min_value
-                  WHEN var.sampling_operation_id = 4      THEN data.max_value
-                  WHEN var.sampling_operation_id = 6      THEN data.sum_value
-                  ELSE data.sum_value END, '-99.9') as value
-              FROM monthly_summary data
-              LEFT JOIN wx_variable var ON data.variable_id = var.id
-              WHERE data.date BETWEEN '{initial_datetime}' AND '{final_datetime}'
-                AND (station_id, variable_id) IN (SELECT station_id, variable_id FROM series)
-            )
-            SELECT 
-              ts.date AS date
-              ,series.variable_id AS variable_id
-              ,series.station_id AS station_id
-              ,COALESCE(data.value, '-99.9') AS value
-            FROM time_series ts
-            CROSS JOIN series
-            LEFT JOIN processed_data AS data
-              ON data.date = ts.date
-              AND data.variable_id = series.variable_id
-              AND data.station_id = series.station_id;        
-        '''
-      elif (data_source=='yearly_summary'):
-        query = f'''
-            WITH time_series AS(
-              SELECT 
-                timestamp::DATE AS date
-              FROM
-                GENERATE_SERIES(
-                  DATE_TRUNC('YEAR', '{initial_datetime}'::TIMESTAMP)
-                  ,DATE_TRUNC('YEAR', '{final_datetime}'::TIMESTAMP)
-                  ,'1 YEAR'
-                ) AS timestamp
-              WHERE timestamp BETWEEN '{initial_datetime}' AND '{final_datetime}'
-            )       
-            ,series AS (
-                SELECT station_id, variable_id
-                FROM UNNEST(ARRAY{series}) AS t(station_id int, variable_id int)
-            )
-            ,processed_data AS (
-              SELECT
-                date
-                ,station_id
-                ,var.id as variable_id
-                ,COALESCE(CASE 
-                  WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-                  WHEN var.sampling_operation_id = 3      THEN data.min_value
-                  WHEN var.sampling_operation_id = 4      THEN data.max_value
-                  WHEN var.sampling_operation_id = 6      THEN data.sum_value
-                  ELSE data.sum_value END, '-99.9') as value
-              FROM yearly_summary data
-              LEFT JOIN wx_variable var ON data.variable_id = var.id
-              WHERE data.date BETWEEN '{initial_datetime}' AND '{final_datetime}'
-                AND (station_id, variable_id) IN (SELECT station_id, variable_id FROM series)
-            )
-            SELECT 
-              ts.date AS date
-              ,series.variable_id AS variable_id
-              ,series.station_id AS station_id
-              ,COALESCE(data.value, '-99.9') AS value
-            FROM time_series ts
-            CROSS JOIN series
-            LEFT JOIN processed_data AS data
-              ON data.date = ts.date
-              AND data.variable_id = series.variable_id
-              AND data.station_id = series.station_id;        
-        '''               
-
-      with psycopg2.connect(config) as conn:
-        with conn.cursor() as cursor:
-          logging.info(query)
-          cursor.execute(query)
-          data = cursor.fetchall()
-
-      df = pd.DataFrame(data)
-    return df
-
-
-class AppDataExportView(views.APIView):
-    permission_classes = (IsAuthenticated,)
-
-    def post(self, request, *args, **kwargs):
-        serializer = serializers.DataExportSerializer(data=request.data)
-        if serializer.is_valid():
-            data_dict = {
-                key: [dict(item) for item in value] if key == 'series' else value
-                for key, value in serializer.validated_data.items()
-            }
-
-            initial_datetime = datetime.datetime.combine(data_dict['initial_date'],  data_dict['initial_time'])
-            final_datetime = datetime.datetime.combine(data_dict['final_date'],  data_dict['final_time'])
-
-            df = DataExportQueryData(initial_datetime, final_datetime, data_dict['data_source'], data_dict['series'], data_dict['interval'])
-
-            try:
-                file_format = data_dict.get('file_format')            
-                if(file_format == 'excel'):
-                    output = io.BytesIO()
-                    df.to_excel(output, index=False, engine='openpyxl')
-                    output.seek(0)
-
-                    return HttpResponse(
-                        output,
-                        content_type='application/vnd.ms-excel',
-                        headers={'Content-Disposition': 'attachment; filename="data.xlsx"'}
-                    )
-                elif(file_format == 'csv'):
-                    output = io.StringIO()
-                    df.to_csv(output, index=False)
-                    output.seek(0)
-
-                    return HttpResponse(
-                        output,
-                        content_type='text/csv',
-                        headers={'Content-Disposition': 'attachment; filename="data.csv"'}
-                    )                
-
-                elif(file_format == 'rinstat'):
-                    output = io.StringIO()
-                    df.to_csv(output, sep='\t', index=False)
-                    output.seek(0)
-                    
-                    return HttpResponse(
-                        output,
-                        content_type='text/tab-separated-values',
-                        headers={'Content-Disposition': 'attachment; filename="data.tsv"'}
-                    )
-                else:
-                    return HttpResponse('Unsupported file format', status=400)
-            except Exception as e:
-                return HttpResponse('An error occurred: {}'.format(e), status=500)
-        else:
-            return HttpResponse(
-                json.dumps({'message': 'Validation failed', 'errors': serializer.errors}),
-                content_type='application/json',
-                status=400
-            )
 
 
 class IntervalViewSet(viewsets.ModelViewSet):
@@ -11988,7 +12530,7 @@ class SynopCaptureView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateVi
         context = super().get_context_data(**kwargs)
 
         # get synop station information
-        context['station_list'] = Station.objects.filter(is_synoptic=True, is_reference=False).values('id', 'name', 'code')
+        context['station_list'] = Station.objects.filter(is_active=True, is_synoptic=True, is_automatic=False, is_reference=False).values('id', 'name', 'code')
         # retrieves the ag_grid_config, the id's of columns which should be numbers and a dict of col id's mapped to wmocodevalues
         context['ag_grid_config'], context['num_validate_ids'], context['variable_ids'] = get_synop_capture_config()
 
@@ -12897,7 +13439,7 @@ ALLOWED_EXTENSIONS = {".png", ".geojson"}
 
 @method_decorator(wx_mapped_permission_required, name="dispatch")
 @method_decorator(require_http_methods(['POST']), name='dispatch')
-class SaveSynopOrderView(WxPermissionRequiredMixin, LoginRequiredMixin, View):
+class SaveSynopOrderView(LoginRequiredMixin, View):
     def post(self, request):
         try:
             payload = json.loads(request.body)
@@ -13010,11 +13552,6 @@ class ConfigurationSettingsView(WxPermissionRequiredMixin, LoginRequiredMixin,  
         ]
 
         return ctx
-
-
-@method_decorator(require_http_methods(["GET"]), name="dispatch")
-class ManagePermissionsView(WxPermissionRequiredMixin, LoginRequiredMixin,  TemplateView):
-    template_name = "wx/manage_permissions.html"
     
 
 @method_decorator(wx_mapped_permission_required, name="dispatch")
@@ -14690,242 +15227,26 @@ class AquacropAvailableDataView(views.APIView):
         return start_datetime_history, end_datetime_history
 
 
-@method_decorator(wx_mapped_permission_required, name="dispatch")
-class GroupsInfo(views.APIView):
-    # permission_classes = (IsAuthenticated, IsSuperUser)
-
-    def get(self, request, *args, **kwargs):
-        query = "SELECT id, name FROM auth_group ORDER BY id;"
-
-        with connection.cursor() as cursor:
-            cursor.execute(query)
-            rows = cursor.fetchall()
-
-        # Convert tuples to JSON-safe structures
-        groups_data = [
-            {"id": row[0], "name": row[1]}
-            for row in rows
-        ]
-
-        return Response(groups_data)
-
-
-# retrive the all users info
-@method_decorator(wx_mapped_permission_required, name="dispatch")
-class UsersGroupsInfo(views.APIView):
-    # permission_classes = (IsAuthenticated, IsSuperUser)
-
-    def get(self, request, *args, **kwargs):
-        query = """
-                    SELECT
-                        AU.id,
-                        AU.first_name,
-                        AU.last_name,
-                        AU.username,
-                        AU.email,
-                        AU.is_superuser,
-                        COALESCE(array_agg(AUG.group_id ORDER BY AUG.group_id)
-                                FILTER (WHERE AUG.group_id IS NOT NULL),
-                                '{}') AS all_group_ids
-                    FROM auth_user AS AU
-                    LEFT JOIN auth_user_groups AS AUG
-                        ON AU.id = AUG.user_id
-                    GROUP BY
-                        AU.id,
-                        AU.first_name,
-                        AU.last_name,
-                        AU.username,
-                        AU.email
-                    ORDER BY AU.id;
-                """
-
-        with connection.cursor() as cursor:
-            cursor.execute(query)
-            rows = cursor.fetchall()
-
-        # Convert tuples to JSON-safe structures
-        users_groups_data = [
-            {"id": row[0], "first_name": row[1], "last_name": row[2], "username": row[3], "email": row[4], "acc_type": row[5], "roles": row[6]}
-            for row in rows
-        ]
-
-        return Response(users_groups_data)
-
-# update users info
-@method_decorator(wx_mapped_permission_required, name="dispatch")
-class UpdateUserRoles(views.APIView):
-    # permission_classes = (IsAuthenticated, IsSuperUser)
-
-    def patch(self, request, user_id):
-        roles = request.data.get("roles", [])
-
-        if not isinstance(roles, list) or not all(isinstance(x, int) for x in roles):
-            return Response({"message": "roles must be a list of integers"}, status=400)
-
-        # transaction atomic ensure that everything with the with block is successfull otherwise it roles back the changes made
-        # this matters as we are delting all old roles and then updating
-        with transaction.atomic():
-            # delete existing roles
-            User.groups.through.objects.filter(user_id=user_id).delete()
-
-            # insert new roles
-            through_objs = [
-                User.groups.through(user_id=user_id, group_id=gid) for gid in roles
-            ]
-            User.groups.through.objects.bulk_create(through_objs)
-
-        return Response({"message": "ok"})
-    
-
-@method_decorator(wx_mapped_permission_required, name="dispatch")
-class PermissionPagesInfo(views.APIView):
+@method_decorator(never_cache, name="dispatch")
+class CombinedUserManagementView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     """
-    Returns all WxPermissionPages (including category info)
-    so the frontend can group permissions by category.
+    Combined User Management page.
 
-    Response example:
-    [
-      {
-        "id": 1,
-        "name": "Stations List",
-        "url_name": "stations-list",
-        "description": "View and manage stations.",
-        "category": { "id": 2, "name": "Stations" }
-      },
-      ...
-    ]
+    Uses SURFACE's existing page permission system rather
+    than requiring Django superuser status for all users.
     """
 
-    def get(self, request):
-        # select_related avoids an extra query per row when reading p.category
-        pages = (
-            WxPermissionPages.objects
-            .select_related("category")
-            .all()
-            .order_by("category__sort_order", "category__name", "name")
+    template_name = "wx/user_management.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        # Controls whether ordinary editing features appear.
+        # API endpoints independently enforce authorization.
+        context["um_can_write"] = user_can(
+            self.request.user,
+            "user-management",
+            "write"
         )
 
-        data = [
-            {
-                "id": p.id,
-                "name": p.name,
-                "url_name": p.url_name,
-                "description": p.description,
-                "category": {
-                    "id": p.category_id,
-                    "name": p.category.name if p.category_id else None,
-                },
-            }
-            for p in pages
-        ]
-
-        return Response(data, status=status.HTTP_200_OK)
-
-
-@method_decorator(wx_mapped_permission_required, name="dispatch")
-class GroupPageAccessView(views.APIView):
-    """
-    GET  -> return the current page access matrix for a group
-    PUT  -> replace the group's access matrix (bulk save)
-
-    Storage rule (important):
-    - We do NOT store rows that grant nothing (read/write/delete all False).
-      "No access" is represented by the absence of a row.
-    """
-
-    def get(self, request, group_id: int):
-        # Ensure the group exists (404 is nicer, but keeping style)
-        Group.objects.get(id=group_id)
-
-        rows = WxGroupPageAccess.objects.filter(group_id=group_id).select_related("page")
-
-        access_map = {
-            r.page.url_name: {
-                "can_read": r.can_read,
-                "can_write": r.can_write,
-                "can_delete": r.can_delete,
-            }
-            for r in rows
-        }
-
-        return Response(access_map, status=status.HTTP_200_OK)
-
-    def put(self, request, group_id: int):
-        """
-        Expected payload:
-        {
-          "<page_url_name>": {"can_read": true, "can_write": false, "can_delete": false},
-          ...
-        }
-
-        Behavior:
-        - If all flags are False -> we SKIP it (no DB row gets created).
-        - If write/delete is True but read is False -> we either:
-            A) reject (400), OR
-            B) auto-fix (set read=True)
-          Below: I chose to REJECT to match your model constraints strictly.
-        """
-        payload = request.data
-
-        if not isinstance(payload, dict):
-            return Response(
-                {"message": "Invalid payload. Must be an object keyed by page url_name."},
-                status=400
-            )
-
-        # Ensure group exists
-        Group.objects.get(id=group_id)
-
-        # Look up pages once
-        pages_by_url = {p.url_name: p for p in WxPermissionPages.objects.all()}
-
-        objs_to_create = []
-
-        for page_url, perms in payload.items():
-            page = pages_by_url.get(page_url)
-            if not page:
-                return Response({"message": f"Unknown page url_name: {page_url}"}, status=400)
-
-            # Defensive reads (payload might be missing keys)
-            can_read = bool((perms or {}).get("can_read", False))
-            can_write = bool((perms or {}).get("can_write", False))
-            can_delete = bool((perms or {}).get("can_delete", False))
-
-            # 1) Skip rows that grant nothing (represents "no access")
-            if not (can_read or can_write or can_delete):
-                continue
-
-            # 2) Enforce rule: write/delete implies read
-            # Choose ONE behavior:
-
-            # Option A (strict): reject bad payload
-            if (can_write or can_delete) and not can_read:
-                return Response(
-                    {"message": f"{page_url}: can_read must be True if can_write or can_delete is True."},
-                    status=400
-                )
-
-            # Option B (auto-fix): uncomment instead of Option A
-            # if (can_write or can_delete) and not can_read:
-            #     can_read = True
-
-            objs_to_create.append(
-                WxGroupPageAccess(
-                    group_id=group_id,
-                    page=page,
-                    can_read=can_read,
-                    can_write=can_write,
-                    can_delete=can_delete
-                )
-            )
-
-        # Bulk replace in a transaction
-        with transaction.atomic():
-            # Delete existing rows (fresh overwrite)
-            WxGroupPageAccess.objects.filter(group_id=group_id).delete()
-
-            # Only create valid rows (no all-false rows)
-            if objs_to_create:
-                WxGroupPageAccess.objects.bulk_create(objs_to_create)
-
-        return Response({"message": "ok"}, status=status.HTTP_200_OK)
+        return context
