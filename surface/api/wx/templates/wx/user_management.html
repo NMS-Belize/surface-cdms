@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% load wx_filters %}
 
 {% block content %}
 <!--
@@ -307,8 +308,19 @@
             <div class="up-section-head up-side-head">
               <div class="up-section-heading">
                 <h2 id="up-group-list-heading">Groups</h2>
-                <p>Select a group to edit its access.</p>
+                <p>Select a group to review its access.</p>
               </div>
+              <v-tooltip bottom v-if="canWriteUsers">
+                <template v-slot:activator="{ on, attrs }">
+                  <v-btn color="primary" x-small class="up-new-group-btn" fab depressed
+                    v-bind="attrs" v-on="on" aria-label="Create group"
+                    :disabled="hasUnsavedChanges || loading.saveGroupPermissions || loading.groups"
+                    @click="openGroupDialog('create')">
+                    <v-icon size="18">mdi-plus</v-icon>
+                  </v-btn>
+                </template>
+                <span>Create group</span>
+              </v-tooltip>
             </div>
 
             <div class="up-group-search">
@@ -353,6 +365,8 @@
                 </span>
 
                 <span class="up-group-name">[[ group.name ]]</span>
+                <v-icon v-if="isProtectedGroup(group.id)" size="14" color="grey"
+                  :title="'Protected system group'">mdi-lock-outline</v-icon>
 
                 <v-icon v-if="selectedGroupId === group.id" size="18" color="primary">
                   mdi-check-circle
@@ -375,6 +389,41 @@
                   [[ selectedGroupId !== null ? selectedGroupName : 'Page permissions' ]]
                 </h2>
                 <p>Set read, write and delete access to individual pages.</p>
+              </div>
+              <v-btn v-if="isSelectedGroupProtected"
+                small
+                color="warning"
+                outlined
+                depressed
+              >
+                <v-icon left size="16">mdi-lock-outline</v-icon> Protected
+              </v-btn>
+
+              <div 
+                v-if="selectedGroupId !== null && !isSelectedGroupProtected"
+                class="up-group-heading-actions"
+              >
+                <v-btn 
+                  v-if="canWriteUsers" 
+                  depressed
+                  small
+                  color="success"
+                  :disabled="loading.saveGroupPermissions || loading.groupAccess"
+                  @click="openGroupDialog('rename')"
+                >
+                  <v-icon left size="16">mdi-pencil-outline</v-icon> Rename
+                </v-btn>
+
+                <v-btn 
+                  v-if="canDeleteGroups" 
+                  depressed
+                  small
+                  color="error"
+                  :disabled="hasUnsavedChanges || loading.saveGroupPermissions || loading.groupAccess"
+                  @click="openDeleteGroupDialog"
+                >
+                  <v-icon left size="16">mdi-delete-outline</v-icon> Delete
+                </v-btn>
               </div>
 
               <span v-if="hasUnsavedChanges" class="up-unsaved-indicator">
@@ -407,12 +456,23 @@
                     :disabled="loading.permissionPages || loading.groupAccess || !!groupAccessError"
                   ></v-text-field>
 
-                  <span class="up-count-label">[[ permissionPages.length ]] pages</span>
+                  <v-btn
+                    color="purple"
+                    x-small
+                    outlined
+                    depressed
+                    rounded
+                  >
+                    [[ permissionPages.length ]] pages
+                  </v-btn>
                 </div>
 
                 <div class="up-permission-hint">
                   <v-icon size="16">mdi-information-outline</v-icon>
-                  <span v-if="canWriteUsers">
+                  <span v-if="isSelectedGroupProtected">
+                    Protected system groups (IDs 5, 7 and 8) are read-only, even for superusers.
+                  </span>
+                  <span v-else-if="canWriteUsers">
                     Disabling Read also disables Write and Delete for that page.
                   </span>
                   <span v-else>
@@ -502,7 +562,7 @@
                                   hide-details
                                   class="up-access-switch"
                                   color="success"
-                                  :disabled="!canWriteUsers || loading.saveGroupPermissions"
+                                  :disabled="!canEditPermissions"
                                   :aria-label="'Read access for ' + page.name"
                                   @change="onReadToggle(page.url_name)"
                                 ></v-switch>
@@ -517,7 +577,7 @@
                                   hide-details
                                   class="up-access-switch"
                                   color="primary"
-                                  :disabled="!canWriteUsers || loading.saveGroupPermissions || !getAccess(page.url_name).can_read"
+                                  :disabled="!canEditPermissions || !getAccess(page.url_name).can_read"
                                   :aria-label="'Write access for ' + page.name"
                                 ></v-switch>
                               </td>
@@ -531,7 +591,7 @@
                                   hide-details
                                   class="up-access-switch"
                                   color="error"
-                                  :disabled="!canWriteUsers || loading.saveGroupPermissions || !getAccess(page.url_name).can_read"
+                                  :disabled="!canEditPermissions || !getAccess(page.url_name).can_read"
                                   :aria-label="'Delete access for ' + page.name"
                                 ></v-switch>
                               </td>
@@ -559,7 +619,7 @@
                         : 'No unsaved permission changes.')) ]]
                 </span>
 
-                <div v-if="canWriteUsers" class="up-save-actions">
+                <div v-if="canWriteUsers && !isSelectedGroupProtected" class="up-save-actions">
                   <v-btn
                     outlined
                     color="grey darken-2"
@@ -588,6 +648,94 @@
           </div>
         </section>
       </main>
+
+      <!-- Create / Rename Group: one focused form, same style as user dialogs. -->
+      <v-dialog v-model="groupDialog" max-width="500" persistent>
+        <v-card class="um-dialog-card">
+          <v-card-title class="um-dialog-heading">
+            <div>
+              <h2>[[ groupDialogMode === 'create' ? 'Create new group' : 'Rename group' ]]</h2>
+              <p>[[ groupDialogMode === 'create'
+                ? 'Add a group, then configure its page permissions.'
+                : 'Change the name without changing memberships or permissions.' ]]</p>
+            </div>
+            <v-btn icon :ripple="false" aria-label="Close group dialog"
+              :disabled="loading.savingGroup" @click="closeGroupDialog">
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
+          </v-card-title>
+          <v-divider></v-divider>
+          <v-card-text class="um-dialog-content">
+            <v-text-field v-model="groupForm.name" label="Group name *"
+              outlined dense maxlength="150" counter="150" autocomplete="off"
+              :disabled="loading.savingGroup" @keyup.enter="saveGroup"></v-text-field>
+            <v-alert v-if="groupDialogMode === 'create'" type="info" text dense class="mt-2">
+              New groups start with no users or page permissions. The new group will be
+              selected automatically after creation.
+            </v-alert>
+            <v-alert v-if="groupFormError" type="error" outlined dense class="um-form-error">
+              [[ groupFormError ]]
+            </v-alert>
+          </v-card-text>
+          <v-divider></v-divider>
+          <v-card-actions class="um-dialog-actions">
+            <v-spacer></v-spacer>
+            <v-btn outlined color="grey darken-2" :disabled="loading.savingGroup"
+              @click="closeGroupDialog">Cancel</v-btn>
+            <v-btn depressed color="primary" :loading="loading.savingGroup"
+              :disabled="!canSaveGroup || loading.savingGroup" @click="saveGroup">
+              [[ groupDialogMode === 'create' ? 'Create group' : 'Save name' ]]
+            </v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- Deleting a group removes membership links, never the user accounts.
+           Its impact is fetched immediately before displaying confirmation. -->
+      <v-dialog v-model="deleteGroupDialog" max-width="510" persistent>
+        <v-card class="um-dialog-card">
+          <v-card-title class="um-dialog-heading">
+            <div>
+              <h2>Delete group?</h2>
+              <p>[[ deleteGroupTarget ? deleteGroupTarget.name : '' ]]</p>
+            </div>
+            <v-btn icon :ripple="false" aria-label="Close delete group dialog"
+              :disabled="loading.deletingGroup" @click="closeDeleteGroupDialog">
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
+          </v-card-title>
+          <v-divider></v-divider>
+          <v-card-text class="um-dialog-content">
+            <div v-if="loading.groupImpact" class="um-group-impact-loading">
+              <v-progress-circular indeterminate size="22" width="3" color="primary"></v-progress-circular>
+              Checking affected memberships and permissions...
+            </div>
+            <template v-else-if="deleteGroupTarget && !deleteGroupError">
+              <p class="um-help-text mb-3">This action permanently deletes the group.</p>
+              <div class="um-group-impact-grid">
+                <div><strong>[[ deleteGroupTarget.user_count ]]</strong><span>Users affected</span></div>
+                <div><strong>[[ deleteGroupTarget.page_permission_count ]]</strong><span>Page permission records</span></div>
+              </div>
+              <v-alert type="warning" outlined dense class="mt-3 mb-0">
+                User accounts will be preserved, but memberships and access granted
+                through this group will be removed. This cannot be undone.
+              </v-alert>
+            </template>
+            <v-alert v-if="deleteGroupError" type="error" outlined dense>
+              [[ deleteGroupError ]]
+            </v-alert>
+          </v-card-text>
+          <v-divider></v-divider>
+          <v-card-actions class="um-dialog-actions">
+            <v-spacer></v-spacer>
+            <v-btn outlined color="grey darken-2" :disabled="loading.deletingGroup"
+              @click="closeDeleteGroupDialog">Cancel</v-btn>
+            <v-btn depressed color="error" :loading="loading.deletingGroup"
+              :disabled="loading.groupImpact || loading.deletingGroup || !!deleteGroupError || !deleteGroupTarget"
+              @click="deleteGroup">Delete group</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
       <!--
         Create and edit share one dialog, but passwords are sent only when
@@ -640,12 +788,13 @@
               <v-col cols="12" sm="6">
                 <v-text-field
                   v-model.trim="form.email"
-                  label="Email address (optional)"
+                  label="Email Address *"
                   outlined
                   dense
                   maxlength="254"
                   autocomplete="off"
                   :disabled="loading.savingUser"
+                  :rules="[rules.required]"
                 ></v-text-field>
               </v-col>
 
@@ -678,22 +827,32 @@
 
             <v-autocomplete
               v-model="form.groups"
-              :items="groups"
+              :items="assignableGroups"
               item-text="name"
               item-value="id"
+              item-disabled="disabled"
               label="Assigned groups"
               multiple
               chips
               small-chips
-              deletable-chips
               outlined
               dense
-              clearable
+              :clearable="isCurrentSuperuser"
               :disabled="loading.savingUser || loading.groups"
               :loading="loading.groups"
-              hint="Group membership controls the user's normal SURFACE access."
+              hint="Only superusers can add or remove membership in protected groups 5, 7 and 8."
               persistent-hint
-            ></v-autocomplete>
+            >
+              <!-- Existing protected memberships remain visible but cannot be
+                   removed by an ordinary administrator via chip or Clear. -->
+              <template v-slot:selection="{ item }">
+                <v-chip small class="ma-1" :close="isCurrentSuperuser || !isProtectedGroup(item.id)"
+                  @click:close="removeGroupFromForm(item.id)">
+                  <v-icon v-if="isProtectedGroup(item.id)" left x-small>mdi-lock-outline</v-icon>
+                  [[ item.name ]]
+                </v-chip>
+              </template>
+            </v-autocomplete>
 
             <!--
               This switch grants full Django superuser permissions. The
@@ -1048,6 +1207,9 @@
         // used by Django APIs. Never trust these alone for authorization.
         canWriteUsers: {{ um_can_write|yesno:"true,false" }},
         isCurrentSuperuser: {{ request.user.is_superuser|yesno:"true,false" }},
+        // User Management Delete is distinct from Write, including for groups.
+        canDeleteGroups: {% if request|has_any_feature_permission:"user-management:delete" %}true{% else %}false{% endif %},
+        protectedGroupIds: [5, 7, 8],
 
         // The two tabs share the group list but keep independent editor state.
         activeTab: 0,
@@ -1069,7 +1231,7 @@
         usersError: '',
         groupsError: '',
         search: '',
-        statusFilter: 'all',
+        statusFilter: 'active',
         groupFilter: null,
         // Vuetify .sync emits page/sort changes here. A deep watcher below
         // then reloads the corresponding slice from Django.
@@ -1094,8 +1256,20 @@
           status: false,
           permissionPages: false,
           groupAccess: false,
-          saveGroupPermissions: false
+          saveGroupPermissions: false,
+          savingGroup: false,
+          groupImpact: false,
+          deletingGroup: false
         },
+
+        // Group lifecycle dialogs are independent of the existing user forms.
+        groupDialog: false,
+        groupDialogMode: 'create',
+        groupForm: { name: '' },
+        groupFormError: '',
+        deleteGroupDialog: false,
+        deleteGroupTarget: null,
+        deleteGroupError: '',
 
         // Creation and editing share form fields. ``editingUser`` being null
         // means POST/create; otherwise PATCH/edit (without password fields).
@@ -1158,6 +1332,29 @@
           result[group.id] = group.name;
           return result;
         }, {});
+      },
+
+      assignableGroups() {
+        // The default v-autocomplete list disables protected-group choices for
+        // ordinary managers. Django independently enforces the same rule.
+        return this.groups.map(group => ({
+          ...group,
+          disabled: !this.isCurrentSuperuser && this.isProtectedGroup(group.id)
+        }));
+      },
+
+      isSelectedGroupProtected() {
+        return this.isProtectedGroup(this.selectedGroupId);
+      },
+
+      canSaveGroup() {
+        const name = String(this.groupForm.name || '').trim();
+        if (!this.canWriteUsers || name.length < 1 || name.length > 150) return false;
+        if (this.groupDialogMode === 'rename' && this.isSelectedGroupProtected) return false;
+        if (this.groupDialogMode === 'rename' && name === this.selectedGroupName) return false;
+        return !this.groups.some(group =>
+          group.name.toLowerCase() === name.toLowerCase() &&
+          (this.groupDialogMode !== 'rename' || group.id !== this.selectedGroupId));
       },
 
       requiresPrivilegeAcknowledgement() {
@@ -1241,6 +1438,7 @@
 
       canEditPermissions() {
         return this.canWriteUsers && this.selectedGroupId !== null &&
+          !this.isSelectedGroupProtected &&
           !this.loading.groupAccess &&
           !this.loading.permissionPages &&
           !this.loading.saveGroupPermissions &&
@@ -1283,6 +1481,16 @@
     },
 
     methods: {
+      isProtectedGroup(groupId) {
+        return groupId !== null && groupId !== undefined &&
+          this.protectedGroupIds.includes(Number(groupId));
+      },
+
+      removeGroupFromForm(groupId) {
+        if (!this.isCurrentSuperuser && this.isProtectedGroup(groupId)) return;
+        this.form.groups = this.form.groups.filter(id => Number(id) !== Number(groupId));
+      },
+
       emptyUserForm() {
         // Construct a fresh object rather than reusing a previous user's
         // credential or group values when the dialog is opened again.
@@ -1538,6 +1746,147 @@
         }
 
         return output;
+      },
+
+      openGroupDialog(mode) {
+        if (!this.canWriteUsers || this.loading.savingGroup) return;
+        if (this.hasUnsavedChanges || this.loading.saveGroupPermissions) {
+          this.notice('Save or reset permission changes first.', 'warning');
+          return;
+        }
+        if (mode === 'rename' &&
+            (this.selectedGroupId === null || this.isSelectedGroupProtected)) return;
+        this.groupDialogMode = mode;
+        this.groupForm = {
+          name: mode === 'rename' ? this.selectedGroupName : ''
+        };
+        this.groupFormError = '';
+        this.groupDialog = true;
+      },
+
+      closeGroupDialog() {
+        if (this.loading.savingGroup) return;
+        this.groupDialog = false;
+        this.groupForm = { name: '' };
+        this.groupFormError = '';
+      },
+
+      async saveGroup() {
+        if (!this.canSaveGroup || this.loading.savingGroup) return;
+        this.groupFormError = '';
+        this.loading.savingGroup = true;
+        const creating = this.groupDialogMode === 'create';
+        const groupId = this.selectedGroupId;
+        const name = this.groupForm.name.trim();
+        try {
+          const response = await wxFetch(
+            creating ? '/api/groups/' : `/api/groups/${groupId}/`,
+            {
+              method: creating ? 'POST' : 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name })
+            }
+          );
+          if (!response.ok) {
+            throw new Error(await this.readError(response, 'Unable to save group.'));
+          }
+          const result = await response.json();
+          const savedGroup = result.group;
+          await this.fetchGroups();
+          // Close after a successful API response, even while the saving
+          // indicator is active; closeGroupDialog() intentionally blocks
+          // user-initiated closes during a request.
+          this.groupDialog = false;
+          this.groupForm = { name: '' };
+          this.groupFormError = '';
+          if (creating) {
+            this.groupSearch = '';
+            await this.selectGroup(savedGroup);
+          } else {
+            this.selectedGroupName = savedGroup.name;
+          }
+          this.notice(creating ? 'Group created successfully.' : 'Group renamed successfully.');
+        } catch (error) {
+          this.groupFormError = error.message || 'Unable to save group.';
+        } finally {
+          this.loading.savingGroup = false;
+        }
+      },
+
+      async openDeleteGroupDialog() {
+        if (!this.canDeleteGroups || this.selectedGroupId === null ||
+            this.isSelectedGroupProtected || this.hasUnsavedChanges ||
+            this.loading.saveGroupPermissions) return;
+        const groupId = this.selectedGroupId;
+        this.deleteGroupTarget = null;
+        this.deleteGroupError = '';
+        this.loading.groupImpact = true;
+        this.deleteGroupDialog = true;
+        try {
+          const response = await wxFetch(`/api/groups/${groupId}/`);
+          if (!response.ok) {
+            throw new Error(await this.readError(response, 'Unable to inspect group.'));
+          }
+          const result = await response.json();
+          if (!this.deleteGroupDialog || this.selectedGroupId !== groupId) return;
+          this.deleteGroupTarget = result.group;
+          if (result.group.protected) {
+            this.deleteGroupError = 'Protected groups cannot be deleted.';
+          }
+        } catch (error) {
+          if (this.deleteGroupDialog) {
+            this.deleteGroupError = error.message || 'Unable to inspect group.';
+          }
+        } finally {
+          this.loading.groupImpact = false;
+        }
+      },
+
+      closeDeleteGroupDialog() {
+        if (this.loading.deletingGroup) return;
+        this.deleteGroupDialog = false;
+        this.deleteGroupTarget = null;
+        this.deleteGroupError = '';
+      },
+
+      async deleteGroup() {
+        if (!this.canDeleteGroups || !this.deleteGroupTarget ||
+            this.deleteGroupError || this.loading.groupImpact || this.loading.deletingGroup ||
+            this.hasUnsavedChanges || this.isProtectedGroup(this.deleteGroupTarget.id)) return;
+        const groupId = this.deleteGroupTarget.id;
+        this.loading.deletingGroup = true;
+        try {
+          const response = await wxFetch(`/api/groups/${groupId}/`, { method: 'DELETE' });
+          if (!response.ok) {
+            throw new Error(await this.readError(response, 'Unable to delete group.'));
+          }
+          this.closeDeleteGroupDialogAfterSave();
+          // Invalidate a pending permission response for the deleted group.
+          ++this.groupRequestId;
+          this.selectedGroupId = null;
+          this.selectedGroupName = '';
+          this.groupAccessMap = {};
+          this.editedAccessMap = {};
+          this.groupAccessError = '';
+          if (this.groupFilter === groupId) this.groupFilter = null;
+          await Promise.all([this.fetchGroups(), this.fetchUsers()]);
+          if (this.groups.length && !this.loading.permissionPages && !this.permissionPagesError) {
+            await this.selectGroup(this.groups[0]);
+          }
+          this.notice('Group deleted. User accounts were preserved.');
+        } catch (error) {
+          this.deleteGroupError = error.message || 'Unable to delete group.';
+        } finally {
+          this.loading.deletingGroup = false;
+        }
+      },
+
+      closeDeleteGroupDialogAfterSave() {
+        // Clear the state immediately after a successful DELETE response;
+        // the delete button was already disabled by the in-flight flag.
+        this.deleteGroupDialog = false;
+        this.deleteGroupTarget = null;
+        this.deleteGroupError = '';
       },
 
       async fetchGroups() {
@@ -2585,16 +2934,6 @@
     line-height: 1.5;
   }
 
-  .up-page .up-count-label {
-    font-size: 11px;
-    color: #666;
-    background: #f7f7f7;
-    border: 1px solid #ebebeb;
-    border-radius: 20px;
-    padding: 6px 10px;
-    white-space: nowrap;
-  }
-
   .up-page .up-toolbar {
     padding: 16px 19px;
     display: flex;
@@ -2792,6 +3131,59 @@
     font-size: 14px;
   }
 
+  /* Group actions are scoped to User Management only. */
+  .up-page .up-new-group-btn {
+    flex: 0 0 auto;
+    border-color: #dce5ef;s
+  }
+
+  .up-page .up-group-heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+
+  .up-page .up-group-heading-actions .v-btn {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .um-page .um-group-impact-loading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    color: #666;
+    font-size: 12px;
+  }
+
+  .um-page .um-group-impact-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .um-page .um-group-impact-grid > div {
+    padding: 13px;
+    border: 1px solid #e7e7e7;
+    border-radius: 7px;
+    background: #fafafa;
+  }
+
+  .um-page .um-group-impact-grid strong {
+    display: block;
+    font-size: 20px;
+    color: #303030;
+  }
+
+  .um-page .um-group-impact-grid span {
+    display: block;
+    font-size: 11px;
+    color: #777;
+    margin-top: 2px;
+  }
+
   .up-page .up-group-search {
     padding: 15px 13px 11px;
   }
@@ -2983,10 +3375,22 @@
     border: 1px solid #e7e7e7;
     border-radius: 8px !important;
     box-shadow: none !important;
+
   }
 
   .up-page .up-category-panel::before {
     box-shadow: none !important;
+  }
+
+  .up-category-panel {
+    background-color: #9e9e9e43 !important;
+  }
+
+  .up-category-header:active {
+    background-color: #9E9E9E4D !important;
+  }
+  .up-category-header:focus {
+    background-color: #9E9E9E4D !important;
   }
 
   /* Remove Vuetify's default separator between expansion panels.
@@ -3044,7 +3448,7 @@
     background: #fafafa;
     text-align: center;
     padding: 11px 12px;
-    border-top: 1px solid #eeeeee;
+    border-top: 1px solid #e9e9e9;
     border-bottom: 1px solid #e9e9e9;
   }
 
@@ -3242,10 +3646,6 @@
     .up-page .up-section-head {
       padding: 12px 14px;
       gap: 9px;
-    }
-
-    .up-page .up-count-label {
-      display: none;
     }
 
     .up-page .up-toolbar {

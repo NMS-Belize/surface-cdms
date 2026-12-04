@@ -35,7 +35,14 @@
           <v-btn icon @click="dialog_info = false" aria-label="Close information"><v-icon>mdi-close</v-icon></v-btn>
         </div>
         <v-card-text class="sm-dialog-body sm-info-copy">
-          <p v-if="data_type === 'Communication'">Each station is colored according to its worst-performing configured variable. The lowest communication-hour count greater than zero determines its status.</p>
+          <p v-if="data_type === 'Communication' && station_type === 'automatic'">
+            Station colors use the average number of hourly summaries across all assigned variables,
+            including variables with zero summaries. Individual hours remain visible in the station panel.
+          </p>
+          <p v-else-if="data_type === 'Communication'">
+            Station colors use average daily reporting completeness across all assigned variables.
+            A day counts as reported when a QC-eligible daily summary exists with observations.
+          </p>
           <p v-else-if="data_type === 'Quality Control'">Select a station to review how many readings fall into each QC category. Every observation is counted once, including Missing readings.</p>
           <p v-else-if="data_type === 'Validation'">Map markers identify stations. Select one to inspect validated and unvalidated counts for each variable.</p>
           <p v-else-if="data_type === 'Visits'">Marker colors summarize the timing of the next scheduled station visit.</p>
@@ -74,7 +81,7 @@
                   <v-text-field v-model="input_search" placeholder="Search stations…"
                     prepend-inner-icon="mdi-magnify" clearable outlined dense hide-details
                     aria-label="Search stations by name" class="sm-search-input"></v-text-field>
-                  <span class="sm-map-search-count">[[ filteredStations.length ]] / [[ station_list.length ]] stations</span>
+                  <span class="sm-map-search-count">[[ stationTypeLabel ]] · [[ filteredStations.length ]] / [[ station_list.length ]] stations</span>
                 </div>
               </l-control>
 
@@ -131,19 +138,39 @@
                     :aria-expanded="reveal ? 'true' : 'false'" aria-label="Change monitoring mode or reporting period">
                     <span class="sm-mode-trigger-copy">
                       <strong>[[ data_type ]]</strong>
-                      <small v-if="!isMaintenance(data_type)">[[ time_type === 'Last 24h' ? 'Rolling last 24 hours' : date + ' · ' + surface_offset_hrs ]]</small>
-                      <small v-else>Latest available</small>
+                      <small v-if="!isMaintenance(data_type)">[[ stationTypeLabel + ' · ' + reportingPeriodShort ]]</small>
+                      <small v-else>[[ stationTypeLabel ]] · Latest available</small>
                     </span>
                     <v-icon size="20" color="grey darken-1">[[ reveal ? 'mdi-chevron-up' : 'mdi-chevron-down' ]]</v-icon>
                   </v-btn>
 
                   <v-expand-transition>
                     <div v-show="reveal" class="sm-mode-menu">
+                      <!-- Station type is always available, including Maintenance views. -->
+                      <div class="sm-mode-section">
+                        <div class="sm-section-caption">STATION TYPE</div>
+                        <v-btn-toggle
+                          v-model="station_type"
+                          mandatory
+                          class="sm-time-toggle sm-station-type-toggle"
+                          @change="changeStationType"
+                        >
+                          <v-btn small value="automatic" class="text-none sm-station-auto">Automatic</v-btn>
+                          <v-btn small value="manual" class="text-none sm-station-manual">Manual</v-btn>
+                        </v-btn-toggle>
+                      </div>
+
                       <div v-if="!isMaintenance(data_type)" class="sm-mode-section">
                         <div class="sm-section-caption">REPORTING PERIOD</div>
-                        <v-btn-toggle mandatory v-model="time_type" @change="changeTimeType()" class="sm-time-toggle">
-                          <v-btn small value="Last 24h" class="text-none">Last 24h</v-btn>
-                          <v-btn small value="Pick a day" class="text-none">Pick a day</v-btn>
+                        <v-btn-toggle mandatory v-model="time_type" @change="changeTimeType" class="sm-time-toggle">
+                          <template v-if="station_type === 'automatic'">
+                            <v-btn small value="Last 24h" class="text-none">Last 24h</v-btn>
+                            <v-btn small value="Pick a day" class="text-none">Pick a day</v-btn>
+                          </template>
+                          <template v-else>
+                            <v-btn small value="Last 31 days" class="text-none">Last 31 days</v-btn>
+                            <v-btn small value="Pick a range" class="text-none">Pick a range</v-btn>
+                          </template>
                         </v-btn-toggle>
                         <v-menu v-if="time_type === 'Pick a day'" v-model="date_menu" :close-on-content-click="false"
                           transition="scale-transition" offset-y min-width="290px" attach="body" :z-index="2300" content-class="sm-date-picker-menu">
@@ -154,6 +181,78 @@
                           </template>
                           <v-date-picker v-model="date" no-title @input="date_menu = false; changeTimeType()"></v-date-picker>
                         </v-menu>
+
+                        <!-- Manual dates are staged until Apply Range is clicked.
+                             No incomplete or invalid date range is sent to Django. -->
+                        <div v-if="station_type === 'manual' && time_type === 'Pick a range'" class="sm-manual-range">
+                          <v-menu
+                            v-model="manual_start_menu"
+                            :close-on-content-click="false"
+                            transition="scale-transition"
+                            offset-y
+                            min-width="290px"
+                            attach="body"
+                            :z-index="2300"
+                            content-class="sm-date-picker-menu"
+                          >
+                            <template v-slot:activator="{ on }">
+                              <v-text-field
+                                v-model="manual_start_date"
+                                v-on="on"
+                                label="Start date"
+                                prepend-inner-icon="mdi-calendar-outline"
+                                outlined dense readonly hide-details
+                                class="sm-picker-input"
+                              ></v-text-field>
+                            </template>
+                            <v-date-picker
+                              v-model="manual_start_date"
+                              no-title
+                              :max="manual_end_date || undefined"
+                              @input="manual_start_menu = false"
+                            ></v-date-picker>
+                          </v-menu>
+
+                          <v-menu
+                            v-model="manual_end_menu"
+                            :close-on-content-click="false"
+                            transition="scale-transition"
+                            offset-y
+                            min-width="290px"
+                            attach="body"
+                            :z-index="2300"
+                            content-class="sm-date-picker-menu"
+                          >
+                            <template v-slot:activator="{ on }">
+                              <v-text-field
+                                v-model="manual_end_date"
+                                v-on="on"
+                                label="End date"
+                                prepend-inner-icon="mdi-calendar-outline"
+                                outlined dense readonly hide-details
+                                class="sm-picker-input"
+                              ></v-text-field>
+                            </template>
+                            <v-date-picker
+                              v-model="manual_end_date"
+                              no-title
+                              :min="manual_start_date || undefined"
+                              @input="manual_end_menu = false"
+                            ></v-date-picker>
+                          </v-menu>
+
+                          <div class="sm-range-note" :class="{ 'sm-range-error': !validManualRange }">
+                            [[ manualRangeHint ]]
+                          </div>
+                          <v-btn
+                            small block depressed color="primary"
+                            class="text-none sm-range-apply"
+                            :disabled="!validManualRange || !hasPendingManualRange"
+                            @click="applyManualRange"
+                          >
+                            Apply range
+                          </v-btn>
+                        </div>
                       </div>
                       <div class="sm-mode-section">
                         <div class="sm-section-caption">MONITORING VIEW</div>
@@ -250,8 +349,25 @@
             <!-- Station reporting context -->
             <div class="sm-reporting-card" v-if="!isMaintenance(data_type)">
               <div class="sm-reporting-header"><v-icon size="17" color="primary">mdi-calendar-clock-outline</v-icon><strong>Reporting period</strong></div>
-              <div class="sm-reporting-period">[[ time_type === 'Last 24h' ? 'Rolling last 24 hours' : date ]]</div>
-              <div class="sm-reporting-zone">[[ time_type === 'Last 24h' ? 'UTC-based rolling window' : timezone + ' (' + surface_offset_hrs + ')' ]]</div>
+              <div class="sm-reporting-period">[[ reportingPeriodFull ]]</div>
+              <div class="sm-reporting-zone">[[ station_type === 'manual'
+                ? 'Station-local calendar days (' + (selected.station.offset_hr_string || surface_offset_hrs) + ')'
+                : (time_type === 'Last 24h' ? 'UTC-based rolling window' : timezone + ' (' + surface_offset_hrs + ')') ]]</div>
+              <!-- Station-wide average determines the Communication marker color.
+                   The per-variable counts below remain visible for diagnosis. -->
+              <div v-if="data_type === 'Communication' && selected.station.communication_average !== null && selected.station.communication_average !== undefined"
+                   class="sm-average-block">
+                <div class="sm-average-heading">
+                  <span>[[ station_type === 'manual' ? 'Average reporting completeness' : 'Average summary hours' ]]</span>
+                  <strong>[[ formatCommunicationAverage(selected.station.communication_average) ]]</strong>
+                </div>
+                <v-progress-linear
+                  :value="station_type === 'manual' ? selected.station.communication_average : Math.min(100, selected.station.communication_average / 24 * 100)"
+                  :color="selected.station.color || 'primary'"
+                  height="6" rounded background-color="grey lighten-3"
+                  class="mt-1"
+                ></v-progress-linear>
+              </div>
               <p v-if="data_type === 'Quality Control'">Each reading is counted once by effective QC status, including Missing.</p>
               <p v-else-if="data_type === 'Communication'">Summary hours and latest values reflect QC-accepted observations.</p>
               <p v-else-if="data_type === 'Validation'">Progress includes all readings, including those marked Missing.</p>
@@ -272,7 +388,7 @@
               class="sidebar-tabs"
             >
               <v-tab>
-                Data Delays
+                [[ station_type === 'manual' ? 'Reporting Days' : 'Data Delays' ]]
               </v-tab>
               <v-tab>
                 Latest Values
@@ -310,9 +426,19 @@
                     >
                       <template v-slot:item.amount="{ item }">
                         <v-chip @click="goTo(selected.station.id, item.id)" small class="sm-count-chip" :color="item.color" dark>
-                          [[item.amount]]
+                          [[ station_type === 'manual' ? (item.amount + ' / ' + item.expected_days) : item.amount ]]
                         </v-chip>
                       </template>                               
+                      <template v-slot:item.completeness="{ item }">
+                        <div v-if="station_type === 'manual'" class="sm-completeness-cell">
+                          <strong>[[ formatPercentage(item.completeness) ]]</strong>
+                          <v-progress-linear
+                            :value="item.completeness" :color="item.color"
+                            height="4" rounded background-color="grey lighten-3"
+                            class="mt-1"
+                          ></v-progress-linear>
+                        </div>
+                      </template>
                       <template v-slot:item.chart="{ item }">
                         <v-tooltip bottom>
                           <template v-slot:activator="{ on }">
@@ -676,9 +802,23 @@
         timezone: "{{ TIMEZONE_NAME|escapejs }}",
         surface_offset_hrs: "{{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }}",
         date: null,
+        // Current SURFACE day is separate from Automatic's picked historical day.
+        // Manual Last 31 days must never inherit an Automatic date selection.
+        currentSurfaceDate: null,
         date_menu: false,
+        // Separate period selections allow moving between station types without
+        // silently reusing a Last 24h value for a Manual station.
+        station_type: 'automatic',
+        automaticTimeType: 'Last 24h',
+        manualTimeType: 'Last 31 days',
+        manual_start_date: null,
+        manual_end_date: null,
+        applied_manual_start_date: null,
+        applied_manual_end_date: null,
+        manual_start_menu: false,
+        manual_end_menu: false,
         data_type: 'Communication',
-        time_type: "Last 24h",
+        time_type: 'Last 24h',
         selectedTab: 0,
         // Start with the map at full width; opening a station switches to split view.
         sidebarMode: 'hidden', // 'hidden' | 'split' | 'fullscreen'
@@ -721,7 +861,12 @@
         }).formatToParts(new Date());
         const today = {};
         todayParts.forEach(part => { if (part.type !== 'literal') today[part.type] = part.value; });
-        this.date = `${today.year}-${today.month}-${today.day}`;
+        this.currentSurfaceDate = `${today.year}-${today.month}-${today.day}`;
+        this.date = this.currentSurfaceDate;
+        this.manual_end_date = this.currentSurfaceDate;
+        this.manual_start_date = this.addCalendarDays(this.currentSurfaceDate, -30);
+        this.applied_manual_start_date = this.manual_start_date;
+        this.applied_manual_end_date = this.manual_end_date;
 
         this.getGlobalData();
 
@@ -738,6 +883,49 @@
     },
 
     computed: {
+      stationTypeLabel() {
+        return this.station_type === 'manual' ? 'Manual' : 'Automatic';
+      },
+
+      manualRangeDays() {
+        if (!this.manual_start_date || !this.manual_end_date) return 0;
+        const start = Date.parse(this.manual_start_date + 'T00:00:00Z');
+        const end = Date.parse(this.manual_end_date + 'T00:00:00Z');
+        return Math.round((end - start) / 86400000) + 1;
+      },
+
+      validManualRange() {
+        return Number.isFinite(this.manualRangeDays) &&
+          this.manualRangeDays >= 1 && this.manualRangeDays <= 31;
+      },
+
+      hasPendingManualRange() {
+        return this.manual_start_date !== this.applied_manual_start_date ||
+               this.manual_end_date !== this.applied_manual_end_date;
+      },
+
+      manualRangeHint() {
+        if (!this.validManualRange) return 'Choose 1 to 31 calendar days (inclusive).';
+        return this.manualRangeDays + ' of 31 days selected';
+      },
+
+      reportingPeriodShort() {
+        if (this.station_type === 'automatic') {
+          return this.time_type === 'Last 24h'
+            ? 'Last 24 hours' : this.date + ' · ' + this.surface_offset_hrs;
+        }
+        if (this.time_type === 'Last 31 days') return 'Last 31 days';
+        return this.applied_manual_start_date + ' to ' + this.applied_manual_end_date;
+      },
+
+      reportingPeriodFull() {
+        if (this.station_type === 'automatic') {
+          return this.time_type === 'Last 24h' ? 'Rolling last 24 hours' : this.date;
+        }
+        if (this.time_type === 'Last 31 days') return 'Last 31 calendar days (including today)';
+        return this.applied_manual_start_date + ' to ' + this.applied_manual_end_date;
+      },
+
       legendItems() {
         if (this.data_type === 'Validation') return [];
         // Missing is a QC category; the other modes retain four categories.
@@ -746,7 +934,9 @@
           : ['good', 'suspicious', 'bad', 'not_checked'];
         return keys.map(key => ({
           key: key,
-          label: this.legend_data.flags[key],
+          label: this.station_type === 'manual' && this.data_type === 'Communication'
+            ? ({ good: '90–100%', suspicious: '50–<90%', bad: 'Below 50%', not_checked: 'No variables' }[key])
+            : this.legend_data.flags[key],
           color: this.flags[key],
         }));
       },
@@ -801,6 +991,76 @@
     },
 
     methods: {
+      // Use UTC calendar arithmetic to avoid browser-local timezone/DST shifts.
+      addCalendarDays(dateString, offset) {
+        const [year, month, day] = dateString.split('-').map(Number);
+        return new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10);
+      },
+
+      refreshCurrentSurfaceDate() {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: this.timezone,
+          year: 'numeric', month: '2-digit', day: '2-digit',
+        }).formatToParts(new Date());
+        const values = {};
+        parts.forEach(part => {
+          if (part.type !== 'literal') values[part.type] = part.value;
+        });
+        this.currentSurfaceDate = `${values.year}-${values.month}-${values.day}`;
+      },
+
+      formatCommunicationAverage(value) {
+        if (value === null || value === undefined) return 'No data';
+        return this.station_type === 'manual'
+          ? Number(value).toFixed(2) + '%'
+          : Number(value).toFixed(1) + ' / 24h';
+      },
+
+      monitoringParams(extra = {}) {
+        const params = {
+          data_type: this.data_type,
+          station_type: this.station_type,
+          time_type: this.time_type,
+          date_picked: this.date,
+        };
+        if (this.station_type === 'manual' && this.time_type === 'Pick a range') {
+          params.start_date = this.applied_manual_start_date;
+          params.end_date = this.applied_manual_end_date;
+        }
+        return Object.assign(params, extra);
+      },
+
+      changeStationType() {
+        this.time_type = this.station_type === 'manual'
+          ? this.manualTimeType : this.automaticTimeType;
+
+        // The previously selected station may not exist in the new map. Clear
+        // stale details and invalidate in-flight requests before reloading.
+        this.station_request_id += 1;
+        this.chart_request_id += 1;
+        this.selected.station = {
+          id: null, name: null, lastupdate: null, color: null,
+          offset_hr_string: null, offset_min: null, communication_average: null,
+        };
+        this.selected.data = [];
+        this.selected.color = null;
+        this.loading_station = false;
+        this.station_error = null;
+        this.sidebarMode = 'hidden';
+        this.dialog_chart = false;
+        this.chartOptions = null;
+        this.input_search = '';
+        this.updateLegendData();
+        this.getGlobalData();
+      },
+
+      applyManualRange() {
+        if (!this.validManualRange || !this.hasPendingManualRange) return;
+        this.applied_manual_start_date = this.manual_start_date;
+        this.applied_manual_end_date = this.manual_end_date;
+        this.changeRadio();
+      },
+
       goTo(selected_station_id = null, item_var_id = null){
         if (this.data_type=="Communication"){
           this.goToDataInventory(selected_station_id, item_var_id, this.selected.station.offset_min);
@@ -843,7 +1103,16 @@
         let initial_datetime;
         let final_datetime;
 
-        if (this.time_type === 'Last 24h') {
+        if (this.station_type === 'manual') {
+          const start = this.time_type === 'Last 31 days'
+            ? this.addCalendarDays(this.currentSurfaceDate, -30) : this.applied_manual_start_date;
+          const end = this.time_type === 'Last 31 days'
+            ? this.currentSurfaceDate : this.applied_manual_end_date;
+          // Manual dates match the station-local daily_summary convention.
+          initial_datetime = moment.utc(start + 'T00:00:00Z').utcOffset(stationOffset, true);
+          final_datetime = moment.utc(this.addCalendarDays(end, 1) + 'T00:00:00Z')
+            .utcOffset(stationOffset, true);
+        } else if (this.time_type === 'Last 24h') {
           // Rolling 24-hour interval, displayed using the selected station offset.
           final_datetime = moment.utc().utcOffset(stationOffset);
           initial_datetime = final_datetime.clone().subtract(24, 'hours');
@@ -874,7 +1143,15 @@
         let initial_datetime;
         let final_datetime;
 
-        if (this.time_type === 'Last 24h') {
+        if (this.station_type === 'manual') {
+          const start = this.time_type === 'Last 31 days'
+            ? this.addCalendarDays(this.currentSurfaceDate, -30) : this.applied_manual_start_date;
+          const end = this.time_type === 'Last 31 days'
+            ? this.currentSurfaceDate : this.applied_manual_end_date;
+          initial_datetime = moment.utc(start + 'T00:00:00Z').utcOffset(stationOffset, true);
+          final_datetime = moment.utc(this.addCalendarDays(end, 1) + 'T00:00:00Z')
+            .utcOffset(stationOffset, true);
+        } else if (this.time_type === 'Last 24h') {
           // Rolling 24-hour interval, displayed using the selected station offset.
           final_datetime = moment.utc().utcOffset(stationOffset);
           initial_datetime = final_datetime.clone().subtract(24, 'hours');
@@ -908,9 +1185,12 @@
         window.open(url, '_blank');
       },          
       
-      changeTimeType(){
-        // this.getGlobalData();
-
+      changeTimeType() {
+        if (this.station_type === 'manual') {
+          this.manualTimeType = this.time_type;
+        } else {
+          this.automaticTimeType = this.time_type;
+        }
         this.changeRadio();
       },
       
@@ -996,7 +1276,11 @@
           else{
             return [
               { text: 'Variable', align: 'start', sortable: false, value: 'name'},
-              { text: 'Summary Hours', align: 'center', sortable: false, value: 'amount'},
+              { text: this.station_type === 'manual' ? 'Days Reported' : 'Summary Hours',
+                align: 'center', sortable: false, value: 'amount'},
+              ...(this.station_type === 'manual'
+                ? [{ text: 'Completeness', align: 'center', sortable: false, value: 'completeness' }]
+                : []),
               { text: 'Chart', align: 'center', sortable: false, value: 'chart'}
             ]  
           }
@@ -1028,6 +1312,11 @@
       },
       
       getGlobalData(){
+        // A long-lived page may remain open past midnight. The rolling Manual
+        // calendar window must advance without changing Automatic's picked day.
+        if (this.station_type === 'manual' && this.time_type === 'Last 31 days') {
+          this.refreshCurrentSurfaceDate();
+        }
         const requestId = ++this.map_request_id;
         this.loading_map = true;
         this.map_error = null;
@@ -1035,13 +1324,10 @@
         return axios({
           method: 'get',
           url: '/wx/stations/stations_monitoring/get/',
-          params: {
-            // Reuse the working station-list endpoint without requiring a
-            // new map query. Neutral markers only select a station here.
+          params: this.monitoringParams({
+            // Validation still uses the existing neutral-marker map behavior.
             data_type: isValidationMode ? 'Communication' : this.data_type,
-            time_type: this.time_type,
-            date_picked: this.date,
-          },
+          }),
         })
         .then(response => {
           if (requestId !== this.map_request_id) return;
@@ -1058,6 +1344,16 @@
           if (currentStation) {
             this.selected.station = Object.assign({}, this.selected.station, currentStation);
             this.selected.color = currentStation.color;
+          } else if (this.selected.station.id !== null) {
+            // A historical selection or station-type change may hide this
+            // station. Never keep details for a marker no longer on the map.
+            this.station_request_id += 1;
+            this.selected.station = {
+              id: null, name: null, lastupdate: null, color: null,
+              offset_hr_string: null, offset_min: null, communication_average: null,
+            };
+            this.selected.data = [];
+            this.sidebarMode = 'hidden';
           }
         })
         .catch(error => {
@@ -1090,12 +1386,7 @@
         return axios({
           method: 'get',
           url: `/wx/stations/stations_monitoring/get/${station.id}/`,
-          params: {
-            data_type: this.data_type,
-            time_type: this.time_type,
-            date_picked: this.date,
-            retrieval_days: days,
-          },
+          params: this.monitoringParams({ retrieval_days: days }),
         })
         .then(response => {
           if (requestId !== this.station_request_id) return;
@@ -1123,11 +1414,7 @@
         return axios({
           method: 'get',
           url: `/wx/stations/stations_monitoring/get/${station.id}/${variable.id}/`,
-          params: {
-            data_type: this.data_type,
-            time_type: this.time_type,
-            date_picked: this.date,
-          },
+          params: this.monitoringParams(),
         })
         .then(response => {
           if (requestId !== this.chart_request_id) return;
@@ -1155,9 +1442,11 @@
         this.chart_error = null;
         this.chartOptions = null;
 
-        if (this.isMaintenance(this.data_type)){
-          // for maintenance and equipment this is overridden and 'Latest' is show instead
+        if (this.isMaintenance(this.data_type) && this.station_type === 'automatic') {
+          // Preserve the original Automatic maintenance behavior; Manual has
+          // no rolling-24h period and its last choice must remain available.
           this.time_type = 'Last 24h';
+          this.automaticTimeType = 'Last 24h';
         }
 
         this.retrieveLast31Days = false; // making sure that we do not pull for 31 days when not needed
@@ -1356,6 +1645,18 @@
   #app.sm-root .sm-time-toggle { display: flex; width: 100%; box-shadow: none; border: 1px solid var(--sm-border); border-radius: 9px; }
   #app.sm-root .sm-time-toggle .v-btn { flex: 1 1 50%; height: 33px; background: #fff; letter-spacing: 0; font-size: 12px; }
   #app.sm-root .sm-time-toggle .v-btn.v-btn--active { background: #eaf3ff !important; color: #155da2 !important; }
+  /* Existing SURFACE toggle styling, with distinct station-type selection. */
+  #app.sm-root .sm-station-type-toggle .sm-station-auto.v-btn--active {
+    background: #e8f6ec !important; color: #237846 !important;
+  }
+  #app.sm-root .sm-station-type-toggle .sm-station-manual.v-btn--active {
+    background: #f2ebfb !important; color: #7141a4 !important;
+  }
+  #app.sm-root .sm-manual-range { padding-bottom: 2px; }
+  #app.sm-root .sm-manual-range .sm-picker-input { margin-top: 10px; }
+  #app.sm-root .sm-range-note { font-size: 11px; color: #68788a; margin-top: 6px; }
+  #app.sm-root .sm-range-note.sm-range-error { color: #c34242; }
+  #app.sm-root .sm-range-apply { margin-top: 9px; }
   #app.sm-root .sm-picker-input { margin-top: 12px; }
   #app.sm-root .sm-picker-input .v-input__slot { min-height: 38px !important; border-radius: 8px; }
   #app.sm-root .sm-mode-radios { margin-top: 0; padding-top: 0; }
@@ -1452,6 +1753,11 @@
   #app.sm-root .sm-reporting-period { margin-top: 5px; font-size: 14px; font-weight: 700; color: #2c3c4c; }
   #app.sm-root .sm-reporting-zone { margin-top: 3px; color: #7c8996; font-size: 11px; }
   #app.sm-root .sm-reporting-card p { color: #657587; font-size: 11px; line-height: 1.55; margin: 8px 0 0; }
+  #app.sm-root .sm-average-block { border-top: 1px solid #e5eaef; padding-top: 9px; margin-top: 9px; }
+  #app.sm-root .sm-average-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11px; color: #647285; }
+  #app.sm-root .sm-average-heading strong { color: #263440; font-size: 14px; font-weight: 750; white-space: nowrap; }
+  #app.sm-root .sm-completeness-cell { min-width: 84px; font-size: 11px; color: #334155; }
+  #app.sm-root .sm-completeness-cell strong { font-weight: 700; }
 
   /* Compact, breathable monitoring tables. */
   #app.sm-root .sidebar-tabs { flex: 1 1 auto; height: auto; min-height: 0; display: flex; flex-direction: column; }

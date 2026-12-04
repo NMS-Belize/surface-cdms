@@ -4875,11 +4875,6 @@ class VariableReportView(WxPermissionRequiredMixin, LoginRequiredMixin, Template
         return context
 
 
-
-class ProductReportView(LoginRequiredMixin, TemplateView):
-    template_name = "wx/products/report.html"
-
-
 class ProductCompareView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     template_name = 'wx/products/compare.html'
 
@@ -6148,6 +6143,7 @@ class StationVariableStationViewSet(viewsets.ModelViewSet):
 
         return queryset
 
+
 def last24_summary_list(request):
     search_type = request.GET.get('search_type', None)
     search_value = request.GET.get('search_value', None)
@@ -6228,46 +6224,127 @@ def last24_summary_list(request):
     return JsonResponse(data={"message": "No data found."}, status=status.HTTP_404_NOT_FOUND)
 
 
+# #########################################################################################################################
+# Shared period validation for the three Station Monitoring APIs.
+# Manual summaries use logical station-local dates; raw-data queries use UTC
+# boundaries derived from the selected station's offset where available.
+MONITORING_MANUAL_MAX_DAYS = 31
 
-def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_type, datetime_picked):
+
+def _monitoring_period(station_type, time_type, date_picked=None,
+                       start_date=None, end_date=None, retrieval_days=1,
+                       station_offset_minutes=None):
+    if station_type not in ('automatic', 'manual'):
+        raise ValueError('Invalid station type.')
+
+    surface_zone = pytz.timezone(settings.TIMEZONE_NAME)
+
+    if station_type == 'manual':
+        if time_type not in ('Last 31 days', 'Pick a range'):
+            raise ValueError('Invalid Manual reporting period.')
+
+        if time_type == 'Last 31 days':
+            # Today is determined in SURFACE's configured timezone, not the
+            # browser timezone; both endpoints use these identical dates.
+            ending = datetime.datetime.now(pytz.UTC).astimezone(surface_zone).date()
+            starting = ending - datetime.timedelta(days=30)
+        else:
+            try:
+                starting = datetime.datetime.strptime(start_date, '%Y-%m-%d').date()
+                ending = datetime.datetime.strptime(end_date, '%Y-%m-%d').date()
+            except (TypeError, ValueError):
+                raise ValueError('Select valid start and end dates (YYYY-MM-DD).')
+
+        num_days = (ending - starting).days + 1
+        if not 1 <= num_days <= MONITORING_MANUAL_MAX_DAYS:
+            raise ValueError('Manual ranges must contain between 1 and 31 days, inclusive.')
+
+        # Each station's daily_summary.day is a *station-local* date. Use its
+        # stored fixed offset for station details and chart raw-data windows.
+        # The map uses SURFACE's timezone for its coarse cross-station window.
+        zone = (pytz.FixedOffset(int(station_offset_minutes))
+                if station_offset_minutes is not None else surface_zone)
+        start_local = zone.localize(datetime.datetime.combine(starting, datetime.time.min))
+        end_local = zone.localize(datetime.datetime.combine(
+            ending + datetime.timedelta(days=1), datetime.time.min))
+
+    else:
+        if time_type not in ('Last 24h', 'Pick a day'):
+            raise ValueError('Invalid Automatic reporting period.')
+
+        if time_type == 'Last 24h':
+            try:
+                days = int(retrieval_days or 1)
+            except (TypeError, ValueError):
+                raise ValueError('Invalid history length.')
+            if not 1 <= days <= 31:
+                raise ValueError('History length must be between 1 and 31 days.')
+            end_utc = datetime.datetime.now(pytz.UTC)
+            start_utc = end_utc - datetime.timedelta(days=days)
+            return {
+                'start_utc': start_utc, 'end_utc': end_utc,
+                'start_date': None, 'end_date': None, 'days': days,
+            }
+
+        try:
+            ending = datetime.datetime.strptime(date_picked, '%Y-%m-%d').date()
+        except (TypeError, ValueError):
+            raise ValueError('Select a valid reporting date (YYYY-MM-DD).')
+        try:
+            days = int(retrieval_days or 1)
+        except (TypeError, ValueError):
+            raise ValueError('Invalid history length.')
+        if not 1 <= days <= 31:
+            raise ValueError('History length must be between 1 and 31 days.')
+        starting = ending - datetime.timedelta(days=days - 1)
+        zone = surface_zone
+        start_local = zone.localize(datetime.datetime.combine(starting, datetime.time.min))
+        end_local = zone.localize(datetime.datetime.combine(
+            ending + datetime.timedelta(days=1), datetime.time.min))
+        num_days = days
+
+    return {
+        'start_utc': start_local.astimezone(pytz.UTC),
+        'end_utc': end_local.astimezone(pytz.UTC),
+        'start_date': starting, 'end_date': ending, 'days': num_days,
+    }
+
+
+def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_type,
+                                    datetime_picked, station_type='automatic',
+                                    start_date=None, end_date=None):
     station = Station.objects.get(id=station_id)
     variable = Variable.objects.get(id=variable_id)
 
-    # Last 24h is handled in UTC.
-    # Pick-a-day is based on the configured SURFACE timezone.
-    if time_type == 'Last 24h':
-        chart_timezone = pytz.UTC
-        timezone_name = 'UTC'
-        chart_time_label = 'UTC calendar days'
-    else:
-        chart_timezone = pytz.timezone(settings.TIMEZONE_NAME)
+    if station_type == 'manual':
+        # Use the requested range, not the Automatic chart's seven-day history.
+        period = _monitoring_period(station_type, time_type,
+                                    start_date=start_date, end_date=end_date,
+                                    station_offset_minutes=station.utc_offset_minutes)
+        chart_start_date = period['start_date']
+        chart_end_date = period['end_date']
+        query_start_datetime = period['start_utc']
+        query_end_datetime = period['end_utc']
         timezone_name = settings.TIMEZONE_NAME
-        chart_time_label = 'SURFACE local calendar days'
-
-    # Convert datetime_picked into the timezone whose calendar dates
-    # should be displayed/grouped on the chart.
-    datetime_picked_local = datetime_picked.astimezone(chart_timezone)
-
-    chart_end_date = datetime_picked_local.date()
-    chart_start_date = chart_end_date - datetime.timedelta(days=6)
-    chart_next_date = chart_end_date + datetime.timedelta(days=1)
-
-    # Build the actual datetime boundaries represented by those
-    # calendar dates, then convert them to UTC for comparison with
-    # timestamptz columns.
-    query_start_datetime = chart_timezone.localize(
-        datetime.datetime.combine(
-            chart_start_date,
-            datetime.time.min
-        )
-    ).astimezone(pytz.UTC)
-
-    query_end_datetime = chart_timezone.localize(
-        datetime.datetime.combine(
-            chart_next_date,
-            datetime.time.min
-        )
-    ).astimezone(pytz.UTC)
+        chart_time_label = 'Station-local reporting days'
+    else:
+        # Keep the existing seven-day Automatic chart behavior unchanged.
+        chart_timezone = (pytz.UTC if time_type == 'Last 24h'
+                          else pytz.timezone(settings.TIMEZONE_NAME))
+        timezone_name = ('UTC' if time_type == 'Last 24h'
+                         else settings.TIMEZONE_NAME)
+        chart_time_label = ('UTC calendar days' if time_type == 'Last 24h'
+                            else 'SURFACE local calendar days')
+        datetime_picked_local = datetime_picked.astimezone(chart_timezone)
+        chart_end_date = datetime_picked_local.date()
+        chart_start_date = chart_end_date - datetime.timedelta(days=6)
+        chart_next_date = chart_end_date + datetime.timedelta(days=1)
+        query_start_datetime = chart_timezone.localize(
+            datetime.datetime.combine(chart_start_date, datetime.time.min)
+        ).astimezone(pytz.UTC)
+        query_end_datetime = chart_timezone.localize(
+            datetime.datetime.combine(chart_next_date, datetime.time.min)
+        ).astimezone(pytz.UTC)
 
     date_start = str(chart_start_date)
     date_end = str(chart_end_date)
@@ -6280,9 +6357,61 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
         "timezone_name": timezone_name,
         "station_id": station_id,
         "variable_id": variable_id,
+        "station_offset_minutes": station.utc_offset_minutes,
     }
 
-    if data_type == 'Communication':
+
+    if data_type == 'Communication' and station_type == 'manual':
+        # One summary with num_records > 0 makes that reporting day complete.
+        # Missing days remain visible as 0% bars in the 31-day timeline.
+        query = """
+            WITH dates AS (
+                SELECT generate_series(
+                    %(chart_start_date)s::date,
+                    %(chart_end_date)s::date,
+                    INTERVAL '1 day'
+                )::date AS day
+            )
+            SELECT
+                dates.day,
+                CASE WHEN ds.num_records > 0 THEN 100 ELSE 0 END AS percentage
+            FROM dates
+            LEFT JOIN daily_summary AS ds
+              ON ds.day = dates.day
+             AND ds.station_id = %(station_id)s
+             AND ds.variable_id = %(variable_id)s
+            ORDER BY dates.day
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(query, query_params)
+            results = cursor.fetchall()
+
+        good_color = QualityFlag.objects.get(name='Good').color
+        bad_color = QualityFlag.objects.get(name='Bad').color
+        chart_options = {
+            'chart': {'type': 'column'},
+            'title': {'text': f'Daily Reporting - {date_start} to {date_end}'},
+            'subtitle': {
+                'text': f'{station.name} {station.code} - {variable.name} '
+                        '(Station-local reporting days)'
+            },
+            'xAxis': {'categories': [str(row[0]) for row in results]},
+            'yAxis': {'title': {'text': 'Reporting completeness (%)'},
+                      'min': 0, 'max': 100, 'tickInterval': 20},
+            'tooltip': {'pointFormat': 'Reported: <b>{point.y:.0f}%</b>'},
+            'series': [{
+                'name': 'Daily reporting',
+                'data': [{'y': row[1],
+                          'color': good_color if row[1] else bad_color}
+                         for row in results],
+                'showInLegend': False,
+            }],
+            'plotOptions': {'column': {'minPointLength': 4,
+                                      'pointPadding': 0.01,
+                                      'groupPadding': 0.05}},
+        }
+
+    elif data_type == 'Communication':
 
         # hourly_summary contains QC-eligible data. This therefore counts
         # hours with usable summaries, rather than proving data receipt.
@@ -6465,6 +6594,33 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
             ORDER BY date_range.date
         """
 
+        if station_type == 'manual':
+            # The daily-summary task assigns midnight non-daily observations
+            # to the *previous* reporting date. Mirror that rule in this chart.
+            local_timestamp = (
+                "((rd.datetime AT TIME ZONE 'UTC') + "
+                "(%(station_offset_minutes)s * INTERVAL '1 minute'))"
+            )
+            local_reporting_day = (
+                "(CASE WHEN rd.is_daily THEN " + local_timestamp + "::date "
+                "WHEN " + local_timestamp + "::time = TIME '00:00:00' "
+                "THEN " + local_timestamp + "::date - 1 "
+                "ELSE " + local_timestamp + "::date END)"
+            )
+            query = query.replace(
+                '(\n                        rd.datetime AT TIME ZONE %(timezone_name)s\n                    )::date',
+                local_reporting_day
+            )
+            query = query.replace(
+                'rd.datetime >= %(query_start_datetime)s',
+                '((rd.is_daily AND rd.datetime >= %(query_start_datetime)s', 1
+            ).replace(
+                'AND rd.datetime < %(query_end_datetime)s',
+                'AND rd.datetime < %(query_end_datetime)s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %(query_start_datetime)s '
+                'AND rd.datetime <= %(query_end_datetime)s))', 1
+            )
+
         with connection.cursor() as cursor:
             cursor.execute(query, query_params)
             results = cursor.fetchall()
@@ -6550,6 +6706,33 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
 
         # Use the same validation-state definition as the station table.
         # Empty days contribute zero readings, not one unvalidated LEFT JOIN row.
+        if station_type == 'manual':
+            # The daily-summary task assigns midnight non-daily observations
+            # to the *previous* reporting date. Mirror that rule in this chart.
+            local_timestamp = (
+                "((rd.datetime AT TIME ZONE 'UTC') + "
+                "(%(station_offset_minutes)s * INTERVAL '1 minute'))"
+            )
+            local_reporting_day = (
+                "(CASE WHEN rd.is_daily THEN " + local_timestamp + "::date "
+                "WHEN " + local_timestamp + "::time = TIME '00:00:00' "
+                "THEN " + local_timestamp + "::date - 1 "
+                "ELSE " + local_timestamp + "::date END)"
+            )
+            query = query.replace(
+                '(rd.datetime AT TIME ZONE %(timezone_name)s)::date',
+                local_reporting_day
+            )
+            query = query.replace(
+                'rd.datetime >= %(query_start_datetime)s',
+                '((rd.is_daily AND rd.datetime >= %(query_start_datetime)s', 1
+            ).replace(
+                'AND rd.datetime < %(query_end_datetime)s',
+                'AND rd.datetime < %(query_end_datetime)s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %(query_start_datetime)s '
+                'AND rd.datetime <= %(query_end_datetime)s))', 1
+            )
+
         with connection.cursor() as cursor:
             cursor.execute(query, query_params)
             results = cursor.fetchall()
@@ -6594,46 +6777,47 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
     return chart_options
 
 
-
-@require_http_methods(["GET"])   
-@wx_mapped_permission_required 
+@require_http_methods(["GET"])
+@wx_mapped_permission_required
 def get_stationsmonitoring_chart_data(request, station_id, variable_id):
+    station_type = request.GET.get('station_type', 'automatic')
     time_type = request.GET.get('time_type', 'Last 24h')
     data_type = request.GET.get('data_type', 'Communication')
-    date_picked = request.GET.get('date_picked', None)
+    date_picked = request.GET.get('date_picked')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
 
-    if time_type == 'Last 24h':
-        # Get the current time directly in UTC.
-        # This returns a timezone-aware datetime.
-        datetime_picked = datetime.datetime.now(pytz.UTC)
+    try:
+        station = Station.objects.get(pk=station_id)
+    except Station.DoesNotExist:
+        return JsonResponse({'message': 'Station not found.'}, status=404)
+    if station.is_automatic != (station_type == 'automatic') or station_type not in ('automatic', 'manual'):
+        return JsonResponse({'message': 'Station does not belong to the selected type.'}, status=400)
+    if data_type not in ('Communication', 'Quality Control', 'Validation'):
+        return JsonResponse({'message': 'Charts are unavailable for this monitoring view.'}, status=400)
 
-    else:
-        # Parse the user-selected date.
-        # At this point the datetime is naive and represents
-        # midnight in the SURFACE default timezone.
-        datetime_picked = datetime.datetime.strptime(
-            date_picked,
-            '%Y-%m-%d'
-        )
+    try:
+        _monitoring_period(station_type, time_type, date_picked,
+                           start_date, end_date,
+                           station_offset_minutes=(station.utc_offset_minutes
+                                                   if station_type == 'manual' else None))
+        if station_type == 'manual':
+            datetime_picked = datetime.datetime.now(pytz.UTC)
+        elif time_type == 'Last 24h':
+            datetime_picked = datetime.datetime.now(pytz.UTC)
+        else:
+            default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
+            datetime_picked = default_timezone.localize(
+                datetime.datetime.strptime(date_picked, '%Y-%m-%d')
+            ).astimezone(pytz.UTC)
+    except ValueError as exc:
+        return JsonResponse({'message': str(exc)}, status=400)
 
-        # Get the timezone configured in Django's TIMEZONE_NAME setting.
-        default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
-
-        # Tell Python that the selected datetime belongs to
-        # the application's default timezone.
-        datetime_picked = default_timezone.localize(datetime_picked)
-
-        # Convert that local datetime to UTC before sending it
-        # to PostgreSQL.
-        datetime_picked = datetime_picked.astimezone(pytz.UTC)
-
-    chart_data = query_stationsmonintoring_chart(station_id, variable_id, data_type, time_type, datetime_picked)
-
-    response = {
-        "chartOptions": chart_data
-    }
-
-    return JsonResponse(response, status=status.HTTP_200_OK)
+    chart_data = query_stationsmonintoring_chart(
+        station_id, variable_id, data_type, time_type, datetime_picked,
+        station_type=station_type, start_date=start_date, end_date=end_date
+    )
+    return JsonResponse({'chartOptions': chart_data}, status=status.HTTP_200_OK)
 
 
 def get_station_lastupdate(station_id):
@@ -6650,52 +6834,102 @@ def get_station_lastupdate(station_id):
     return lastupdate
 
 
-
 @time_monitoring_query
-def query_stationsmonitoring_station(data_type, time_type, date_picked, station_id, retrieval_days):
-    days = int(retrieval_days) if retrieval_days else 1
-
-    if time_type == 'Last 24h':
-        # Rolling window ending at the current UTC time.
-        query_end = datetime.datetime.now(pytz.UTC)
-        query_start = query_end - datetime.timedelta(days=days)
-
-    else:
-        # Pick-a-day uses calendar days in the SURFACE timezone.
-        selected_date = datetime.datetime.strptime(
-            date_picked,
-            '%Y-%m-%d'
-        ).date()
-
-        default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
-
-        # Include the selected date as the final day of the period.
-        start_date = selected_date - datetime.timedelta(days=days - 1)
-
-        local_start = default_timezone.localize(
-            datetime.datetime.combine(
-                start_date,
-                datetime.time.min
-            )
-        )
-
-        local_end = default_timezone.localize(
-            datetime.datetime.combine(
-                selected_date + datetime.timedelta(days=1),
-                datetime.time.min
-            )
-        )
-
-        query_start = local_start.astimezone(pytz.UTC)
-        query_end = local_end.astimezone(pytz.UTC)
-
+def query_stationsmonitoring_station(data_type, time_type, date_picked, station_id,
+                                    retrieval_days, station_type='automatic',
+                                    start_date=None, end_date=None):
+    station = Station.objects.get(pk=station_id)
+    period = _monitoring_period(
+        station_type, time_type, date_picked, start_date, end_date,
+        retrieval_days=retrieval_days,
+        station_offset_minutes=(station.utc_offset_minutes if station_type == 'manual' else None)
+    )
+    query_start = period['start_utc']
+    query_end = period['end_utc']
 
     station_data = []
 
     # ------------------------------------------------------------
     # Communication
     # ------------------------------------------------------------
-    if data_type == 'Communication':
+    if data_type == 'Communication' and station_type == 'manual':
+        # A usable daily summary (num_records > 0) earns one reported day.
+        # Keep all assigned variables, including those with zero summary days.
+        query = """
+            WITH ds AS (
+                SELECT variable_id, COUNT(*) AS days_reported
+                FROM daily_summary
+                WHERE station_id = %s
+                  AND day >= %s AND day <= %s
+                  AND num_records > 0
+                GROUP BY variable_id
+            )
+            SELECT
+                v.id,
+                v.name,
+                COALESCE(ds.days_reported, 0) AS reported_days,
+                latest.latest_value,
+                u.symbol,
+                CASE
+                    WHEN COALESCE(ds.days_reported, 0) * 100.0 / %s >= 90
+                      THEN (SELECT color FROM wx_qualityflag WHERE name = 'Good')
+                    WHEN COALESCE(ds.days_reported, 0) * 100.0 / %s >= 50
+                      THEN (SELECT color FROM wx_qualityflag WHERE name = 'Suspicious')
+                    ELSE (SELECT color FROM wx_qualityflag WHERE name = 'Bad')
+                END AS color
+            FROM wx_stationvariable AS sv
+            JOIN wx_variable AS v ON v.id = sv.variable_id
+            LEFT JOIN ds ON ds.variable_id = sv.variable_id
+            LEFT JOIN wx_unit AS u ON u.id = v.unit_id
+            LEFT JOIN LATERAL (
+                SELECT CASE
+                         WHEN rd.is_validated THEN COALESCE(rd.consisted, rd.measured)
+                         ELSE rd.measured
+                       END AS latest_value
+                FROM raw_data AS rd
+                WHERE rd.station_id = sv.station_id
+                  AND rd.variable_id = sv.variable_id
+                  -- Match daily-summary reporting-day rules at midnight.
+                  AND (
+                    (NOT rd.is_daily AND rd.datetime > %s AND rd.datetime <= %s)
+                    OR (rd.is_daily AND rd.datetime >= %s AND rd.datetime < %s)
+                  )
+                  AND (
+                    (rd.is_validated AND rd.validated_flag = 4)
+                    OR (NOT rd.is_validated AND rd.quality_flag IN (1, 4))
+                  )
+                  AND COALESCE(
+                    CASE WHEN rd.is_validated THEN COALESCE(rd.consisted, rd.measured)
+                         ELSE rd.measured END, %s
+                  ) <> %s
+                ORDER BY rd.datetime DESC
+                LIMIT 1
+            ) AS latest ON TRUE
+            WHERE sv.station_id = %s
+            ORDER BY v.id
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(query, (
+                station_id, period['start_date'], period['end_date'],
+                period['days'], period['days'],
+                query_start, query_end, query_start, query_end,
+                settings.MISSING_VALUE, settings.MISSING_VALUE, station_id,
+            ))
+            results = cursor.fetchall()
+
+        station_data = [{
+            'id': row[0],
+            'name': row[1],
+            'amount': row[2],
+            'expected_days': period['days'],
+            'completeness': round(100.0 * row[2] / period['days'], 2),
+            'latestvalue': (' '.join(str(part) for part in (row[3], row[4])
+                                     if part is not None and str(part) != '')
+                            if row[3] is not None else '---'),
+            'color': row[5],
+        } for row in results]
+
+    elif data_type == 'Communication':
         # These counts describe hours with summaries, not all data received.
         # Historical counts also depend on those summaries being recalculated
         # under the updated QC policy.
@@ -6893,10 +7127,24 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
             ORDER BY bad DESC, suspicious DESC, not_checked DESC, good DESC, v.id, v.name
         """
 
+        if station_type == 'manual':
+            # The daily-summary task treats daily and non-daily midnight
+            # observations differently. Match those inclusive boundaries.
+            query = query.replace(
+                'rd.datetime >= %s', '((rd.is_daily AND rd.datetime >= %s', 1
+            ).replace(
+                'AND rd.datetime < %s',
+                'AND rd.datetime < %s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %s AND rd.datetime <= %s))', 1
+            )
+            date_params = (query_start, query_end, query_start, query_end)
+        else:
+            date_params = (query_start, query_end)
+
         with connection.cursor() as cursor:
             cursor.execute(
                 query,
-                (query_start, query_end, station_id, station_id)
+                (*date_params, station_id, station_id)
             )
             results = cursor.fetchall()
 
@@ -6950,8 +7198,22 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
         # Count all stored readings, including Bad/Suspicious/Missing readings.
         # Validation completion is independent of numerical-summary eligibility.
         # A legacy NULL state is pending; only TRUE counts as validated.
+        if station_type == 'manual':
+            # The daily-summary task treats daily and non-daily midnight
+            # observations differently. Match those inclusive boundaries.
+            query = query.replace(
+                'rd.datetime >= %s', '((rd.is_daily AND rd.datetime >= %s', 1
+            ).replace(
+                'AND rd.datetime < %s',
+                'AND rd.datetime < %s) OR '
+                '(NOT rd.is_daily AND rd.datetime > %s AND rd.datetime <= %s))', 1
+            )
+            date_params = (query_start, query_end, query_start, query_end)
+        else:
+            date_params = (query_start, query_end)
+
         with connection.cursor() as cursor:
-            cursor.execute(query, (query_start, query_end, station_id, station_id))
+            cursor.execute(query, (*date_params, station_id, station_id))
             results = cursor.fetchall()
 
         station_data = [
@@ -7160,76 +7422,111 @@ def query_stationsmonitoring_station(data_type, time_type, date_picked, station_
 @wx_mapped_permission_required
 def get_stationsmonitoring_station_data(request, id):
     data_type = request.GET.get('data_type', 'Communication')
+    station_type = request.GET.get('station_type', 'automatic')
     time_type = request.GET.get('time_type', 'Last 24h')
-    date_picked = request.GET.get('date_picked', None)
-    retrieval_days = request.GET.get('retrieval_days', None)
+    date_picked = request.GET.get('date_picked')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
+    retrieval_days = request.GET.get('retrieval_days')
 
-    station = Station.objects.get(id=id)
+    try:
+        station = Station.objects.get(pk=id)
+    except Station.DoesNotExist:
+        return JsonResponse({'message': 'Station not found.'}, status=404)
+    if station_type not in ('automatic', 'manual') or station.is_automatic != (station_type == 'automatic'):
+        return JsonResponse({'message': 'Station does not belong to the selected type.'}, status=400)
+    if data_type not in ('Communication', 'Quality Control', 'Validation', 'Visits', 'Equipment'):
+        return JsonResponse({'message': 'Invalid monitoring view.'}, status=400)
+    try:
+        _monitoring_period(
+            station_type, time_type, date_picked, start_date, end_date,
+            retrieval_days=retrieval_days,
+            station_offset_minutes=station.utc_offset_minutes if station_type == 'manual' else None,
+        )
+    except ValueError as exc:
+        return JsonResponse({'message': str(exc)}, status=400)
+
     station_offset = station.utc_offset_minutes
-
     response = {
         'lastupdate': tasks.convert_utc_to_offset(get_station_lastupdate(id), station_offset),
         'station_hr_offset_str': tasks.convert_offset_min_to_hrs(station_offset),
         'station_min_offset': station_offset,
-        'station_data': query_stationsmonitoring_station(data_type, time_type, date_picked, id, retrieval_days),
+        'station_data': query_stationsmonitoring_station(
+            data_type, time_type, date_picked, id, retrieval_days,
+            station_type=station_type, start_date=start_date, end_date=end_date,
+        ),
     }
-
     return JsonResponse(response, status=status.HTTP_200_OK)
 
 
 @time_monitoring_query
-def query_stationsmonitoring_map(data_type, time_type, date_picked):
-
-    selected_date = None
-
-    # Determine the datetime window used by Communication and QC.
-    if time_type == 'Last 24h':
-        query_end = datetime.datetime.now(pytz.UTC)
-        query_start = query_end - datetime.timedelta(hours=24)
-
-    else:
-        selected_date = datetime.datetime.strptime(
-            date_picked,
-            '%Y-%m-%d'
-        ).date()
-
-        default_timezone = pytz.timezone(settings.TIMEZONE_NAME)
-
-        local_start = default_timezone.localize(
-            datetime.datetime.combine(
-                selected_date,
-                datetime.time.min
-            )
-        )
-
-        local_end = default_timezone.localize(
-            datetime.datetime.combine(
-                selected_date + datetime.timedelta(days=1),
-                datetime.time.min
-            )
-        )
-
-        query_start = local_start.astimezone(pytz.UTC)
-        query_end = local_end.astimezone(pytz.UTC)
+def query_stationsmonitoring_map(data_type, time_type, date_picked,
+                                 station_type='automatic', start_date=None, end_date=None):
+    period = _monitoring_period(station_type, time_type, date_picked,
+                                start_date, end_date)
+    query_start = period['start_utc']
+    query_end = period['end_utc']
+    selected_date = period['end_date']
 
     results = []
 
-    # Current mode shows active stations.
-    # Pick-a-day shows stations that existed on the selected date.
-    if time_type == 'Last 24h':
-        station_filter = "s.is_active"
-        station_filter_params = []
+    # For historical selection, show stations that existed within the period.
+    # For current monitoring, retain the existing active-only behavior.
+    if time_type in ('Last 24h', 'Last 31 days'):
+        station_filter = 's.is_active AND s.is_automatic = %s'
+        station_filter_params = [station_type == 'automatic']
+    elif station_type == 'manual':
+        station_filter = ("s.begin_date <= %s "
+                          "AND (s.end_date IS NULL OR s.end_date >= %s) "
+                          "AND s.is_automatic = %s")
+        station_filter_params = [period['end_date'], period['start_date'], False]
     else:
-        station_filter = """
-            s.begin_date <= %s
-            AND (s.end_date IS NULL OR s.end_date >= %s)
-        """
-        station_filter_params = [
-            selected_date,
-            selected_date
-        ]
+        station_filter = ("s.begin_date <= %s "
+                          "AND (s.end_date IS NULL OR s.end_date >= %s) "
+                          "AND s.is_automatic = %s")
+        station_filter_params = [selected_date, selected_date, True]
 
-    if data_type == 'Communication':
+    if data_type == 'Communication' and station_type == 'manual':
+        # Average all assigned variables, including those with no summaries.
+        # Excluding empty variables would overstate station completeness.
+        query = f"""
+            WITH ds AS (
+                SELECT station_id, variable_id, COUNT(*) AS reported_days
+                FROM daily_summary
+                WHERE day >= %s AND day <= %s AND num_records > 0
+                GROUP BY station_id, variable_id
+            ), station_scores AS (
+                SELECT s.id, s.name, s.code, s.latitude, s.longitude,
+                       AVG(COALESCE(ds.reported_days, 0) * 100.0 / %s)
+                         FILTER (WHERE sv.variable_id IS NOT NULL) AS average_completeness
+                FROM wx_station AS s
+                LEFT JOIN wx_stationvariable AS sv ON sv.station_id = s.id
+                LEFT JOIN ds ON ds.station_id = sv.station_id
+                            AND ds.variable_id = sv.variable_id
+                WHERE {station_filter}
+                GROUP BY s.id, s.name, s.code, s.latitude, s.longitude
+            )
+            SELECT id, name, code, latitude, longitude,
+                   CASE
+                     WHEN average_completeness IS NULL
+                       THEN (SELECT color FROM wx_qualityflag WHERE name = 'Not checked')
+                     WHEN average_completeness >= 90
+                       THEN (SELECT color FROM wx_qualityflag WHERE name = 'Good')
+                     WHEN average_completeness >= 50
+                       THEN (SELECT color FROM wx_qualityflag WHERE name = 'Suspicious')
+                     ELSE (SELECT color FROM wx_qualityflag WHERE name = 'Bad')
+                   END AS color,
+                   average_completeness
+            FROM station_scores
+        """
+        with connection.cursor() as cursor:
+            cursor.execute(query, [
+                period['start_date'], period['end_date'], period['days'],
+                *station_filter_params,
+            ])
+            results = cursor.fetchall()
+
+    elif data_type == 'Communication':
 
         query = f"""
             WITH hs AS (
@@ -7255,19 +7552,21 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
 
                 -- Station color is based on the worst-performing variable greater than 0.
                 CASE
-                    WHEN MIN(hs.number_hours) FILTER (WHERE hs.number_hours > 0) >= 20 THEN (
+                    WHEN AVG(COALESCE(hs.number_hours, 0)) FILTER (WHERE sv.variable_id IS NOT NULL) >= 20 THEN (
                         SELECT color FROM wx_qualityflag WHERE name = 'Good'
                     )
-                    WHEN MIN(hs.number_hours) FILTER (WHERE hs.number_hours > 0) >= 8 THEN (
+                    WHEN AVG(COALESCE(hs.number_hours, 0)) FILTER (WHERE sv.variable_id IS NOT NULL) >= 8 THEN (
                         SELECT color FROM wx_qualityflag WHERE name = 'Suspicious'
                     )
-                    WHEN MIN(hs.number_hours) FILTER (WHERE hs.number_hours > 0) >= 1 THEN (
+                    WHEN AVG(COALESCE(hs.number_hours, 0)) FILTER (WHERE sv.variable_id IS NOT NULL) >= 1 THEN (
                         SELECT color FROM wx_qualityflag WHERE name = 'Bad'
                     )
                     ELSE (
                         SELECT color FROM wx_qualityflag WHERE name = 'Not checked'
                     )
-                END AS color
+                END AS color,
+                AVG(COALESCE(hs.number_hours, 0))
+                    FILTER (WHERE sv.variable_id IS NOT NULL) AS communication_average
 
             FROM wx_station AS s
 
@@ -7384,11 +7683,37 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
             WHERE {station_filter}
         """
 
-        query_params = [
-            query_start,
-            query_end,
-            *station_filter_params
-        ]
+        if station_type == 'manual':
+            query = query.replace(
+                'LEFT JOIN wx_qualityflag AS qf',
+                'INNER JOIN wx_station AS source_station '
+                'ON source_station.id = rd.station_id AND source_station.is_automatic = FALSE\n'
+                '                LEFT JOIN wx_qualityflag AS qf'
+            )
+            query = query.replace(
+                'AND rd.datetime < %s',
+                "AND rd.datetime < %s\n"
+                "                    AND (CASE "
+                "WHEN rd.is_daily THEN "
+                "((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::date "
+                "WHEN (((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::time = TIME '00:00:00') "
+                "THEN ((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::date - 1 "
+                "ELSE ((rd.datetime AT TIME ZONE 'UTC') + "
+                "(source_station.utc_offset_minutes * INTERVAL '1 minute'))::date "
+                "END) BETWEEN %s AND %s",
+                1
+            )
+            query_params = [
+                query_start - datetime.timedelta(days=1),
+                query_end + datetime.timedelta(days=1),
+                period['start_date'], period['end_date'],
+                *station_filter_params,
+            ]
+        else:
+            query_params = [query_start, query_end, *station_filter_params]
 
         with connection.cursor() as cursor:
             cursor.execute(query, query_params)
@@ -7451,11 +7776,11 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
                         THEN q.symbol = 'B'
                 END
 
-            WHERE s.is_active
+            WHERE s.is_active AND s.is_automatic = %s
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(query)
+            cursor.execute(query, [station_type == 'automatic'])
             results = cursor.fetchall()
 
     elif data_type == 'Equipment':
@@ -7544,11 +7869,11 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
                     ELSE q.symbol = 'G'
                 END
 
-            WHERE s.is_active
+            WHERE s.is_active AND s.is_automatic = %s
         """
 
         with connection.cursor() as cursor:
-            cursor.execute(query)
+            cursor.execute(query, [station_type == 'automatic'])
             results = cursor.fetchall()
 
     return results
@@ -7559,23 +7884,38 @@ def query_stationsmonitoring_map(data_type, time_type, date_picked):
 def get_stationsmonitoring_map_data(request):
     time_type = request.GET.get('time_type', 'Last 24h')
     data_type = request.GET.get('data_type', 'Communication')
-    date_picked = request.GET.get('date_picked', None)
+    date_picked = request.GET.get('date_picked')
+    station_type = request.GET.get('station_type', 'automatic')
+    start_date = request.GET.get('start_date')
+    end_date = request.GET.get('end_date')
 
-    results = query_stationsmonitoring_map(data_type, time_type, date_picked)
+    if data_type not in ('Communication', 'Quality Control', 'Validation', 'Visits', 'Equipment'):
+        return JsonResponse({'message': 'Invalid monitoring view.'}, status=400)
+    try:
+        _monitoring_period(station_type, time_type, date_picked, start_date, end_date)
+    except ValueError as exc:
+        return JsonResponse({'message': str(exc)}, status=400)
 
+    # Validation retains its existing neutral-marker communication query.
+    map_data_type = 'Communication' if data_type == 'Validation' else data_type
+    results = query_stationsmonitoring_map(
+        map_data_type, time_type, date_picked,
+        station_type=station_type, start_date=start_date, end_date=end_date,
+    )
     response = {
-        'stations': [{'id': r[0],
-                      'name': r[1],
-                      'code': r[2],
-                      'position': [r[3], r[4]],
-                      'color': r[5]} for r in results ],
+        'stations': [{
+            'id': row[0], 'name': row[1], 'code': row[2],
+            'position': [row[3], row[4]], 'color': row[5],
+            # Only the Communication queries return an average metric.
+            'communication_average': (round(float(row[6]), 2)
+                                      if map_data_type == 'Communication' and row[6] is not None
+                                      else None),
+        } for row in results],
     }
-
     return JsonResponse(response, status=status.HTTP_200_OK)
 
 
-
-class stationsmonitoring_form(LoginRequiredMixin, TemplateView):
+class stationsmonitoring_form(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     template_name = "wx/stations/stations_monitoring.html"
 
     def get_context_data(self, **kwargs):
@@ -7590,6 +7930,8 @@ class stationsmonitoring_form(LoginRequiredMixin, TemplateView):
             'missing': QualityFlag.objects.get(name='Missing').color,
         }
         return context
+
+# #########################################################################################################################
 
 
 class ComingSoonView(LoginRequiredMixin, TemplateView):
@@ -13097,7 +13439,7 @@ ALLOWED_EXTENSIONS = {".png", ".geojson"}
 
 @method_decorator(wx_mapped_permission_required, name="dispatch")
 @method_decorator(require_http_methods(['POST']), name='dispatch')
-class SaveSynopOrderView(WxPermissionRequiredMixin, LoginRequiredMixin, View):
+class SaveSynopOrderView(LoginRequiredMixin, View):
     def post(self, request):
         try:
             payload = json.loads(request.body)
@@ -14886,11 +15228,7 @@ class AquacropAvailableDataView(views.APIView):
 
 
 @method_decorator(never_cache, name="dispatch")
-class CombinedUserManagementView(
-    WxPermissionRequiredMixin,
-    LoginRequiredMixin,
-    TemplateView
-):
+class CombinedUserManagementView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     """
     Combined User Management page.
 

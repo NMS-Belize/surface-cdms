@@ -335,6 +335,7 @@ urlpatterns = [
     path("api/groups/", user_man_perm_views.managed_groups_info, name="groups-info",), # Retrieve available Django groups.
     path("api/permission_pages/", user_man_perm_views.managed_permission_pages_info, name="permission-pages-info",), # Retrieve registered SURFACE permission pages.
     path("api/groups/<int:group_id>/page_access/", user_man_perm_views.managed_group_page_access, name="group-page-access",), # Retrieve or update group/page permissions.
+    path("api/groups/<int:group_id>/", user_man_perm_views.managed_group_detail, name="group-detail",), # GET impact, PATCH rename, DELETE group (requires :delete).
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

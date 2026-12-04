@@ -966,9 +966,41 @@
           </li>
 
           <!-- Signed in users name -->
-          <li class="collapsible-item">
+          <!-- <li class="collapsible-item">
             <a href="{% url 'change_password' %}" style="padding: 0px 16px;" onclick="mainOverlayLoader()"><i class="material-icons">person</i><span class="to-uppercase custom-navbar-text">{{ request.user.username }}</span></a>
+          </li> -->
+
+          
+          <!-- Signed in users name -->
+          <li id="signed-in-users-group" class="hover-item nav-dropdown-toggle">
+
+            <!-- tab name -->
+            <a class="collapsible-item" style="padding: 0px 16px; position: relative;">
+              <i class="material-icons">person</i>
+              <span class="to-uppercase custom-navbar-text">{{ request.user.username }}</span>
+
+              <!-- new span for vert buttons, absolutely positioned to the right -->
+              <span class="hide-dropdown-icon" style="position: absolute; right: 16px; top: 50%; transform: translateY(-50%);">
+                <i class="material-icons">more_vert</i>
+              </span>
+            </a>
+
+              <a id="stations-list" href="{% url 'change_password' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">
+                CHANGE PASSWORD
+                <i class="material-icons secondary-content">password</i>
+              </a>
+            
+            {% if request|has_any_feature_permission:"stations-list:read" %}
+              <a id="logout" href="{% url 'logout' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">
+                LOGOUT
+                <i class="material-icons secondary-content">directions</i>
+              </a>
+            {% endif%}
+
+            <!-- pill border at the bottom of the dropdown -->
+            <!-- <hr class="hidden-end"> -->
           </li>
+
 
           <!-- Horizontal rule divider -->
           <hr style="border: none !important; border-top: 3px solid #1e8fff40 !important; width: 90%; border-radius: 5px; margin: 5px auto;">
@@ -1222,7 +1254,7 @@
             {% endif %}
 
             <!-- settings tab -->
-            {% if request|has_any_feature_permission:"configuration-settings:read, manage-permissions:read" %}
+            {% if request|has_any_feature_permission:"configuration-settings:read, user-management:read" %}
             <li id="settings-group" class="hover-item nav-dropdown-toggle">
 
               <!-- tab name -->
@@ -1253,9 +1285,9 @@
             {% endif %}
 
             <!-- logout -->
-            <li class="">
+            <!-- <li class="">
               <a class="collapsible-item" href="{% url 'logout' %}" style="padding: 0px 16px;" onclick="mainOverlayLoader()"><i class="material-icons">directions</i><span class="custom-navbar-text">LOGOUT</span></a>
-            </li>
+            </li> -->
           </ul>
 
         </div>
@@ -1289,7 +1321,7 @@
           
           <div id="hideMe" class="box-message">
 
-            <div class="srf-message">
+            <div id="messages_banner" class="srf-message">
 
               {% for message in messages %}
 

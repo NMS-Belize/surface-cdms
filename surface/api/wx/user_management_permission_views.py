@@ -13,13 +13,24 @@ existing Vue permission editor's behavior remains compatible.
 import json
 
 from django.contrib.auth.models import Group
+from django.db import IntegrityError
 from django.db import transaction
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
 from wx.models import WxGroupPageAccess, WxPermissionPages
-from wx.user_management_views import user_management_api_required
+from wx.user_management_views import (
+    AccessRevoked,
+    InputError,
+    PROTECTED_GROUP_IDS,
+    _assert_current_actor,
+    _audit,
+    _body,
+    _error,
+    _text,
+    user_management_api_required,
+)
 
 
 MAX_PERMISSION_PAYLOAD_BYTES = 262144
@@ -30,12 +41,105 @@ def _permission_error(message, http_status=400):
     return JsonResponse({"message": message}, status=http_status)
 
 
-@require_http_methods(["GET"])
+def _validated_group_name(request, current_id=None):
+    """Accept only a small JSON body with a unique, non-blank group name."""
+    data = _body(request, {"name"})
+    name = _text(data, "name", Group._meta.get_field("name").max_length, required=True)
+    duplicates = Group.objects.filter(name__iexact=name)
+    if current_id is not None:
+        duplicates = duplicates.exclude(pk=current_id)
+    if duplicates.exists():
+        raise InputError("A group with this name already exists.", "name")
+    return name
+
+
+@csrf_protect
+@require_http_methods(["GET", "POST"])
 @user_management_api_required()
 def managed_groups_info(request):
-    """Keep GET /api/groups/ compatible: a plain list of {id, name}."""
-    groups = list(Group.objects.order_by("id").values("id", "name"))
-    return JsonResponse(groups, safe=False)
+    """GET retains the original list shape; POST creates a permissionless group."""
+    if request.method == "GET":
+        groups = list(Group.objects.order_by("name").values("id", "name"))
+        return JsonResponse(groups, safe=False)
+
+    try:
+        with transaction.atomic():
+            actor = _assert_current_actor(request.user.pk, "write")
+            name = _validated_group_name(request)
+            group = Group.objects.create(name=name)
+        _audit("group_created", actor.pk, group.pk, name=group.name)
+        return JsonResponse({"group": {"id": group.pk, "name": group.name}}, status=201)
+    except AccessRevoked as exc:
+        return _error(str(exc), status=403)
+    except InputError as exc:
+        return _error(str(exc), field=exc.field)
+    except IntegrityError:
+        return _error("A group with this name already exists.", field="name")
+
+
+@csrf_protect
+@require_http_methods(["GET", "PATCH", "DELETE"])
+@user_management_api_required()
+def managed_group_detail(request, group_id):
+    """Inspect impact, rename, or delete an ordinary group.
+
+    DELETE only needs a group ID: no user account is deleted. Django removes
+    membership links and CASCADE removes the group's WxGroupPageAccess rows.
+    The GET counts power a deliberate, informative confirmation dialog.
+    """
+    if request.method == "GET":
+        group = Group.objects.filter(pk=group_id).first()
+        if group is None:
+            return _error("Group not found.", status=404)
+        return JsonResponse({"group": {
+            "id": group.pk,
+            "name": group.name,
+            "protected": group.pk in PROTECTED_GROUP_IDS,
+            "user_count": group.user_set.count(),
+            "page_permission_count": WxGroupPageAccess.objects.filter(group_id=group.pk).count(),
+        }})
+
+    try:
+        with transaction.atomic():
+            action = "delete" if request.method == "DELETE" else "write"
+            actor = _assert_current_actor(request.user.pk, action)
+            group = Group.objects.select_for_update().filter(pk=group_id).first()
+            if group is None:
+                return _error("Group not found.", status=404)
+
+            # Even superusers cannot modify reserved groups via this page.
+            if group.pk in PROTECTED_GROUP_IDS:
+                return _error("This system group is protected from changes.", status=403)
+
+            if request.method == "PATCH":
+                name = _validated_group_name(request, current_id=group.pk)
+                old_name = group.name
+                group.name = name
+                group.save(update_fields=["name"])
+                result = {"id": group.pk, "name": group.name}
+            else:
+                old_name = group.name
+                removed_users = group.user_set.count()
+                removed_access = WxGroupPageAccess.objects.filter(group_id=group.pk).count()
+                group.delete()
+
+        if request.method == "PATCH":
+            _audit("group_renamed", actor.pk, group_id, old_name=old_name, new_name=name)
+            return JsonResponse({"group": result})
+
+        _audit("group_deleted", actor.pk, group_id, name=old_name,
+               affected_users=removed_users, affected_page_access=removed_access)
+        return JsonResponse({
+            "message": "Group deleted successfully.",
+            "affected_users": removed_users,
+            "removed_page_permissions": removed_access,
+        })
+    except AccessRevoked as exc:
+        return _error(str(exc), status=403)
+    except InputError as exc:
+        return _error(str(exc), field=exc.field)
+    except IntegrityError:
+        return _error("A group with this name already exists.", field="name")
 
 
 @require_http_methods(["GET"])
@@ -119,9 +223,13 @@ def managed_group_page_access(request, group_id):
         if group is None:
             return _permission_error("Group not found.", http_status=404)
 
+        # Reserved administrative groups are read-only, including for Django
+        # superusers. They still remain visible through the GET API.
+        if group.pk in PROTECTED_GROUP_IDS:
+            return _permission_error("This system group's permissions are protected.", http_status=403)
+
         # Recheck the actor's latest membership/permissions inside the same
         # transaction rather than relying only on the initial HTTP check.
-        from wx.user_management_views import AccessRevoked, _assert_current_actor
         try:
             _assert_current_actor(request.user.pk, "write")
         except AccessRevoked as exc:

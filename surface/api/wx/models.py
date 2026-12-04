@@ -390,6 +390,7 @@ class Watershed(models.Model):
     shape_area = models.FloatField()
     geom = models.MultiPolygonField(srid=4326)
 
+
 class Station(BaseModel):    
     name = models.CharField(max_length=256)
     
@@ -811,7 +812,6 @@ class Station(BaseModel):
         return self.name + ' - ' + self.code
 
 
-
 # Specifies the minute offsets within the hour for triggering scheduled wis2box data pushes.
 class Wis2PublishOffset(models.Model):
     code = models.IntegerField()
@@ -820,6 +820,7 @@ class Wis2PublishOffset(models.Model):
 
     def __str__(self):
         return self.description
+
 
 # holds all stations which allow international exhange (internationa_exchange = True in the Station model)
 # this model is automatically updated by a signal (update_wis2boxPublish_on_international_exchange_change)

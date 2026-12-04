@@ -122,7 +122,6 @@ GOTCHAS / REMINDERS
 - Downloads:
     * use read for safe exports
     * use write if the export is sensitive or "generates" data
-- manage-permissions should remain superuser-only unless explicitly designed otherwise.
 
 -------------------------------------------------------------------------------
 ENDPOINT → PARENT PAGE PERMISSION MAP
@@ -488,14 +487,12 @@ ENDPOINT_PARENT_PAGE = {
     #   groups-info           - Retrieve available Django groups.
     #   permission-pages-info - Retrieve available permission pages.
     #   group-page-access     - View and update group page permissions.
-    #
-    # Security:
-    #   User Management is restricted to authenticated superusers.
     # -------------------------------------------------------------------------
 
     "groups-info": ("user-management", "read"),
-    "permission-pages-info": ("user-management", "read"),
+    "group-detail": ("user-management", "read"),
     "group-page-access": ("user-management", "write"),
+    "permission-pages-info": ("user-management", "read"),
 
 
     # -------------------------------------------------------------------------

@@ -45,6 +45,11 @@ MAX_JSON_BYTES = 32768
 # only password-strength check.
 MIN_ADMIN_PASSWORD_LENGTH = 12
 
+# SURFACE's three reserved administrative groups must not be renamed,
+# deleted or have their page-access matrix modified. Their memberships may
+# only be changed by an active superuser, including during account creation.
+PROTECTED_GROUP_IDS = frozenset({5, 7, 8})
+
 
 class AccessRevoked(Exception):
     """Access is unavailable or was revoked during an API operation."""
@@ -74,7 +79,8 @@ def user_management_api_required(action=None):
     """Authorize through SURFACE's existing group/page permission records.
 
     ``user_can`` reads WxGroupPageAccess for the ``user-management`` page.
-    GET requires read; POST/PATCH/PUT require write. This matters because one
+    GET requires read; POST/PATCH/PUT require write; DELETE requires delete.
+    This matters because one
     URL (for example managed_users) serves both reading and account creation.
     SURFACE's URL-name-based mapping alone cannot distinguish those methods.
 
@@ -90,7 +96,13 @@ def user_management_api_required(action=None):
             if not request.user.is_active:
                 return _error("Your account is inactive.", status=403)
 
-            requested_action = action or ("read" if request.method == "GET" else "write")
+            # Deleting a group requires its own permission; merely holding
+            # user-management:write must not authorize a destructive action.
+            requested_action = action or (
+                "read" if request.method == "GET"
+                else "delete" if request.method == "DELETE"
+                else "write"
+            )
             if not user_can(request.user, "user-management", requested_action):
                 return _error("You do not have permission to perform this action.", status=403)
 
@@ -241,6 +253,28 @@ def _validate_groups(data):
         raise InputError("One or more selected groups do not exist.", "groups")
 
     return groups
+
+
+def _protect_group_memberships(actor, new_groups, existing_user=None):
+    """Only superusers can change membership in groups 5, 7 or 8.
+
+    Non-superuser managers are still allowed to edit an ordinary account
+    *already* in a protected group, provided its protected memberships stay
+    exactly the same. Do not force such managers to remove those memberships.
+    """
+    if actor.is_superuser:
+        return
+
+    new_protected_ids = {g.pk for g in new_groups if g.pk in PROTECTED_GROUP_IDS}
+    old_protected_ids = (
+        set(existing_user.groups.filter(pk__in=PROTECTED_GROUP_IDS).values_list("pk", flat=True))
+        if existing_user is not None else set()
+    )
+    if new_protected_ids != old_protected_ids:
+        raise AccessRevoked(
+            "Only a superuser can assign or remove membership in "
+            "the protected administrative groups (IDs 5, 7 and 8)."
+        )
 
 
 def _validate_new_password(value, user):
@@ -457,9 +491,11 @@ def managed_users(request):
                 # privilege creation needs active-superuser locks/checks.
                 if is_superuser:
                     active_superuser_ids = _lock_active_superusers()
-                    _assert_actor_authorized(request.user.pk, active_superuser_ids)
+                    actor = _assert_actor_authorized(request.user.pk, active_superuser_ids)
                 else:
-                    _assert_current_actor(request.user.pk, "write")
+                    actor = _assert_current_actor(request.user.pk, "write")
+
+                _protect_group_memberships(actor, groups)
 
                 # create_user hashes the password and defaults is_staff to False.
                 # We do not assign is_staff or expose it in the frontend.
@@ -515,6 +551,8 @@ def managed_user_detail(request, user_id):
             _protect_privileged_target(actor, target)
             identity = _validate_identity(data, current_user=target)
             groups = _validate_groups(data) if "groups" in data else None
+            if groups is not None:
+                _protect_group_memberships(actor, groups, existing_user=target)
             new_superuser = (
                 _boolean(data, "is_superuser")
                 if "is_superuser" in data else target.is_superuser
