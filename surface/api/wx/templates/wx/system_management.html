@@ -1,0 +1,2106 @@
+{% extends "base.html" %}
+{% load static %}
+{% load wx_filters %}
+{% block content %}
+<div class="srf-container cfg-page">
+  <!-- Keep the standard SURFACE page-heading treatment inherited from base.html. -->
+  <header class="cfg-page-heading">
+    <span class="srf-display-1 text-uppercase">System Management</span>
+    <p>Manage organization settings, spatial resources, SYNOP configuration, and database backups.</p>
+  </header>
+
+  <div id="app" class="cfg-app" v-cloak>
+    <v-app class="cfg-vuetify-root">
+    <div class="cfg-workspace">
+      <!-- Standard SURFACE tabs; no second sidebar or dashboard wrapper. -->
+      <v-tabs v-model="tab" class="cfg-tabs" show-arrows background-color="white">
+        <v-tabs-slider color="primary"></v-tabs-slider>
+        <v-tab class="cfg-tab-organization">
+          <v-icon left size="19">mdi-office-building-outline</v-icon>
+          <span>Organization</span>
+        </v-tab>
+        <v-tab class="cfg-tab-spatial">
+          <v-icon left size="19">mdi-map-outline</v-icon>
+          <span>Spatial Files</span>
+        </v-tab>
+        <v-tab class="cfg-tab-synop">
+          <v-icon left size="19">mdi-format-list-numbered</v-icon>
+          <span>SYNOP Configuration</span>
+        </v-tab>
+        {% if request|has_any_feature_permission:"backup-management:read" %}
+        <v-tab class="cfg-tab-backups">
+          <v-icon left size="19">mdi-database-clock-outline</v-icon>
+          <span>Backups</span>
+        </v-tab>
+        {% endif %}
+      </v-tabs>
+
+      <v-tabs-items v-model="tab" class="cfg-tab-panels">
+        <!-- Preview and metadata share a compact, neutral layout. -->
+        <v-tab-item>
+          <div class="config-tab-content">
+            <div class="cfg-section-intro cfg-intro-organization">
+              <div class="cfg-intro-icon"><v-icon size="25">mdi-palette-outline</v-icon></div>
+              <div class="cfg-intro-copy">
+                                <h2>Organization branding</h2>
+                <p>Control the logo displayed across SURFACE and on generated reports.</p>
+              </div>
+              <span class="cfg-intro-meta"><v-icon size="16">mdi-file-image-outline</v-icon> PNG · Up to 15 MB</span>
+            </div>
+
+            <div class="cfg-organization-layout">
+              <section class="cfg-logo-stage" aria-label="Organization logo preview">
+                <div class="cfg-preview-caption"><v-icon size="17">mdi-image-outline</v-icon> Logo preview</div>
+                <div class="cfg-stage-content">
+                  <v-progress-circular v-if="logoLoading" indeterminate size="29" width="2" color="primary"></v-progress-circular>
+                  <img v-else-if="logo.hasFile && logo.previewUrl" :src="logo.previewUrl" alt="Current organization logo" class="cfg-current-logo" />
+                  <div v-else-if="logoLoadError" class="cfg-empty-stage">
+                    <div class="cfg-empty-stage-icon"><v-icon size="36">mdi-alert-circle-outline</v-icon></div>
+                    <strong>Unable to load logo</strong>
+                    <v-btn
+                      outlined
+                      color="primary"
+                      @click="getOrganizationLogoDetails"
+                    >
+                      <v-icon left size="17">mdi-refresh</v-icon>
+                      Try again
+                    </v-btn>
+                  </div>
+                  <div v-else class="cfg-empty-stage">
+                    <div class="cfg-empty-stage-icon"><v-icon size="36">mdi-image-plus-outline</v-icon></div>
+                    <strong>No logo available</strong>
+                    <p>Upload a PNG to personalize your reports.</p>
+                  </div>
+                </div>
+                <div class="cfg-stage-foot"><v-icon size="15">mdi-check-decagram-outline</v-icon> Displayed in report headers</div>
+              </section>
+
+              <section class="cfg-detail-card" aria-label="Organization logo details">
+                <div class="cfg-detail-top">
+                  <div>
+                                        <h3>Organization logo</h3>
+                  </div>
+                  <span v-if="logoLoading" class="cfg-status cfg-status-loading"><v-icon size="14">mdi-loading</v-icon> Loading</span>
+                  <span v-else-if="logoLoadError" class="cfg-status cfg-status-missing">Unavailable</span>
+                  <span v-else class="cfg-status" :class="logo.hasFile ? 'cfg-status-present' : 'cfg-status-missing'">
+                    <v-icon size="14">[[ logo.hasFile ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' ]]</v-icon>
+                    [[ logo.hasFile ? 'Configured' : 'Not uploaded' ]]
+                  </span>
+                </div>
+
+                <div class="cfg-file-details">
+                  <div class="cfg-meta-row">
+                    <span>Filename</span>
+                    <strong class="cfg-filename">[[ logoLoading ? 'Checking…' : (logoLoadError ? 'Unavailable' : (logo.filename || 'No file selected')) ]]</strong>
+                  </div>
+                  <div class="cfg-meta-row">
+                    <span>Uploaded</span>
+                    <strong>[[ logoLoading ? 'Checking…' : (logoLoadError ? 'Unavailable' : (logo.uploadDate || '—')) ]]</strong>
+                  </div>
+                  <div class="cfg-meta-row">
+                    <span>File type</span>
+                    <strong>PNG image</strong>
+                  </div>
+                </div>
+
+                <div class="cfg-detail-help">
+                  <v-icon size="17">mdi-information-outline</v-icon>
+                  <span>For best results, upload a high-resolution logo with a transparent background.</span>
+                </div>
+
+                <div class="cfg-detail-actions">
+                  {% if request|has_any_feature_permission:"system-management:write" %}
+                  <!-- Keep the native file input for uploadLogo(evt), but use a Vuetify action button. -->
+                  <input
+                    ref="organizationLogoFileInput"
+                    id="organization-logo-file"
+                    class="cfg-file-input"
+                    type="file"
+                    accept=".png,image/png"
+                    :disabled="logoUploading || logoDeleting"
+                    @change="uploadLogo"
+                  />
+                  <v-btn
+                    color="primary"
+                    small
+                    depressed
+                    :loading="logoUploading"
+                    :disabled="logoDeleting"
+                    @click="openOrganizationLogoFilePicker"
+                  >
+                    <v-icon left size="17">[[ logo.hasFile ? 'mdi-autorenew' : 'mdi-cloud-upload-outline' ]]</v-icon>
+                    [[ logo.hasFile ? 'Replace logo' : 'Upload logo' ]]
+                  </v-btn>
+                  {% endif %}
+                  {% if request|has_any_feature_permission:"system-management:write" %}
+                  <v-btn
+                    v-if="logo.hasFile"
+                    small
+                    :href="`/wx/system/managemet/organization-logo/download/${logo.key}/`"
+                    target="_blank"
+                    rel="noopener"
+                    outlined
+                    color="primary"
+                  >
+                    <v-icon left size="17">mdi-download</v-icon>
+                    Download
+                  </v-btn>
+                  {% endif %}
+                  {% if request|has_any_feature_permission:"system-management:delete" %}
+                    <v-btn
+                      small
+                      depressed
+                      color="error"
+                      class="cfg-delete-at-end"
+                      :disabled="logoLoading || logoLoadError || !logo.hasFile || logoDeleting || logoUploading"
+                      @click="openLogoDeleteModal"
+                    >
+                      <v-icon size="18">mdi-trash-can-outline</v-icon>
+                    </v-btn>
+                  {% endif %}
+                </div>
+                <div v-if="logoUploading" class="cfg-operation-progress"><v-progress-linear indeterminate color="primary" height="3"></v-progress-linear></div>
+              </section>
+            </div>
+          </div>
+        </v-tab-item>
+
+        <!-- Keep the useful asset previews/actions but use standard SURFACE cards. -->
+        <v-tab-item>
+          <div class="config-tab-content">
+            <div class="cfg-section-intro cfg-intro-spatial">
+              <div class="cfg-intro-icon"><v-icon size="25">mdi-layers-triple-outline</v-icon></div>
+              <div class="cfg-intro-copy">
+                                <h2>Spatial assets</h2>
+                <p>Maintain the image layers and GeoJSON files used by SURFACE maps.</p>
+              </div>
+              <div class="cfg-intro-meta"><v-icon size="16">mdi-check-circle-outline</v-icon> [[ spatialConfiguredCount ]] of [[ options.length ]] available</div>
+            </div>
+
+            <div class="cfg-spatial-note">
+              <v-icon size="18">mdi-information-outline</v-icon>
+              <span>Each file supports a specific map resource. Replacing an asset updates the existing configuration. Maximum 15 MB per file.</span>
+            </div>
+
+            <section class="cfg-asset-grid" aria-label="Spatial asset files">
+              <article class="cfg-asset-card" v-for="(opt, idx) in options" :key="opt.key">
+                <div class="cfg-asset-head">
+                  <div class="cfg-asset-icon" :class="opt.key === 'shape' ? 'cfg-icon-png' : 'cfg-icon-json'">
+                    <v-icon size="24">[[ opt.key === 'shape' ? 'mdi-image-outline' : 'mdi-code-json' ]]</v-icon>
+                  </div>
+                  <span class="cfg-status" :class="opt.hasFile ? 'cfg-status-present' : 'cfg-status-missing'">
+                    <v-icon size="14">[[ opt.hasFile ? 'mdi-check-circle-outline' : 'mdi-alert-circle-outline' ]]</v-icon>
+                    [[ opt.hasFile ? 'Available' : 'Missing' ]]
+                  </span>
+                </div>
+                <div class="cfg-asset-heading">
+                  <h3>[[ opt.label ]]</h3>
+                  <p>[[ opt.description ]]</p>
+                </div>
+                <div class="cfg-asset-type">
+                  <v-icon size="15">mdi-file-outline</v-icon>
+                  [[ opt.key === 'shape' ? 'PNG image' : 'GeoJSON file' ]]
+                </div>
+                <div class="cfg-asset-preview" :class="{ 'cfg-asset-preview-empty': !opt.hasFile }">
+                  <img v-if="opt.hasFile && opt.key === 'shape'"
+                       :src="`/wx/system/managemet/spatial/files/download/${opt.key}/?v=${encodeURIComponent(opt.uploadDate || '')}`"
+                       :alt="opt.label + ' preview'" />
+                  <div v-else class="cfg-asset-placeholder">
+                    <v-icon size="30">[[ opt.hasFile ? 'mdi-file-code-outline' : 'mdi-cloud-upload-outline' ]]</v-icon>
+                    <span>[[ opt.hasFile ? 'GeoJSON resource ready' : 'No file uploaded' ]]</span>
+                  </div>
+                </div>
+                <div class="cfg-asset-file-info">
+                  <div class="cfg-file-info-name" :title="opt.filename || ''">[[ opt.filename || 'No file' ]]</div>
+                  <span>[[ opt.hasFile ? (opt.uploadDate || 'Upload date unavailable') : 'Waiting for upload' ]]</span>
+                </div>
+                <div class="cfg-asset-actions">
+                  {% if request|has_any_feature_permission:"system-management:write" %}
+                  <!-- ref inside v-for becomes an array of inputs, in the same order as options. -->
+                  <input
+                    ref="spatialFileInputs"
+                    :id="'file-' + idx"
+                    class="cfg-file-input"
+                    type="file"
+                    :accept="opt.key === 'shape' ? '.png,image/png' : '.geojson,application/geo+json'"
+                    :disabled="isUploading(idx) || isDeleting(idx)"
+                    @change="uploadFile($event, opt, idx)"
+                  />
+                  <v-btn
+                    color="primary"
+                    small
+                    depressed
+                    :loading="isUploading(idx)"
+                    :disabled="isDeleting(idx)"
+                    @click="openSpatialFilePicker(idx)"
+                  >
+                    <v-icon left size="17">[[ opt.hasFile ? 'mdi-autorenew' : 'mdi-cloud-upload-outline' ]]</v-icon>
+                    [[ opt.hasFile ? 'Replace' : 'Upload' ]]
+                  </v-btn>
+                  {% endif %}
+                  {% if request|has_any_feature_permission:"system-management:write" %}
+                  <v-btn
+                    v-if="opt.hasFile"
+                    :href="`/wx/system/managemet/spatial/files/download/${opt.key}/`"
+                    target="_blank"
+                    rel="noopener"
+                    outlined
+                    small
+                    color="primary"
+                    :aria-label="'Download ' + opt.label"
+                  >
+                    <v-icon left size="17">mdi-download</v-icon>
+                    Download
+                  </v-btn>
+                  {% endif %}
+                  {% if request|has_any_feature_permission:"system-management:delete" %}
+                  <v-btn
+                    small
+                    depressed
+                    color="error"
+                    class="cfg-delete-at-end"
+                    :disabled="!opt.hasFile || isDeleting(idx) || isUploading(idx)"
+                    @click="openDeleteModal(opt, idx)"
+                  >
+                    <v-icon size="18">mdi-trash-can-outline</v-icon>
+                  </v-btn>
+                  {% endif %}
+                </div>
+                <div v-if="isUploading(idx) || isDeleting(idx)" class="cfg-operation-progress"><v-progress-linear indeterminate color="primary" height="3"></v-progress-linear></div>
+              </article>
+            </section>
+          </div>
+        </v-tab-item>
+
+        <!-- Keep SYNOP drag/drop and move-to-position inside the familiar SURFACE table style. -->
+        <v-tab-item>
+          <div class="config-tab-content">
+            <div class="cfg-section-intro cfg-intro-synop">
+              <div class="cfg-intro-icon"><v-icon size="25">mdi-format-list-numbered</v-icon></div>
+              <div class="cfg-intro-copy">
+                                <h2>SYNOP variable layout</h2>
+                <p>Arrange the variables as they appear in the SYNOP capture form.</p>
+              </div>
+              <span class="cfg-intro-meta"><v-icon size="16">mdi-format-list-bulleted</v-icon> [[ synopVariables.length ]] variables</span>
+            </div>
+
+            <section class="cfg-synop-workspace" aria-label="SYNOP variable order">
+              <div class="cfg-synop-toolbar">
+                <div class="cfg-synop-search-wrap">
+                  <v-icon size="18">mdi-magnify</v-icon>
+                  <input v-model="synopSearch" type="search" class="synop-search"
+                         aria-label="Search SYNOP variables" placeholder="Search by variable name or symbol" />
+                  <v-btn
+                    v-if="synopSearch"
+                    icon
+                    x-small
+                    color="secondary"
+                    class="cfg-search-clear"
+                    aria-label="Clear search"
+                    @click="synopSearch = ''"
+                  >
+                    <v-icon size="17">mdi-close</v-icon>
+                  </v-btn>
+                </div>
+                <span class="cfg-synop-count">[[ filteredSynopVariables.length ]] of [[ synopVariables.length ]] variables</span>
+              </div>
+
+              <div class="cfg-synop-controls">
+                <div class="cfg-synop-tip">
+                  <v-icon size="17">mdi-drag-vertical</v-icon>
+                  <span v-if="synopSearch">Clear the search to drag and reorder; the position selector remains available.</span>
+                  <span v-else>Drag the handle to reorder, or select a new position directly.</span>
+                </div>
+                {% if request|has_any_feature_permission:"system-management:write" %}
+                <div class="cfg-synop-buttons">
+                  <span v-if="synopDirty" class="cfg-unsaved"><v-icon size="15">mdi-circle-medium</v-icon> Unsaved changes</span>
+                  <v-btn
+                    small
+                    outlined
+                    color="primary"
+                    @click="goToSynopForm"
+                  >
+                    <v-icon left size="17">mdi-open-in-new</v-icon>
+                    Capture form
+                  </v-btn>
+                  <v-btn
+                    small
+                    depressed
+                    color="error"
+                    :disabled="!synopDirty || synopSaving"
+                    @click="resetSynopOrder"
+                  >
+                    <v-icon left size="17">mdi-restore</v-icon>
+                    Discard
+                  </v-btn>
+                  <v-btn
+                    small
+                    depressed
+                    color="primary"
+                    :disabled="!synopDirty"
+                    :loading="synopSaving"
+                    @click="saveSynopOrder"
+                  >
+                    <v-icon left size="17">mdi-content-save-outline</v-icon>
+                    Save order
+                  </v-btn>
+                </div>
+                {% endif %}
+              </div>
+
+              <div class="synop-table no-select" role="region" aria-label="SYNOP variable ordering" tabindex="0">
+                <div class="synop-grid synop-table-header">
+                  <span></span>
+                  <span>ORDER</span>
+                  <span>VARIABLE NAME</span>
+                  <span>SYMBOL</span>
+                  <span>MOVE TO</span>
+                </div>
+                <div class="synop-list">
+                  <div v-for="item in filteredSynopVariables" :key="item.variable_id"
+                       class="synop-grid synop-row"
+                       :class="{ 'synop-drag-over': synopDragOverId === item.variable_id }"
+                       @dragover.prevent="overSynopDrag(item.variable_id)"
+                       @drop.prevent="dropSynop(item.variable_id)">
+                    <span class="synop-drag-handle"
+                          :class="{ 'synop-drag-disabled': !synopCanEdit || !!synopSearch || synopSaving }"
+                          :draggable="synopCanEdit && !synopSearch && !synopSaving"
+                          @dragstart="startSynopDrag($event, item.variable_id)"
+                          @dragend="endSynopDrag" title="Drag to reorder"
+                          :aria-label="'Drag to reorder ' + item.name">
+                      <v-icon size="19">mdi-drag-vertical</v-icon>
+                    </span>
+                    <span class="synop-position">[[ item.currentOrder ]]</span>
+                    <span class="synop-variable-name">[[ item.name ]]</span>
+                    <span class="synop-symbol"><span>[[ item.symbol || '—' ]]</span></span>
+                    <select class="browser-default synop-position-select"
+                            :aria-label="'Move ' + item.name + ' to position'"
+                            :value="item.currentOrder" :disabled="!synopCanEdit || synopSaving"
+                            @change="moveSynopToPosition(item.variable_id, $event.target.value)">
+                      <option v-for="position in synopVariables.length" :key="position" :value="position">[[ position ]]</option>
+                    </select>
+                  </div>
+                  <div v-if="filteredSynopVariables.length === 0" class="synop-empty">
+                    <v-icon size="27">mdi-magnify-close</v-icon>
+                    <strong>No matching variables</strong>
+                    <span>Try a different name or symbol.</span>
+                  </div>
+                </div>
+              </div>
+              <div class="cfg-synop-foot">
+                <span>Variable positions are saved only when you choose <strong>Save order</strong>.</span>
+                <span v-if="synopDirty" class="cfg-unsaved">You have changes to save</span>
+              </div>
+            </section>
+          </div>
+        </v-tab-item>
+
+        {% if request|has_any_feature_permission:"backup-management:read" %}
+        <!-- Backup management lives inside System Management, without nested tabs. -->
+        <v-tab-item>
+          <div class="config-tab-content cfg-backup-content bl-content">
+            <div class="cfg-section-intro cfg-intro-backups">
+              <div class="cfg-intro-icon"><v-icon size="24">mdi-database-clock-outline</v-icon></div>
+              <div class="cfg-intro-copy">
+                <h2>Database backups</h2>
+                <p>Configure PostgreSQL base backups, run them when needed, and review execution history.</p>
+              </div>
+              <span class="cfg-intro-meta">
+                <v-icon size="16">mdi-clock-outline</v-icon>
+                [[ timezoneLabel ]] · 24-hour time
+              </span>
+            </div>
+        <section class="bl-panel">
+          <div class="bl-task-toolbar">
+            <div class="bl-task-toolbar-text">
+              <strong>Backup tasks</strong>
+              <span>Next scheduled runs are displayed using the SURFACE system timezone and 24-hour time.</span>
+            </div>
+            
+            <div style="justify-content: right; gap: 6px !important; display: flex;">
+              <v-btn v-if="backupPermissions.can_write" color="primary" depressed class="bl-action-btn" @click="openNewTask">
+                <v-icon left size="17">mdi-plus</v-icon> New backup task
+              </v-btn>
+
+              <v-btn outlined color="primary" class="bl-action-btn" :loading="tasksLoading" @click="fetchTasks">
+                <v-icon left size="17">mdi-refresh</v-icon> Refresh
+              </v-btn>
+            </div>
+          </div>
+
+          <v-alert v-if="tasksError" type="error" dense outlined class="ma-4">[[ tasksError ]]</v-alert>
+
+          <v-data-table
+            class="bl-table bl-tasks-table"
+            :headers="taskHeaders"
+            :items="backupTasks"
+            item-key="id"
+            :loading="tasksLoading"
+            :items-per-page="10"
+            :footer-props="{ 'items-per-page-options': [10, 25, 50] }"
+            :mobile-breakpoint="0"
+            loading-text="Loading backup tasks..."
+          >
+            <template v-slot:item.name="{ item }">
+              <span class="bl-task-name">[[ item.name ]]</span>
+              <span class="bl-secondary-cell">[[ item.file_name ]].tar.gz</span>
+            </template>
+            <template v-slot:item.cron_schedule="{ item }">
+              <span class="bl-task-schedule">[[ item.cron_schedule ]]</span>
+            </template>
+            <template v-slot:item.next_run_display="{ item }">
+              <span v-if="item.is_active && item.next_run_display" class="bl-next-run">[[ item.next_run_display ]]</span>
+              <span v-else class="bl-muted">[[ item.is_active ? 'Unavailable' : 'Schedule paused' ]]</span>
+            </template>
+            <template v-slot:item.retention="{ item }">
+              [[ item.retention ]] [[ item.retention === 1 ? 'day' : 'days' ]]
+            </template>
+            <template v-slot:item.is_active="{ item }">
+              <v-switch
+                v-if="backupPermissions.can_write"
+                :input-value="item.is_active"
+                :disabled="tasksLoading || togglingTaskId === item.id"
+                dense inset hide-details
+                class="bl-active-switch"
+                color="success"
+                :label="item.is_active ? 'Active' : 'Inactive'"
+                @change="setTaskActive(item, $event)"
+              ></v-switch>
+              <span v-else class="bl-status" :class="item.is_active ? 'bl-status--success' : 'bl-status--skipped'">
+                [[ item.is_active ? 'Active' : 'Inactive' ]]
+              </span>
+            </template>
+            <template v-slot:item.actions="{ item }">
+              <div class="bl-task-actions">
+                <v-btn v-if="backupPermissions.can_run" small outlined depressed color="success" class="bl-action-btn" @click="confirmRunNow(item)">
+                  <v-icon left size="16">mdi-play</v-icon> Run now
+                </v-btn>
+                <v-btn v-if="backupPermissions.can_write" small text color="primary" class="bl-action-btn" @click="openEditTask(item)">
+                  <v-icon left size="16">mdi-pencil-outline</v-icon> Edit
+                </v-btn>
+              </div>
+            </template>
+            <template v-slot:no-data>
+              <div class="bl-empty">
+                <v-icon size="32">mdi-database-off-outline</v-icon>
+                <h3>No backup tasks configured</h3>
+                <p>Create a backup task to begin scheduling PostgreSQL base backups.</p>
+              </div>
+            </template>
+          </v-data-table>
+        </section>
+        <p class="bl-disclaimer">Scheduled backups use the configured cron expression. Run Now queues a backup without changing the schedule.</p>
+
+          <!-- Recent activity is always visible; full history is intentionally expandable. -->
+          <div class="cfg-backup-activity-heading">
+            <div>
+              <h3>Recent backup activity</h3>
+              <p>Latest execution results · displayed in [[ timezoneLabel ]] (24-hour time)</p>
+            </div>
+            <div class="cfg-backup-activity-actions">
+              <!-- <v-btn small outlined color="primary" class="bl-action-btn" :loading="recentLoading" @click="fetchRecentLogs"> -->
+              <v-btn small outlined color="primary" class="bl-action-btn" :loading="recentLoading" @click="refresh_all_backups">
+                <v-icon left size="16">mdi-refresh</v-icon> Refresh
+              </v-btn>
+              <v-btn small text color="primary" class="bl-action-btn" @click="toggleFullLogs">
+                <v-icon left size="17">[[ logsExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down' ]]</v-icon>
+                [[ logsExpanded ? 'Hide full logs' : 'View all logs' ]]
+              </v-btn>
+            </div>
+          </div>
+          <section class="bl-panel cfg-recent-panel" aria-label="Recent database backups">
+            <v-alert v-if="recentError" type="error" dense outlined class="ma-3">[[ recentError ]]</v-alert>
+            <v-data-table
+              :headers="recentHeaders"
+              :items="recentLogs"
+              item-key="id"
+              class="bl-table cfg-recent-table"
+              :loading="recentLoading"
+              hide-default-footer
+              :items-per-page="5"
+              :mobile-breakpoint="0"
+              loading-text="Loading recent backup activity..."
+            >
+              <template v-slot:item.backup_task_name="{ item }">
+                <span class="bl-task-name">[[ item.backup_task_name || ('Task #' + item.backup_task) ]]</span>
+              </template>
+              <template v-slot:item.started_at="{ item }">[[ formatDate(item.started_at) ]]</template>
+              <template v-slot:item.status="{ item }">
+                <span class="bl-status" :class="'bl-status--' + statusKind(item.status)">
+                  [[ statusTitle(item.status) ]]
+                </span>
+              </template>
+              <template v-slot:item.duration="{ item }">[[ formatDuration(item) ]]</template>
+              <template v-slot:item.file_size="{ item }">[[ formatFileSize(item.file_size) ]]</template>
+              <template v-slot:item.actions="{ item }">
+                <v-btn text small color="primary" class="bl-details-btn" @click="openDetails(item)">
+                  <v-icon left size="15">mdi-eye-outline</v-icon> Details
+                </v-btn>
+              </template>
+              <template v-slot:no-data>
+                <div class="bl-empty">
+                  <v-icon size="30">mdi-history</v-icon>
+                  <h3>No backups have run yet</h3>
+                  <p>Completed and failed backups will appear here.</p>
+                </div>
+              </template>
+            </v-data-table>
+          </section>
+          <div v-if="logsExpanded" class="cfg-backup-full-history">
+            <div class="cfg-backup-history-title">
+              <h3>Full execution history</h3>
+              <p>Filter by task, status, and period. Select a record to review errors or file details.</p>
+            </div>
+        <section class="bl-panel" aria-label="Backup execution logs">
+          <div class="bl-filter-row">
+            <v-text-field
+              v-model="search"
+              label="Search logs"
+              placeholder="Task name, message, filename..."
+              prepend-inner-icon="mdi-magnify"
+              outlined dense clearable hide-details="auto"
+            ></v-text-field>
+            <v-select
+              v-model="statusFilter"
+              :items="statusItems"
+              label="Status"
+              outlined dense hide-details="auto"
+            ></v-select>
+            <v-select
+              v-model="taskFilter"
+              :items="availableTasks"
+              label="Backup task"
+              outlined dense hide-details="auto"
+            ></v-select>
+            <v-select
+              v-model="periodFilter"
+              :items="periodItems"
+              label="Period"
+              outlined dense hide-details="auto"
+            ></v-select>
+            <!-- <v-btn outlined color="primary" class="bl-refresh" :loading="loading" @click="reload"> -->
+            <v-btn outlined color="primary" class="bl-refresh" :loading="loading" @click="refresh_all_backups">
+              <v-icon left size="17">mdi-refresh</v-icon> Refresh
+            </v-btn>
+          </div>
+          <div class="bl-data-heading">
+            <strong>Execution history</strong>
+            <span>[[ totalLogs ]] [[ totalLogs === 1 ? 'record' : 'records' ]]</span>
+          </div>
+
+          <v-alert v-if="loadError" type="error" outlined dense class="bl-error">
+            [[ loadError ]]
+          </v-alert>
+
+          <div class="bl-table-wrap">
+            <v-data-table
+              class="bl-table"
+              :headers="headers"
+              :items="logs"
+              item-key="id"
+              :options.sync="tableOptions"
+              :server-items-length="totalLogs"
+              :loading="loading"
+              :footer-props="{ 'items-per-page-options': [10, 25, 50] }"
+              :mobile-breakpoint="0"
+              :items-per-page="10"
+              loading-text="Loading backup logs..."
+            >
+              <template v-slot:item.backup_task_name="{ item }">
+                <span class="bl-task-name">[[ item.backup_task_name || ('Task #' + item.backup_task) ]]</span>
+                <span class="bl-secondary-cell">Log # [[ item.id ]]</span>
+              </template>
+              <template v-slot:item.started_at="{ item }">
+                [[ formatDate(item.started_at) ]]
+              </template>
+              <template v-slot:item.finished_at="{ item }">
+                [[ formatDate(item.finished_at) ]]
+              </template>
+              <template v-slot:item.status="{ item }">
+                <span class="bl-status" :class="'bl-status--' + statusKind(item.status)">
+                  [[ statusTitle(item.status) ]]
+                </span>
+              </template>
+              <template v-slot:item.duration="{ item }">
+                [[ formatDuration(item) ]]
+              </template>
+              <template v-slot:item.file_size="{ item }">
+                [[ formatFileSize(item.file_size) ]]
+              </template>
+              <template v-slot:item.actions="{ item }">
+                <v-btn text small color="primary" class="bl-details-btn" @click="openDetails(item)">
+                  <v-icon left size="15">[[ statusKind(item.status) === 'failed' ? 'mdi-alert-circle-outline' : 'mdi-eye-outline' ]]</v-icon>
+                  [[ statusKind(item.status) === 'failed' ? 'View error' : 'Details' ]]
+                </v-btn>
+              </template>
+              <template v-slot:no-data>
+                <div class="bl-empty">
+                  <v-icon size="32">mdi-clipboard-text-search-outline</v-icon>
+                  <h3>No backup logs found</h3>
+                  <p>Try adjusting your filters, or check back after a backup runs.</p>
+                </div>
+              </template>
+            </v-data-table>
+          </div>
+        </section>
+
+          </div>
+          </div>
+        </v-tab-item>
+        {% endif %}
+      </v-tabs-items>
+    </div>
+
+    {% if request|has_any_feature_permission:"backup-management:read" %}
+    <!-- Create/edit: data model is BackupTask; cron schedule is saved as a five-field string. -->
+  <v-dialog v-model="taskDialog" max-width="750" content-class="bl-dialog" scrollable persistent>
+    <v-card flat>
+      <div class="bl-dialog-head">
+        <div>
+          <h2>[[ editingTaskId ? 'Edit backup task' : 'Create backup task' ]]</h2>
+          <p>Configure the backup schedule, storage destination, and retention.</p>
+        </div>
+        <v-btn icon small :disabled="savingTask" aria-label="Close task form" @click="taskDialog = false"><v-icon>mdi-close</v-icon></v-btn>
+      </div>
+      <v-card-text class="bl-dialog-body">
+        <v-form ref="taskFormRef" v-model="taskFormValid" lazy-validation>
+          <div class="bl-form-section">
+            <br/>
+            <h3>Backup details</h3>
+            <v-row dense>
+              <v-col cols="12" sm="6">
+                <v-text-field v-model.trim="taskForm.name" label="Task name" outlined dense
+                              :rules="[v => !!v || 'Task name is required']" maxlength="1024"></v-text-field>
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field v-model.trim="taskForm.file_name" label="Backup filename prefix" outlined dense
+                              hint="The timestamp and .tar.gz extension are added during the backup process" persistent-hint
+                              :rules="[v => !!v || 'Filename is required', v => /^[a-zA-Z0-9_-]+$/.test(v || '') || 'Use letters, numbers, underscores or hyphens']"
+                              maxlength="1024"></v-text-field>
+              </v-col>
+            </v-row>
+          </div>
+
+          <div class="bl-form-section">
+            <h3>Schedule</h3>
+            <v-row dense>
+              <v-col cols="12" sm="5">
+                <v-select v-model="scheduleKind" label="Frequency" :items="scheduleChoices" outlined dense></v-select>
+              </v-col>
+              <v-col cols="12" sm="3" v-if="scheduleKind !== 'custom'">
+                <v-text-field v-model="scheduleTime" label="Time (24-hour)" type="time" outlined dense
+                              :rules="[v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') || 'Use HH:mm']"></v-text-field>
+              </v-col>
+              <v-col cols="12" sm="4" v-if="scheduleKind === 'weekly'">
+                <v-select v-model="scheduleWeekday" label="Day of week" :items="weekdayChoices" outlined dense></v-select>
+              </v-col>
+              <v-col cols="12" sm="4" v-if="scheduleKind === 'monthly'">
+                <v-select v-model="scheduleMonthday" label="Day of month" :items="monthdayChoices" outlined dense></v-select>
+              </v-col>
+              <v-col cols="12" v-if="scheduleKind === 'custom'">
+                <v-text-field v-model.trim="taskForm.cron_schedule" label="Cron expression" outlined dense
+                              hint="Five fields: minute hour day-of-month month day-of-week" persistent-hint
+                              :rules="[v => !!v || 'Cron schedule is required']"></v-text-field>
+              </v-col>
+            </v-row>
+            <div class="bl-schedule-preview">
+              <div><strong>Expression:</strong> <code>[[ taskForm.cron_schedule ]]</code></div>
+              <div><strong>Next scheduled run:</strong> [[ previewLoading ? 'Calculating…' : (nextPreview || '—') ]]</div>
+              <div class="bl-muted">System timezone: [[ timezoneLabel ]] · 24-hour format</div>
+              <span v-if="previewError" class="bl-preview-error">[[ previewError ]]</span>
+            </div>
+            <v-switch v-model="taskForm.is_active" :label="taskForm.is_active ? 'Disable scheduled execution' : 'Enable scheduled execution'" color="success" inset hide-details class="mt-3"></v-switch>
+          </div>
+
+          <div class="bl-form-section">
+            <h3>Storage and retention</h3>
+            <v-row dense>
+              <v-col cols="12" sm="4">
+                <v-text-field v-model.number="taskForm.retention" label="Retention (days)" type="number" min="1"
+                              outlined dense :rules="[v => Number.isInteger(Number(v)) && Number(v) >= 1 || 'Enter at least 1 day']"></v-text-field>
+              </v-col>
+              <v-col cols="12" sm="8">
+                <v-select v-model="taskForm.ftp_server" label="FTP destination (optional)"
+                          :items="ftpOptions" outlined dense clearable></v-select>
+              </v-col>
+              <v-col cols="12" v-if="taskForm.ftp_server !== null && taskForm.ftp_server !== undefined">
+                <v-text-field v-model.trim="taskForm.remote_folder" label="Remote FTP folder" outlined dense
+                              :rules="[v => !!v || 'Remote folder is required when using FTP']"></v-text-field>
+              </v-col>
+            </v-row>
+          </div>
+        </v-form>
+      </v-card-text>
+      <v-card-actions class="bl-dialog-actions">
+        <v-btn color="error" depressed :disabled="savingTask" @click="taskDialog = false">Cancel</v-btn>
+        <v-spacer></v-spacer>
+        <v-btn color="primary" depressed :loading="savingTask" @click="saveTask">
+          [[ editingTaskId ? 'Save changes' : 'Create task' ]]
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <!-- A physical cluster backup consumes significant CPU, I/O and disk space. -->
+  <v-dialog v-model="runDialog" max-width="500" content-class="bl-dialog">
+    <v-card flat>
+      <div class="bl-dialog-head"><div><h2>Run backup now?</h2><p>[[ selectedTaskForRun ? selectedTaskForRun.name : '' ]]</p></div></div>
+      <v-card-text class="bl-dialog-body">
+        <br/>
+        This will queue a full PostgreSQL base backup regardless of the cron schedule or Active setting.
+
+        <v-alert
+          dense
+          text
+          type="warning"
+          style="margin-top: 20px;"
+        >
+        If a backup task is already running, another task will not be created.
+        </v-alert>
+      </v-card-text>
+      <v-card-actions class="bl-dialog-actions">
+        <v-btn color="error" depressed :disabled="runningTask" @click="runDialog = false">Cancel</v-btn><v-spacer></v-spacer>
+        <v-btn color="primary" depressed :loading="runningTask" @click="runBackupNow">
+          <v-icon left size="17">mdi-play</v-icon> Queue backup
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+<v-dialog v-model="detailsDialog" max-width="670" content-class="bl-dialog" scrollable>
+    <v-card v-if="selectedLog" flat>
+      <div class="bl-dialog-head">
+        <div>
+          <h2>Backup execution details</h2>
+          <p>[[ selectedLog.backup_task_name || ('Task #' + selectedLog.backup_task) ]] · Log # [[ selectedLog.id ]]</p>
+        </div>
+        <v-btn icon small aria-label="Close details" @click="detailsDialog = false">
+          <v-icon size="20">mdi-close</v-icon>
+        </v-btn>
+      </div>
+      <v-card-text class="bl-dialog-body">
+        <div class="bl-detail-grid">
+          <div>
+            <div class="bl-detail-label">Execution status</div>
+            <span class="bl-status" :class="'bl-status--' + statusKind(selectedLog.status)">
+              [[ statusTitle(selectedLog.status) ]]
+            </span>
+          </div>
+          <div>
+            <div class="bl-detail-label">Duration</div>
+            <div class="bl-detail-value">[[ formatDuration(selectedLog) ]]</div>
+          </div>
+          <div>
+            <div class="bl-detail-label">Started</div>
+            <div class="bl-detail-value">[[ formatDate(selectedLog.started_at) ]]</div>
+          </div>
+          <div>
+            <div class="bl-detail-label">Finished</div>
+            <div class="bl-detail-value">[[ formatDate(selectedLog.finished_at) ]]</div>
+          </div>
+          <div>
+            <div class="bl-detail-label">Backup file size</div>
+            <div class="bl-detail-value">[[ formatFileSize(selectedLog.file_size) ]]</div>
+          </div>
+          <div>
+            <div class="bl-detail-label">Task</div>
+            <div class="bl-detail-value">[[ selectedLog.backup_task_name || ('Task #' + selectedLog.backup_task) ]]</div>
+          </div>
+          <div style="grid-column:1 / -1;">
+            <div class="bl-detail-label">Backup file path</div>
+            <div class="bl-detail-value bl-mono">[[ selectedLog.file_path || 'No file path recorded' ]]</div>
+          </div>
+        </div>
+        <div class="bl-message-section">
+          <div class="bl-detail-label">[[ statusKind(selectedLog.status) === 'failed' ? 'Error details' : 'Execution message' ]]</div>
+          <!-- Never use v-html for messages; they can include untrusted process output. -->
+          <div class="bl-message-box" :class="{ 'is-error': statusKind(selectedLog.status) === 'failed' }">[[ selectedLog.message || 'No additional details were recorded.' ]]</div>
+        </div>
+      </v-card-text>
+      <v-card-actions class="bl-dialog-actions">
+        <v-spacer></v-spacer>
+        <v-btn color="error" depressed @click="detailsDialog = false">Close</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+    {% endif %}
+
+    <!-- One confirmation dialog for both logo and spatial-file deletion. -->
+    <v-dialog v-model="deleteModalVisible" max-width="440" persistent>
+      <v-card class="cfg-confirm-dialog">
+        <h3>Delete this file?</h3>
+        <p>You are about to permanently delete <strong>[[ deleteTargetType === 'logo' ? 'Organization logo' : (deleteTarget ? deleteTarget.label : '') ]]</strong>.</p>
+        <p class="cfg-confirm-sub">This action cannot be undone. You can upload a new file afterward.</p>
+        <div class="cfg-confirm-actions">
+          <v-btn color="success" depressed @click="cancelDelete">Cancel</v-btn>
+          <v-btn color="error" depressed @click="confirmDelete">
+            <v-icon left size="17">mdi-trash-can-outline</v-icon>
+            Delete file
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
+
+    <!-- Bottom only: Vuetify centers the snackbar horizontally when neither left nor right is set. -->
+    <v-snackbar v-model="alertVisible" :color="alertColor" :timeout="alertType === 'error' ? -1 : 4500" bottom class="cfg-notification">
+      [[ alertMessage ]]
+      <template v-slot:action="{ attrs }">
+        <v-btn icon small v-bind="attrs" aria-label="Dismiss notification" @click="alertVisible = false"><v-icon size="18">mdi-close</v-icon></v-btn>
+      </template>
+    </v-snackbar>
+    </v-app>
+  </div>
+</div>
+{% endblock %}
+{% block localjavascript %}
+{{ synop_variables|json_script:"synop-variables-data" }}
+<script>
+  // initial options injected by SystemManagementView
+  const initialOptions = {{ options_json|safe }};
+  const initialSynopVariables = JSON.parse(
+    document.getElementById("synop-variables-data").textContent
+  ).sort((a, b) => a.order - b.order);
+  const synopCanEdit =
+    {% if request|has_any_feature_permission:"system-management:write" %}
+      true
+    {% else %}
+      false
+    {% endif %};
+  // Shared backup API; no additional Vue instance is mounted.
+  const BACKUP_TASKS_ENDPOINT = '/wx/backup/tasks/';
+  const BACKUP_LOGS_ENDPOINT = '/wx/backup/logs/';
+  const BACKUP_PREVIEW_ENDPOINT = '/wx/backup/tasks/preview/';
+  (function() {
+    new Vue({
+      el: '#app',
+      vuetify: new Vuetify(),
+      delimiters: ["[[", "]]"],
+      data() {
+        return {
+          tab: 0, // start off at the organization logo page
+          options: initialOptions,
+          uploading: {},
+          deleting: {},
+          uploadUrl: "/wx/system/managemet/spatial/files/",
+          deleteModalVisible: false,
+          deleteTarget: null,
+          deleteTargetIdx: null,
+          deleteTargetType: null, // 'logo' or 'spatial'; both use one confirmation dialog.
+          // Alert
+          alertVisible: false,
+          alertMessage: "",
+          alertType: "warning",
+          alertTimeout: null,
+          alertColor: "red",
+          // SYNOP configuration
+          synopVariables: initialSynopVariables.map(item => ({ ...item })),
+          synopOriginal: initialSynopVariables.map(item => ({ ...item })),
+          synopSearch: "",
+          synopCanEdit: synopCanEdit,
+          synopSaving: false,
+          synopDraggedId: null,
+          synopDragOverId: null,
+          synopSaveUrl: "/wx/system/managemet/synop-order/update/",
+          // Logo control
+          logo: {
+            key: "organization_logo",
+            label: "Organization Logo",
+            description: "Logo used in reports and throughout SURFACE.",
+            hasFile: false,
+            filename: null,
+            uploadDate: null,
+            previewUrl: "",
+          },
+          logoUploading: false,
+          logoDeleting: false,
+          logoLoading: true,
+          logoLoadError: false,
+          uploadUrlOrg: "/wx/system/managemet/organization-logo/update/",
+          // file control
+          MAX_FILE_SIZE: 15 * 1024 * 1024, // 15 MB in bytes
+          EXT_WHITELIST: { shape: ".png", default: ".geojson" },
+          timezoneName:'',
+      backupTasks:[],
+      ftpOptions:[{text:'Local backup only (no FTP)',value:null}],
+      // Capability flags returned by the backup API are presentation hints.
+      // Django must enforce the matching mapped permissions on every endpoint.
+      backupPermissions:{can_write:false,can_run:false},
+      tasksLoading:false,
+      tasksError:'',
+      togglingTaskId:null,
+      taskHeaders:[
+        {text:'Task',value:'name',sortable:true},
+        {text:'Cron schedule',value:'cron_schedule',sortable:false},
+        {text:'Next scheduled run',value:'next_run_display',sortable:false},
+        {text:'Retention',value:'retention',sortable:true},
+        {text:'Scheduled',value:'is_active',sortable:false},
+        {text:'Actions',value:'actions',sortable:false,align:'end'}
+      ],
+      taskDialog:false,
+      editingTaskId:null,
+      taskFormValid:false,
+      taskForm:{name:'',file_name:'',cron_schedule:'0 0 * * *',retention:30,ftp_server:null,remote_folder:'',is_active:true},
+      scheduleKind:'daily',
+      scheduleTime:'00:00',
+      scheduleWeekday:1,
+      scheduleMonthday:1,
+      scheduleChoices:[
+        {text:'Daily',value:'daily'}, {text:'Weekly',value:'weekly'},
+        {text:'Monthly',value:'monthly'}, {text:'Custom cron',value:'custom'}
+      ],
+      weekdayChoices:[{text:'Sunday',value:0},{text:'Monday',value:1},{text:'Tuesday',value:2},{text:'Wednesday',value:3},{text:'Thursday',value:4},{text:'Friday',value:5},{text:'Saturday',value:6}],
+      monthdayChoices:Array.from({length:31},(_,i)=>({text:String(i+1),value:i+1})),
+      nextPreview:'',previewError:'',previewLoading:false,previewRequestId:0,previewTimer:null,
+      savingTask:false,
+      runDialog:false,selectedTaskForRun:null,runningTask:false,
+      search:'',
+      statusFilter:'',
+      taskFilter:'',
+      periodFilter:'all',
+      statusItems:[
+        {text:'All statuses',value:''},
+        {text:'Successful',value:'success'},
+        {text:'Failed',value:'failed'},
+        {text:'Running',value:'running'},
+        {text:'Queued / Pending',value:'queued'},
+        {text:'Skipped',value:'skipped'}
+      ],
+      periodItems:[
+        {text:'All time',value:'all'},
+        {text:'Last 7 days',value:'7'},
+        {text:'Last 30 days',value:'30'},
+        {text:'Last 90 days',value:'90'}
+      ],
+      taskOptions:[],
+      headers:[
+        {text:'Backup task',value:'backup_task_name',sortable:false},
+        {text:'Started',value:'started_at',sortable:true},
+        {text:'Finished',value:'finished_at',sortable:false},
+        {text:'Status',value:'status',sortable:false},
+        {text:'Duration',value:'duration',sortable:false},
+        {text:'File size',value:'file_size',sortable:false},
+        {text:'',value:'actions',sortable:false,align:'end'}
+      ],
+      tableOptions:{page:1,itemsPerPage:10,sortBy:['started_at'],sortDesc:[true]},
+      logs:[],
+      totalLogs:0,
+      loading:false,
+      loadError:'',
+      detailsDialog:false,
+      selectedLog:null,
+      latestRequestId:0,
+      searchTimer:null,
+      // Recent activity is shown by default; the complete table loads on demand.
+      recentLogs:[],recentLoading:false,recentError:'',logsExpanded:false,
+      // Refresh backup statuses every 30 seconds while the Backups tab is visible.
+      backupRefreshTimer:null,
+      backupLoaded:false,backupCanRead: {% if request|has_any_feature_permission:"backup-management:read" %}true{% else %}false{% endif %},
+      recentHeaders:[
+        {text:'Backup task',value:'backup_task_name',sortable:false},
+        {text:'Started',value:'started_at',sortable:false},
+        {text:'Status',value:'status',sortable:false},
+        {text:'Duration',value:'duration',sortable:false},
+        {text:'File size',value:'file_size',sortable:false},
+        {text:'',value:'actions',sortable:false,align:'end'}
+      ],
+        };
+      },
+      computed: {
+        // Backup times use settings.TIMEZONE_NAME returned by the API.
+        timezoneLabel() { return this.timezoneName || 'System timezone'; },
+        availableTasks() { return [{text:'All backup tasks',value:''}].concat(this.taskOptions); },
+        filteredSynopVariables() {
+          const search = this.synopSearch.trim().toLowerCase();
+          return this.synopVariables
+            .map((item, index) => ({
+              ...item,
+              currentOrder: index + 1
+            }))
+            .filter(item =>
+              item.name.toLowerCase().includes(search) ||
+              String(item.symbol || "").toLowerCase().includes(search)
+            );
+        },
+        spatialConfiguredCount() {
+          return this.options.filter(option => option.hasFile).length;
+        },
+        synopDirty() {
+          const currentIds = this.synopVariables.map(
+            item => item.variable_id
+          );
+          const originalIds = this.synopOriginal.map(
+            item => item.variable_id
+          );
+          return JSON.stringify(currentIds) !==
+                JSON.stringify(originalIds);
+        }
+      },
+      watch: {
+        tab(newTab) {
+          // The fourth tab is only rendered for a user with backup read access.
+          if (newTab === 3 && this.backupCanRead) this.loadBackupSection();
+        },
+
+        search(){
+          clearTimeout(this.searchTimer);
+          this.searchTimer=setTimeout(()=>this.filtersChanged(),300);
+        },
+        statusFilter(){this.filtersChanged();},
+        taskFilter(){this.filtersChanged();},
+        periodFilter(){this.filtersChanged();},
+        tableOptions:{deep:true,handler(){if(this.logsExpanded)this.fetchLogs();}},
+        scheduleKind(){ this.refreshCronFromForm(); },
+        scheduleTime(){ this.refreshCronFromForm(); },
+        scheduleWeekday(){ this.refreshCronFromForm(); },
+        scheduleMonthday(){ this.refreshCronFromForm(); },
+        'taskForm.cron_schedule'(){ this.queuePreview(); }
+      },
+      mounted() {
+        axios.defaults.xsrfHeaderName = 'X-CSRFToken';
+        axios.defaults.xsrfCookieName = 'csrftoken';
+        this.getOrganizationLogoDetails();
+        // Apply ?tab= immediately, including links from other SURFACE pages.
+        this.setParams();
+        if (this.tab === 3 && this.backupCanRead) this.loadBackupSection();
+
+        // The first refresh after Run Now happens before a long-running backup
+        // finishes. Keep the visible Backups tab current without requiring
+        // administrators to click Refresh repeatedly.
+        this.backupRefreshTimer = window.setInterval(() => {
+          if (this.tab !== 3 || !this.backupCanRead || document.hidden) return;
+          if (this.recentLoading || (this.logsExpanded && this.loading)) return;
+          this.refresh_all_backups();
+        }, 30000);
+      },
+      beforeDestroy() {
+        if (this.alertTimeout) clearTimeout(this.alertTimeout);
+        clearTimeout(this.searchTimer);
+        clearTimeout(this.previewTimer);
+        if (this.backupRefreshTimer) window.clearInterval(this.backupRefreshTimer);
+      },
+      methods: {
+        // v-btn is a real button, not a <label>; click the hidden native file
+        // input so that the existing uploadLogo(evt) handler stays unchanged.
+        openOrganizationLogoFilePicker() {
+          if (this.logoUploading || this.logoDeleting) return;
+          const input = this.$refs.organizationLogoFileInput;
+          if (input) input.click();
+        },
+
+        // Vue 2 collects refs inside v-for into an array ordered like options.
+        openSpatialFilePicker(idx) {
+          if (this.isUploading(idx) || this.isDeleting(idx)) return;
+          const inputs = this.$refs.spatialFileInputs || [];
+          const input = inputs[idx];
+          if (input) input.click();
+        },
+
+        // refreshes the 
+        refresh_all_backups(){
+          // refreshs the logs from the "most recent" backups
+          this.fetchRecentLogs();
+
+          // don't unnecessarily load the full execution. only load it as well as recent logs when the table is expanded
+          if (this.logsExpanded == true) {
+            this.reload();
+          }
+        },
+        
+        resetTaskForm(){
+          this.taskForm={name:'',file_name:'',cron_schedule:'0 0 * * *',retention:30,ftp_server:null,remote_folder:'',is_active:true};
+          this.scheduleKind='daily';this.scheduleTime='00:00';
+          this.scheduleWeekday=1;this.scheduleMonthday=1;
+          this.nextPreview='';this.previewError='';
+        },
+        
+        openNewTask(){
+          this.editingTaskId=null;
+          this.resetTaskForm();this.taskDialog=true;
+          this.$nextTick(()=>{if(this.$refs.taskFormRef)this.$refs.taskFormRef.resetValidation();});
+          this.queuePreview();
+        },
+        
+        openEditTask(task){
+          this.editingTaskId=task.id;
+          this.resetTaskForm();
+          this.taskForm={
+            name:task.name,file_name:task.file_name,cron_schedule:task.cron_schedule,
+            retention:task.retention,ftp_server:task.ftp_server||null,
+            remote_folder:task.remote_folder||'',is_active:!!task.is_active
+          };
+          // Detect common five-field cron patterns; preserve advanced expressions unchanged.
+          const bits=String(task.cron_schedule||'').trim().split(/\s+/);
+          if(bits.length===5 && /^\d+$/.test(bits[0]) && /^\d+$/.test(bits[1])){
+            this.scheduleTime=String(bits[1]).padStart(2,'0')+':'+String(bits[0]).padStart(2,'0');
+            if(bits.slice(2).join(' ')==='* * *')this.scheduleKind='daily';
+            else if(bits[2]==='*' && bits[3]==='*' && /^\d$/.test(bits[4])){
+              this.scheduleKind='weekly';this.scheduleWeekday=Number(bits[4]);
+            }else if(/^\d+$/.test(bits[2]) && bits[3]==='*' && bits[4]==='*'){
+              this.scheduleKind='monthly';this.scheduleMonthday=Number(bits[2]);
+            }else this.scheduleKind='custom';
+          }else this.scheduleKind='custom';
+          this.taskDialog=true;
+          this.$nextTick(()=>{if(this.$refs.taskFormRef)this.$refs.taskFormRef.resetValidation();});
+          this.queuePreview();
+        },
+        
+        refreshCronFromForm(){
+          if(this.scheduleKind==='custom')return;
+          if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.scheduleTime||''))return;
+          const [hour,minute]=this.scheduleTime.split(':').map(Number);
+          const time=minute+' '+hour;
+          if(this.scheduleKind==='daily')this.taskForm.cron_schedule=time+' * * *';
+          if(this.scheduleKind==='weekly')this.taskForm.cron_schedule=time+' * * '+this.scheduleWeekday;
+          if(this.scheduleKind==='monthly')this.taskForm.cron_schedule=time+' '+this.scheduleMonthday+' * *';
+        },
+        
+        queuePreview(){
+          clearTimeout(this.previewTimer);
+          ++this.previewRequestId;
+          if(!this.taskDialog)return;
+          const value=String(this.taskForm.cron_schedule||'').trim();
+          if(!value){this.nextPreview='';this.previewError='Enter a cron expression.';return;}
+          this.previewTimer=setTimeout(()=>this.fetchNextPreview(value),300);
+        },
+        
+        async fetchNextPreview(cron){
+          const id=++this.previewRequestId;
+          this.previewLoading=true;this.previewError='';
+          try{
+            const response=await axios.get(BACKUP_PREVIEW_ENDPOINT,{params:{cron_schedule:cron}});
+            if(id!==this.previewRequestId)return;
+            this.nextPreview=response.data.next_run_display || '';
+            if(response.data.timezone_name)this.timezoneName=response.data.timezone_name;
+          }catch(error){
+            if(id!==this.previewRequestId)return;
+            this.nextPreview='';this.previewError='Invalid schedule or preview unavailable.';
+          }finally{if(id===this.previewRequestId)this.previewLoading=false;}
+        },
+        
+        async fetchTasks(){
+          this.tasksLoading=true;this.tasksError='';
+          try{
+            const response=await axios.get(BACKUP_TASKS_ENDPOINT);
+            const data=response.data || {};
+            if(!Array.isArray(data.tasks))throw new Error('Expected tasks array');
+            this.backupTasks=data.tasks;
+            if(data.timezone_name)this.timezoneName=data.timezone_name;
+            this.ftpOptions=[{text:'Local backup only (no FTP)',value:null}]
+              .concat((data.ftp_servers||[]).map(x=>({text:x.name,value:x.id})));
+            this.backupPermissions=data.permissions || {can_write:false,can_run:false};
+          }catch(error){
+            console.error('Failed to load backup tasks',error);
+            this.tasksError='Unable to load backup tasks. Check the backup tasks API.';
+          }finally{this.tasksLoading=false;}
+        },
+        
+        async saveTask(){
+          if(!this.backupPermissions.can_write || this.savingTask || !this.$refs.taskFormRef.validate())return;
+          this.savingTask=true;
+          try{
+            const payload={
+              name:this.taskForm.name,file_name:this.taskForm.file_name,
+              cron_schedule:this.taskForm.cron_schedule,retention:Number(this.taskForm.retention),
+              ftp_server:this.taskForm.ftp_server,remote_folder:this.taskForm.ftp_server?this.taskForm.remote_folder:'',
+              is_active:this.taskForm.is_active
+            };
+            if(this.editingTaskId){
+              await axios.put(BACKUP_TASKS_ENDPOINT+this.editingTaskId+'/',payload);
+            }else{
+              await axios.post(BACKUP_TASKS_ENDPOINT,payload);
+            }
+            this.taskDialog=false;
+            this.showAlert(this.editingTaskId?'Backup task updated.':'Backup task created.');
+            await this.fetchTasks();
+          }catch(error){
+            console.error('Could not save backup task',error);
+            this.showAlert((error.response && error.response.data && error.response.data.message) || 'Could not save backup task.','error');
+          }finally{this.savingTask=false;}
+        },
+        
+        async setTaskActive(task,enabled){
+          if(!this.backupPermissions.can_write)return;
+          this.togglingTaskId=task.id;
+          try{
+            await axios.patch(BACKUP_TASKS_ENDPOINT+task.id+'/',{is_active:!!enabled});
+            this.showAlert(enabled?'Schedule enabled.':'Schedule paused.');
+            await this.fetchTasks();
+          }catch(error){this.showAlert('Unable to change schedule status.','error');await this.fetchTasks();}
+          finally{this.togglingTaskId=null;}
+        },
+        
+        confirmRunNow(task){if(!this.backupPermissions.can_run)return;this.selectedTaskForRun=task;this.runDialog=true;},
+        
+        async runBackupNow(){
+          if(!this.selectedTaskForRun||!this.backupPermissions.can_run||this.runningTask)return;
+          this.runningTask=true;
+          try{
+            await axios.post(BACKUP_TASKS_ENDPOINT+this.selectedTaskForRun.id+'/run/');
+            this.runDialog=false;this.showAlert('Backup queued. Refresh Recent Activity to check the result.');
+
+          }catch(error){this.showAlert('Could not queue the backup.','error');}
+          finally{
+            this.runningTask=false;
+
+            // refresh back up logs after queing the backup
+            this.refresh_all_backups();
+          }
+        },
+        
+        statusKind(status){
+          const s=String(status||'').toLowerCase().trim();
+          if (/success|completed|complete|finished|done/.test(s))return 'success';
+          if (/fail|error|exception/.test(s))return 'failed';
+          if (/interrupt/.test(s)) return 'failed';
+          if (/running|progress|started/.test(s))return 'running';
+          if (/queued|pending|waiting/.test(s))return 'queued';
+          if (/skipped|skip|cancel/.test(s))return 'skipped';
+          return 'unknown';
+        },
+        
+        statusTitle(status){
+          if (String(status || '').trim().toUpperCase() === 'INTERRUPTED') {return 'Interrupted';}
+          
+          const kind=this.statusKind(status);
+          return ({success:'Successful',failed:'Failed',running:'Running',queued:'Queued',skipped:'Skipped'})[kind] || (status || 'Unknown');
+        },
+        
+        formatDate(value){
+          if(!value)return '—';
+          const date=new Date(value);
+          if(Number.isNaN(date.getTime()) || !this.timezoneName)return '—';
+          return new Intl.DateTimeFormat('en-GB',{
+            timeZone:this.timezoneName,
+            day:'2-digit',month:'short',year:'numeric',
+            hour:'2-digit',minute:'2-digit',hour12:false
+          }).format(date);
+        },
+        
+        formatDuration(log){
+          if(!log.started_at || !log.finished_at){
+            return this.statusKind(log.status)==='running' ? 'In progress' : '—';
+          }
+          const seconds=Math.max(0,Math.round((new Date(log.finished_at)-new Date(log.started_at))/1000));
+          if(!Number.isFinite(seconds))return '—';
+          const hrs=Math.floor(seconds/3600);
+          const mins=Math.floor((seconds%3600)/60);
+          const secs=seconds%60;
+          if(hrs)return `${hrs}h ${String(mins).padStart(2,'0')}m`;
+          if(mins)return `${mins}m ${String(secs).padStart(2,'0')}s`;
+          return `${secs}s`;
+        },
+        
+        formatFileSize(sizeMb){
+          if(sizeMb===null || sizeMb===undefined || sizeMb==='')return '—';
+          const mb=Number(sizeMb);
+          if(!Number.isFinite(mb) || mb<0)return '—';
+          return mb>=1024 ? (mb/1024).toFixed(2)+' GB' : mb.toFixed(1)+' MB';
+        },
+        
+        openDetails(log){this.selectedLog=log;this.detailsDialog=true;},
+        
+        filtersChanged(){
+          if(this.tableOptions.page!==1){
+            this.tableOptions=Object.assign({},this.tableOptions,{page:1});
+          }else{
+            this.fetchLogs();
+          }
+        },
+        
+        reload(){this.fetchLogs();},
+        
+        async fetchRecentLogs() {
+          if (!this.backupCanRead) return;
+          this.recentLoading = true;
+          this.recentError = '';
+          try {
+            const response = await axios.get(BACKUP_LOGS_ENDPOINT, {
+              params: {page: 1, page_size: 5, ordering: '-started_at'}
+            });
+            if (!response.data || !Array.isArray(response.data.results)) throw new Error('Invalid logs API response');
+            this.recentLogs = response.data.results;
+            if (response.data.timezone_name) this.timezoneName = response.data.timezone_name;
+          } catch (error) {
+            console.error('Could not load recent backups', error);
+            this.recentError = 'Unable to load recent backups.';
+          } finally {
+            this.recentLoading = false;
+          }
+        },
+        
+        loadBackupSection() {
+          if (this.backupLoaded) return;
+          this.backupLoaded = true;
+          this.fetchTasks();
+          this.fetchRecentLogs();
+        },
+        
+        toggleFullLogs() {
+          this.logsExpanded = !this.logsExpanded;
+          if (this.logsExpanded) this.fetchLogs();
+        },
+        
+        async fetchLogs() {
+          if (!this.backupCanRead || !this.logsExpanded) return;
+
+          const requestId = ++this.latestRequestId;
+          this.loading = true;
+          this.loadError = '';
+
+          try {
+            const params = {
+              page: this.tableOptions.page,
+              page_size: this.tableOptions.itemsPerPage,
+              ordering: (this.tableOptions.sortDesc[0] === false ? '' : '-') + 'started_at',
+              search: (this.search || '').trim(),
+              status: this.statusFilter,
+              task_id: this.taskFilter,
+              days: this.periodFilter === 'all' ? '' : this.periodFilter
+            };
+            const response = await axios.get(BACKUP_LOGS_ENDPOINT, { params });
+            if (requestId !== this.latestRequestId) return;
+            const data = response.data || {};
+            if (!Array.isArray(data.results)) throw new Error('Invalid logs API response');
+            this.logs = data.results;
+            this.totalLogs = Number.isFinite(Number(data.count)) ? Number(data.count) : data.results.length;
+            if (data.timezone_name) this.timezoneName = data.timezone_name;
+            if (Array.isArray(data.tasks)) {
+              this.taskOptions = data.tasks.map(task => ({text: task.name, value: task.id}));
+            }
+          } catch (error) {
+            if (requestId !== this.latestRequestId) return;
+            console.error('Could not load backup history', error);
+            this.logs = [];
+            this.totalLogs = 0;
+            this.loadError = 'Unable to load backup logs.';
+          } finally {
+            if (requestId === this.latestRequestId) this.loading = false;
+          }
+        },
+
+        isUploading(idx) { return !!this.uploading[idx]; },
+        
+        isDeleting(idx) { return !!this.deleting[idx]; },
+        
+        // Org Logo controls
+        getOrganizationLogoDetails() {
+          this.logoLoading = true;
+          this.logoLoadError = false;
+          axios.get('/wx/system/managemet/organization-logo/')
+          .then(response => {
+            this.logo = response.data;
+          })
+          .catch(error => {
+            console.error('Error fetching organization logo details:', error);
+            this.logoLoadError = true;
+          })
+          .finally(() => {
+            // Do not show a misleading "Missing" state before the request completes.
+            this.logoLoading = false;
+          });
+        },
+        
+        // upload the logo method
+        async uploadLogo(evt) {
+          const file = evt.target.files && evt.target.files[0];
+          if (!file) return;
+          const maxSize = 15 * 1024 * 1024;
+          if (file.size > maxSize) {
+            this.showAlert("File is too large — maximum allowed size is 15 MB", 'error');
+            evt.target.value = "";
+            return;
+          }
+          const fileExt = (file.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+          if (fileExt !== ".png") {
+            this.showAlert("Invalid file type. Only PNG files are allowed for the organization logo", 'error');
+            evt.target.value = "";
+            return;
+          }
+          this.logoUploading = true;
+          try {
+            const form = new FormData();
+            form.append("action", "upload");
+            form.append("key", "organization_logo");
+            form.append("file", file);
+            const res = await wxFetch(this.uploadUrlOrg, {
+              method: "POST",
+              body: form,
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              console.error("Upload failed", res.status, txt);
+              this.showAlert("Upload failed. Please try again or contact your administrator.", 'error');
+              return;
+            }
+            const data = await res.json();
+            if (data.success) {
+              this.logo.hasFile = true;
+              this.logo.filename = data.filename || file.name;
+              this.logo.uploadDate = data.uploadDate || new Date().toLocaleString();
+              this.logo.previewUrl = `/static/images/org_logo.png?ts=${Date.now()}`;
+              this.logoLoadError = false;
+              this.showAlert('Organization logo uploaded successfully.', 'success');
+            } else {
+              this.showAlert(data.message || "Upload failed", 'error');
+            }
+          } catch (err) {
+            console.error("Upload error", err);
+            this.showAlert("Upload failed. Check your connection and try again.", 'error');
+          } finally {
+            this.logoUploading = false;
+            evt.target.value = "";
+          }
+        },
+        
+        async deleteLogo() {
+          this.logoDeleting = true;
+          try {
+            const form = new FormData();
+            form.append("action", "delete");
+            form.append("key", "organization_logo");
+            const res = await wxFetch(this.uploadUrlOrg, {
+              method: "POST",
+              body: form,
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              console.error("Delete failed", res.status, txt);
+              this.showAlert("Unable to delete the organization logo.", 'error');
+              return;
+            }
+            const data = await res.json();
+            if (data.success) {
+              this.logo.hasFile = false;
+              this.logo.filename = null;
+              this.logo.uploadDate = null;
+              this.logo.previewUrl = "";
+              this.showAlert('Organization logo deleted.', 'success');
+            } else {
+              this.showAlert(data.message || "Delete failed", 'error');
+            }
+          } catch (err) {
+            console.error("Delete error", err);
+            this.showAlert("Delete failed. Check your connection and try again.", 'error');
+          } finally {
+            this.logoDeleting = false;
+          }
+        },
+        
+        // Use a persistent snackbar for errors and a short success/warning notice.
+        showAlert(message, type = 'warning') {
+          this.alertMessage = message;
+          this.alertType = type;
+          this.alertColor = type === 'error' ? 'error' : type === 'success' ? 'success' : 'warning';
+          // Reopening is important when two notifications happen close together.
+          this.alertVisible = false;
+          this.$nextTick(() => { this.alertVisible = true; });
+        },
+        
+        // upload shapefile
+        async uploadFile(evt, opt, idx) {
+          const file = evt.target.files && evt.target.files[0];
+          if (!file) return;
+          // Client-side validations
+          const maxSize = this.MAX_FILE_SIZE;
+          if (file.size > maxSize) {
+            const mb = (maxSize / (1024 * 1024)).toFixed(0);
+            this.showAlert(`File is too large — maximum allowed size is ${mb} MB`, 'error');
+            evt.target.value = "";
+            return;
+          }
+          // Determine allowed extension for this key
+          const expectedExt = (this.EXT_WHITELIST[opt.key] || this.EXT_WHITELIST.default).toLowerCase();
+          // get lower-case extension from selected file name
+          const fileExt = (file.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+          if (fileExt !== expectedExt) {
+            // friendly error message
+            if (opt.key === 'shape') {
+              this.showAlert("Invalid file type. The Shape file must be a PNG image.", 'error');
+            } else {
+              this.showAlert("Invalid file type. Only GeoJSON files are allowed here.", 'error');
+            }
+            evt.target.value = "";
+            return;
+          }
+          // All checks passed — proceed with upload
+          this.$set(this.uploading, idx, true);
+          try {
+            const form = new FormData();
+            form.append("action", "upload");
+            form.append("key", opt.key);
+            form.append("file", file);
+            const res = await wxFetch(this.uploadUrl, {
+              method: "POST",
+              body: form,
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              console.error("Upload failed", res.status, txt);
+              this.showAlert("Upload failed. Please try again or contact your administrator.", 'error');
+              return;
+            }
+            const data = await res.json();
+            if (data.success) {
+              opt.hasFile = true;
+              opt.filename = data.filename || file.name;
+              opt.uploadDate = data.uploadDate || new Date().toLocaleString();
+              opt.downloadUrl = `/wx/system/managemet/download/${opt.key}/`;
+              this.showAlert(`${opt.label} uploaded successfully.`, 'success');
+            } else {
+              this.showAlert(data.message || 'Upload failed', 'error');
+            }
+          } catch (err) {
+            console.error("Upload error", err);
+            // alert("Upload error — see console");
+            this.showAlert("Upload failed. Check your connection and try again.", 'error');
+          } finally {
+            this.$set(this.uploading, idx, false);
+            evt.target.value = "";
+          }
+        },
+        
+        // delete shapefile
+        async deleteFile(opt, idx) {
+          this.$set(this.deleting, idx, true);
+          try {
+            const form = new FormData();
+            form.append("action", "delete");
+            form.append("key", opt.key);
+            const res = await wxFetch(this.uploadUrl, {
+              method: "POST",
+              body: form,
+            });
+            if (!res.ok) {
+              const txt = await res.text();
+              console.error("Delete failed", res.status, txt);
+              this.showAlert(`Unable to delete ${opt.label}.`, 'error');
+              return;
+            }
+            const data = await res.json();
+            if (data.success) {
+              opt.hasFile = false;
+              opt.filename = null;
+              opt.uploadDate = null;
+              this.showAlert(`${opt.label} deleted.`, 'success');
+            } else {
+              this.showAlert(data.message || 'Delete failed', 'error');
+            }
+          } catch (err) {
+            console.error("Delete error", err);
+            // alert("Delete error");
+            this.showAlert("Delete failed. Check your connection and try again.", 'error');
+          } finally {
+            this.$set(this.deleting, idx, false);
+          }
+        },
+        
+        // One safe deletion flow for the logo and every spatial asset.
+        openLogoDeleteModal() {
+          if (!this.logo.hasFile || this.logoDeleting || this.logoUploading) return;
+          this.deleteTargetType = 'logo';
+          this.deleteTarget = null;
+          this.deleteTargetIdx = null;
+          this.deleteModalVisible = true;
+        },
+        
+        openDeleteModal(opt, idx) {
+          if (!opt.hasFile || this.isDeleting(idx) || this.isUploading(idx)) return;
+          this.deleteTargetType = 'spatial';
+          this.deleteTarget = opt;
+          this.deleteTargetIdx = idx;
+          this.deleteModalVisible = true;
+        },
+        
+        cancelDelete() {
+          this.deleteModalVisible = false;
+          this.deleteTargetType = null;
+          this.deleteTarget = null;
+          this.deleteTargetIdx = null;
+        },
+        
+        confirmDelete() {
+          const kind = this.deleteTargetType;
+          const target = this.deleteTarget;
+          const index = this.deleteTargetIdx;
+          this.cancelDelete();
+          if (kind === 'logo') this.deleteLogo();
+          else if (kind === 'spatial' && target && index != null) this.deleteFile(target, index);
+        },
+        
+        // Move a variable directly to the selected position
+        moveSynopToPosition(variableId, position) {
+          if (!this.synopCanEdit || this.synopSaving) return;
+          const from = this.synopVariables.findIndex(
+            item => item.variable_id === variableId
+          );
+          const to = Number(position) - 1;
+          if (from < 0 || to < 0 ||
+              to >= this.synopVariables.length ||
+              from === to) {
+            return;
+          }
+          const [item] = this.synopVariables.splice(from, 1);
+          this.synopVariables.splice(to, 0, item);
+        },
+        
+        // Begin dragging
+        startSynopDrag(event, variableId) {
+          if (!this.synopCanEdit ||
+              this.synopSearch ||
+              this.synopSaving) {
+            event.preventDefault();
+            return;
+          }
+          this.synopDraggedId = variableId;
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", String(variableId));
+        },
+        
+        // Highlight the destination row
+        overSynopDrag(variableId) {
+          if (this.synopDraggedId !== null && !this.synopSearch) {
+            this.synopDragOverId = variableId;
+          }
+        },
+        
+        // Move the dragged variable into its new position
+        dropSynop(targetId) {
+          if (!this.synopCanEdit ||
+              this.synopSaving ||
+              this.synopSearch ||
+              this.synopDraggedId === null) {
+            this.endSynopDrag();
+            return;
+          }
+          const targetIndex = this.synopVariables.findIndex(
+            item => item.variable_id === targetId
+          );
+          if (targetIndex < 0) {
+            this.endSynopDrag();
+            return;
+          }
+          this.moveSynopToPosition(
+            this.synopDraggedId,
+            targetIndex + 1
+          );
+          this.endSynopDrag();
+        },
+        
+        endSynopDrag() {
+          this.synopDraggedId = null;
+          this.synopDragOverId = null;
+        },
+        
+        // Discard unsaved changes
+        resetSynopOrder() {
+          if (!this.synopDirty || this.synopSaving) return;
+          if (!window.confirm('Discard the unsaved SYNOP variable order?')) return;
+          this.synopVariables = this.synopOriginal.map(
+            item => ({ ...item })
+          );
+        },
+        
+        // Save the complete ordering
+        async saveSynopOrder() {
+          if (!this.synopCanEdit || !this.synopDirty || this.synopSaving) {
+            return;
+          }
+          const variables = this.synopVariables.map((item, index) => ({
+            variable_id: item.variable_id,
+            order: index + 1
+          }));
+          this.synopSaving = true;
+          try {
+            const response = await wxFetch(this.synopSaveUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ variables })
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+              throw new Error(result.message || "Could not save SYNOP order");
+            }
+            // Update the original order only after a successful save
+            this.synopOriginal = this.synopVariables.map(
+              item => ({ ...item })
+            );
+            this.showAlert("SYNOP order saved successfully", "success");
+          } catch (error) {
+            console.error("SYNOP configuration save failed:", error);
+            this.showAlert(error.message || "Could not save SYNOP order", "error");
+          } finally {
+            this.synopSaving = false;
+          }
+        },
+        
+        // Go to the synop form
+        goToSynopForm(){
+          const url = `/wx/reports/synop/capture`;
+          window.open(url, '_self');
+        },
+        
+        // handle URLs that are passed with data
+        setParams() {
+          const paramString = window.location.search;
+          const urlParams = new URLSearchParams(paramString);
+          const settings_tab = urlParams.get('tab')
+          // Only accept existing tabs, and guard backup tab access. Preserve the old
+          // default tab when the URL does not request a valid destination.
+          if (settings_tab !== null && (['0', '1', '2'].includes(settings_tab) || (settings_tab === '3' && this.backupCanRead))) {
+            this.tab = Number(settings_tab);
+          }
+        },
+      }
+    });
+  })();
+</script>
+<style>
+/* All page rules are scoped to Configuration Settings; shared base.html stays untouched. */
+.cfg-page { width: 100%; min-width: 0; max-width: none; padding-bottom: 32px;
+  background: #fff; color: #292929; }
+.cfg-page [v-cloak] { display: none !important; }
+.cfg-page .cfg-app { width: 100%; min-width: 0; }
+.cfg-page .cfg-vuetify-root { background: #fff !important; color: #292929; }
+.cfg-page .cfg-vuetify-root .v-application--wrap { min-height: auto !important; }
+
+/* Same SURFACE page heading already used by this screen and other report screens. */
+.cfg-page .cfg-page-heading { padding: 20px 24px 15px; }
+.cfg-page .cfg-page-heading .srf-display-1 { display: inline-block; color: #242424; }
+.cfg-page .cfg-page-heading p { margin: 6px 0 0; font-size: 13px; color: #767676; line-height: 1.55; }
+
+.cfg-page .cfg-workspace { margin: 0 24px; min-width: 0; background: #fff;
+  border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.cfg-page .cfg-tabs { background: #fff !important;}
+.cfg-page .cfg-tabs .v-tabs-bar { height: 48px; background: #fff !important; }
+.cfg-page .cfg-tabs .v-tab { display: inline-flex; align-items: center; gap: 0; min-width: 0;
+  padding: 0 19px; text-transform: none; letter-spacing: .01em;
+  font-size: 12px; font-weight: 600; color: #686868 !important; }
+.cfg-page .cfg-tabs .v-tab::before { background: transparent !important; }
+.cfg-page .cfg-tabs .v-tab .v-icon { color: inherit !important; margin-right: 8px; }
+.cfg-page .cfg-tabs .v-tab:hover { background: transparent !important; color: #3b3b3b !important; }
+.cfg-page .cfg-tabs .v-tab.v-tab--active { color: #1976d2 !important; }
+.cfg-page .cfg-tab-panels, .cfg-page .cfg-tab-panels > .v-window__container { background: #fff !important; }
+.cfg-page .config-tab-content { padding: 23px 0 30px; }
+
+/* Standard SURFACE section heading: quiet white surface with a restrained accent icon. */
+.cfg-page .cfg-section-intro { display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+  padding: 0 0 17px; margin: 0 0 20px;
+  background: transparent; border: 0; border-bottom: 1px solid #ebebeb;
+  border-radius: 0; box-shadow: none; }
+.cfg-page .cfg-intro-organization { background: transparent; border-color: #e9e9e9; }
+.cfg-page .cfg-intro-spatial { background: transparent; border-color: #e9e9e9; }
+.cfg-page .cfg-intro-synop { background: transparent; border-color: #e9e9e9; }
+.cfg-page .cfg-intro-icon { display: flex; align-items: center; justify-content: center;
+  flex: none; width: 40px; height: 40px; border-radius: 8px;
+  box-shadow: none; }
+.cfg-page .cfg-intro-organization .cfg-intro-icon { color: #1976d2; background: #eef5fd; }
+.cfg-page .cfg-intro-spatial .cfg-intro-icon { color: #308654; background: #edf6ef; }
+.cfg-page .cfg-intro-synop .cfg-intro-icon { color: #7855a5; background: #f2eef8; }
+.cfg-page .cfg-intro-icon .v-icon { color: inherit !important; }
+.cfg-page .cfg-intro-copy { min-width: 0; flex: 1; }
+.cfg-page .cfg-intro-copy h2 { font-size: 16px; font-weight: 700; line-height: 1.4; color: #2c2c2c; margin: 0 0 3px; }
+.cfg-page .cfg-intro-copy p { font-size: 12px; line-height: 1.55; color: #777; margin: 0; }
+.cfg-page .cfg-intro-meta { flex: none; display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 9px; border-radius: 6px; border: 1px solid #ededed;
+  background: #fafafa; color: #717171;
+  font-size: 11px; font-weight: 600; white-space: nowrap; }
+.cfg-page .cfg-intro-meta .v-icon { color: inherit !important; }
+
+/* Organization: two-column preview and metadata; collapses on smaller viewports. */
+.cfg-page .cfg-organization-layout { display: grid; grid-template-columns: minmax(260px, .95fr) minmax(320px, 1.05fr); gap: 16px; }
+.cfg-page .cfg-logo-stage, .cfg-page .cfg-detail-card, .cfg-page .cfg-asset-card, .cfg-page .cfg-synop-workspace { min-width: 0; border: 1px solid #e5e5e5; border-radius: 9px;
+  background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.025); }
+.cfg-page .cfg-logo-stage { display: flex; flex-direction: column; min-height: 260px; padding: 16px; background: #fafafa; }
+.cfg-page .cfg-preview-caption { display: flex; align-items: center; gap: 7px; color: #777;
+  font-weight: 600; letter-spacing: 0; font-size: 11px; }
+.cfg-page .cfg-preview-caption .v-icon { color: #8797a8 !important; }
+.cfg-page .cfg-stage-content { flex: 1; min-height: 165px; display: flex; align-items: center;
+  justify-content: center; padding: 12px; }
+.cfg-page .cfg-current-logo { width: auto; height: auto; max-width: 100%; max-height: 195px; object-fit: contain; }
+.cfg-page .cfg-empty-stage { display: flex; align-items: center; flex-direction: column; justify-content: center; gap: 9px; text-align: center; }
+.cfg-page .cfg-empty-stage-icon { width: 53px; height: 53px; display: flex; align-items: center;
+  justify-content: center; border-radius: 9px; background: #f0f0f0; }
+.cfg-page .cfg-empty-stage-icon .v-icon { color: #a0a0a0 !important; }
+.cfg-page .cfg-empty-stage strong { font-size: 13px; color: #556478; }
+.cfg-page .cfg-empty-stage p { font-size: 12px; color: #8a95a2; margin: 0; }
+.cfg-page .cfg-stage-foot { display: flex; align-items: center; gap: 7px; padding-top: 10px;
+  border-top: 1px solid #e9e9e9; font-size: 11px; color: #888; }
+.cfg-page .cfg-stage-foot .v-icon { color: #7b9a86 !important; }
+.cfg-page .cfg-detail-card { display: flex; flex-direction: column; padding: 18px 19px 0; }
+.cfg-page .cfg-detail-top { display: flex; align-items: flex-start; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px; margin-bottom: 15px; }
+.cfg-page .cfg-detail-top h3 { font-size: 14px; color: #303030; font-weight: 700; margin: 0; }
+.cfg-page .cfg-status { display: inline-flex; align-items: center; gap: 5px; border-radius: 20px; padding: 6px 9px; white-space: nowrap; font-size: 10.5px; line-height: 1.1; font-weight: 750; border: 1px solid transparent; }
+.cfg-page .cfg-status .v-icon { color: inherit !important; }
+.cfg-page .cfg-status-present { background: #e9f7ee; color: #277c4d; border-color: #cfe9d8; }
+.cfg-page .cfg-status-missing { background: #fff6e7; color: #a06c25; border-color: #f2e3c9; }
+.cfg-page .cfg-status-loading { background: #f2f4f7; color: #728094; border-color: #e7eaf0; }
+.cfg-page .cfg-file-details { border: 1px solid #e9edf1; border-radius: 8px; overflow: hidden; }
+.cfg-page .cfg-meta-row { display: grid; grid-template-columns: 90px minmax(0,1fr);
+  align-items: start; gap: 12px; padding: 10px 12px;
+  border-bottom: 1px solid #efefef; font-size: 12px; }
+.cfg-page .cfg-meta-row:last-child { border-bottom: 0; }
+.cfg-page .cfg-meta-row > span { color: #808080; }
+.cfg-page .cfg-meta-row > strong { font-weight: 600; color: #393939; overflow-wrap: anywhere; }
+.cfg-page .cfg-detail-help { display: flex; align-items: flex-start; gap: 9px; font-size: 11.5px;
+  line-height: 1.6; color: #727272; background: #fafafa;
+  border-radius: 6px; padding: 10px 11px; margin: 14px 0 15px; }
+.cfg-page .cfg-detail-help .v-icon { flex: none; color: #858585 !important; margin-top: 1px; }
+.cfg-page .cfg-detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  margin: auto 0 0; padding: 13px 0 17px; border-top: 1px solid #ededed; }
+
+/* File upload input remains visually hidden; v-btn triggers its native click. */
+.cfg-page .cfg-delete-at-end { margin-left: auto; }
+.cfg-page .cfg-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.cfg-page .cfg-operation-progress { margin: 0 -1px; padding: 0; overflow: hidden; }
+
+/* Spatial cards: neutral, compact cards with modest preview areas. */
+.cfg-page .cfg-spatial-note { display: flex; align-items: center; gap: 9px; border: 1px solid #eaeaea;
+  border-radius: 7px; padding: 10px 12px; color: #777;
+  font-size: 12px; line-height: 1.5; margin-bottom: 18px; background: #fafafa; }
+.cfg-page .cfg-spatial-note .v-icon { color: #818181 !important; flex: none; }
+.cfg-page .cfg-asset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px),1fr));
+  align-items: stretch; gap: 15px; }
+.cfg-page .cfg-asset-card { display: flex; flex-direction: column; overflow: hidden; transition: box-shadow .15s ease, border-color .15s ease; }
+.cfg-page .cfg-asset-card:hover { border-color: #cbcbcb; box-shadow: 0 4px 12px rgba(0,0,0,.045); }
+.cfg-page .cfg-asset-head { padding: 17px 17px 0; display: flex; justify-content: space-between;
+  align-items: flex-start; gap: 10px; }
+.cfg-page .cfg-asset-icon { display: flex; align-items: center; justify-content: center;
+  height: 39px; width: 39px; border-radius: 8px; }
+.cfg-page .cfg-icon-png { background: #eef5fd; color: #2874b7; }
+.cfg-page .cfg-icon-json { background: #edf6ef; color: #308654; }
+.cfg-page .cfg-asset-icon .v-icon { color: inherit !important; }
+.cfg-page .cfg-asset-heading { padding: 12px 17px 0; min-height: 68px; }
+.cfg-page .cfg-asset-heading h3 { color: #303030; font-weight: 700; font-size: 14px;
+  line-height: 1.4; margin: 0 0 4px; }
+.cfg-page .cfg-asset-heading p { color: #777; font-size: 11.5px; line-height: 1.5; margin: 0; }
+.cfg-page .cfg-asset-type { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px;
+  font-weight: 600; color: #777; margin: 8px 17px 11px; }
+.cfg-page .cfg-asset-type .v-icon { color: inherit !important; }
+.cfg-page .cfg-asset-preview { display: flex; align-items: center; justify-content: center; min-height: 115px;
+  height: 115px; margin: 0 17px; border-radius: 7px;
+  background: #fafafa; border: 1px solid #ececec; overflow: hidden; }
+.cfg-page .cfg-asset-preview img { display: block; width: auto; height: auto; max-width: 95%;
+  max-height: 101px; object-fit: contain; }
+.cfg-page .cfg-asset-preview-empty { border-style: solid; background: #fbfbfb; }
+.cfg-page .cfg-asset-placeholder { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; text-align: center; font-size: 11px; color: #9ba7b4; }
+.cfg-page .cfg-asset-placeholder .v-icon { color: #aeb9c4 !important; }
+.cfg-page .cfg-asset-file-info { display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  padding: 12px 17px 15px; }
+.cfg-page .cfg-file-info-name { font-size: 12px; font-weight: 650; color: #505050;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfg-page .cfg-asset-file-info > span { font-size: 10.5px; color: #8b96a3; }
+.cfg-page .cfg-asset-actions { display: flex; align-items: center; gap: 7px; margin-top: auto;
+  padding: 11px 17px; border-top: 1px solid #ededed; flex-wrap: wrap; }
+
+/* SYNOP: retain the existing data and reorder API, styled like SURFACE tables. */
+.cfg-page .cfg-synop-workspace { overflow: hidden; }
+.cfg-page .cfg-synop-toolbar { display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px; padding: 17px 18px 14px; }
+.cfg-page .cfg-synop-search-wrap { display: flex; align-items: center; gap: 9px; flex: 1 1 290px;
+  max-width: 450px; min-width: 170px; height: 39px; padding: 0 12px;
+  border: 1px solid #dedede; border-radius: 6px; background: #fff; }
+.cfg-page .cfg-synop-search-wrap:focus-within { border-color: #1976d2; box-shadow: 0 0 0 2px rgba(25,118,210,.1); }
+.cfg-page .cfg-synop-search-wrap > .v-icon { color: #929bab !important; }
+.cfg-page .synop-search { display: block; border: 0; min-width: 0; width: 100%; height: 38px; outline: none; background: transparent; color: #2d3945; font-size: 12px; }
+.cfg-page .synop-search::placeholder { color: #99a3af; }
+.cfg-page .cfg-search-clear { flex: none; }
+.cfg-page .cfg-synop-count { padding: 6px 10px; border-radius: 20px; background: #f8f8f8;
+  border: 1px solid #e9e9e9; font-size: 11px; color: #626262;
+  font-weight: 700; white-space: nowrap; }
+.cfg-page .cfg-synop-controls { display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px 18px; padding: 12px 18px;
+  background: #fafafa; border-top: 1px solid #ededed;
+  border-bottom: 1px solid #e7e7e7; }
+.cfg-page .cfg-synop-tip { display: flex; align-items: flex-start; gap: 8px; flex: 1 1 210px;
+  font-size: 11.5px; line-height: 1.5; color: #747474; }
+.cfg-page .cfg-synop-tip .v-icon { flex: none; margin-top: 1px; color: #868686 !important; }
+.cfg-page .cfg-synop-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cfg-page .cfg-unsaved { display: inline-flex; align-items: center; color: #a56b2d; font-size: 11px; font-weight: 750; white-space: nowrap; }
+.cfg-page .cfg-unsaved .v-icon { color: inherit !important; }
+.cfg-page .cfg-synop-workspace .synop-table { width: 100%; max-width: 100%; overflow-x: auto; }
+.cfg-page .synop-grid { display: grid; align-items: center;
+  grid-template-columns: 35px 66px minmax(200px, 1fr) minmax(92px, .45fr) 95px;
+  gap: 12px; padding: 10px 16px; min-width: 660px; }
+.cfg-page .synop-table-header { position: sticky; top: 0; z-index: 2; background: #f7f7f7;
+  color: #696969; font-size: 11px; letter-spacing: 0; font-weight: 750;
+  border-bottom: 1px solid #e4e4e4; }
+.cfg-page .synop-list { max-height: 490px; overflow-y: auto; }
+.cfg-page .synop-row { background: #fff; border-bottom: 1px solid #efefef;
+  color: #424242; font-size: 12px; }
+.cfg-page .synop-row:last-child { border-bottom: 0; }
+.cfg-page .synop-row:nth-child(even) { background: #fff; }
+.cfg-page .synop-row:hover { background: #fafafa; }
+.cfg-page .synop-drag-over { background: #eef5ff !important; outline: 1px solid #8fbbef; outline-offset: -1px; }
+.cfg-page .synop-drag-handle { display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; width: 27px; height: 28px; cursor: grab; color: #9da5af; }
+.cfg-page .synop-drag-handle .v-icon { color: inherit !important; }
+.cfg-page .synop-drag-handle:hover { color: #1976d2; background: #eef5ff; }
+.cfg-page .synop-drag-handle:active { cursor: grabbing; }
+.cfg-page .synop-drag-disabled { opacity: .3; cursor: default !important; }
+.cfg-page .synop-position { display: inline-flex; justify-content: center; align-items: center;
+  width: 32px; height: 28px; border: 1px solid #e9e9e9;
+  border-radius: 5px; background: #f7f7f7; color: #666;
+  font-size: 11px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.cfg-page .synop-variable-name { color: #333; font-weight: 600; overflow-wrap: anywhere; }
+.cfg-page .synop-symbol > span { display: inline-flex; padding: 5px 9px;
+  border: 1px solid #ececec; background: #f7f7f7; border-radius: 5px;
+  color: #696969; font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
+.cfg-page .synop-position-select { display: block !important; width: 100%; height: 33px; border: 1px solid #dfe3e8; border-radius: 6px; padding: 3px 9px; background: #fff; color: #3b4756; outline: none; font-size: 12px; cursor: pointer; }
+.cfg-page .synop-position-select:focus { border-color: #1976d2; box-shadow: 0 0 0 2px rgba(25,118,210,.1); }
+.cfg-page .synop-position-select:disabled { cursor: not-allowed; opacity: .55; }
+.cfg-page .synop-empty { padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: #929aa6; font-size: 12px; }
+.cfg-page .synop-empty strong { color: #556376; font-size: 13px; }
+.cfg-page .synop-empty .v-icon { color: #a8aeb7 !important; }
+.cfg-page .cfg-synop-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 9px; padding: 11px 18px; background: #fafafa;
+  border-top: 1px solid #ededed; font-size: 11px; color: #888; }
+.cfg-page .cfg-synop-foot strong { color: #647181; }
+.cfg-page .no-select { user-select: none; -webkit-user-select: none; }
+
+/* Vuetify dialog/snackbar may portal outside #app, hence unique global class names. */
+.cfg-confirm-dialog { border-radius: 9px !important; padding: 23px 24px 21px;
+  background: #fff; text-align: left; }
+.cfg-confirm-icon { display: flex; align-items: center; justify-content: center; width: 45px; height: 45px; border-radius: 11px; margin-bottom: 17px; background: rgba(255, 82, 82, .09); }
+.cfg-confirm-icon .v-icon { color: var(--v-error-base, #ff5252) !important; }
+.cfg-confirm-dialog h3 { margin: 0 0 9px; font-size: 17px; font-weight: 750; color: #2b3440; }
+.cfg-confirm-dialog p { font-size: 13px; color: #626d7a; line-height: 1.55; margin: 0 0 9px; }
+.cfg-confirm-dialog p strong { color: #334155; }
+.cfg-confirm-dialog .cfg-confirm-sub { font-size: 11px; color: #8c97a5; }
+.cfg-confirm-dialog .cfg-confirm-actions { display: flex; gap: 9px; align-items: center; justify-content: flex-end; margin-top: 22px; }
+.cfg-notification .v-snack__wrapper { border-radius: 8px; }
+
+@media (max-width: 1050px) {
+  .cfg-page .cfg-organization-layout { grid-template-columns: minmax(0,1fr); }
+  .cfg-page .cfg-logo-stage { min-height: 240px; }
+}
+@media (max-width: 760px) {
+  .cfg-page .cfg-page-heading { padding: 16px 12px 13px; }
+  .cfg-page .cfg-workspace { margin: 0 12px; }
+  .cfg-page .config-tab-content { padding: 19px 0 24px; }
+  .cfg-page .cfg-tabs .v-tab { padding: 0 13px; font-size: 11px; }
+  .cfg-page .cfg-section-intro { padding: 0 0 14px; gap: 10px; }
+  .cfg-page .cfg-intro-icon { width: 36px; height: 36px; }
+  .cfg-page .cfg-intro-copy h2 { font-size: 15px; }
+  .cfg-page .cfg-intro-meta { margin-left: 0; }
+  .cfg-page .cfg-asset-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px),1fr)); }
+  .cfg-page .cfg-synop-toolbar, .cfg-page .cfg-synop-controls { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 480px) {
+  .cfg-page .cfg-section-intro { align-items: flex-start; }
+  .cfg-page .cfg-intro-meta { margin-left: 0; }
+  .cfg-page .cfg-detail-card { padding: 18px 16px 0; }
+  .cfg-page .cfg-meta-row { grid-template-columns: 73px minmax(0,1fr); }
+  .cfg-page .cfg-detail-actions { gap: 7px; }
+  .cfg-page .cfg-synop-buttons { width: 100%; }
+  .cfg-page .cfg-delete-at-end { margin-left: 0; }
+}
+
+
+.cfg-page .bl-tab-content { padding:21px 0; }
+.cfg-page .bl-intro { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:17px; }
+.cfg-page .bl-intro-title { display:flex; align-items:center; gap:12px; }
+.cfg-page .bl-intro-icon { width:39px; height:39px; display:flex; align-items:center; justify-content:center; flex:none; background:#f1f6fb; border:1px solid #dfe8f2; border-radius:8px; }
+.cfg-page .bl-intro-icon .v-icon { color:#2674b4!important; }
+.cfg-page .bl-intro h2 { font-size:17px; font-weight:700; line-height:1.4; margin:0; color:#28313e; }
+.cfg-page .bl-intro p { margin:3px 0 0; color:#77818d; font-size:12px; line-height:1.5; }
+.cfg-page .bl-intro-note { font-size:11px; color:#7c8795; display:flex; gap:6px; align-items:center; padding-top:5px; }
+.cfg-page .bl-panel { border:1px solid #e3e7eb; border-radius:9px; background:#fff; overflow:hidden; box-shadow:0 2px 8px rgba(23,35,49,.025); }
+.cfg-page .bl-filter-row { display:grid; grid-template-columns:minmax(230px,1.4fr) minmax(145px,.75fr) minmax(180px,1fr) minmax(135px,.65fr) auto; gap:12px; align-items:start; padding:17px; }
+.cfg-page .bl-filter-row .v-input { font-size:13px; margin:0; }
+.cfg-page .bl-filter-row .v-input__slot { background:#fff !important; }
+.cfg-page .bl-filter-row .v-label { font-size:13px; }
+.cfg-page .bl-filter-row .v-text-field--outlined fieldset { border-color:#dce1e6; }
+.cfg-page .bl-refresh { text-transform:none!important; letter-spacing:0!important; font-size:12px!important; height:40px!important; border-radius:6px!important; margin:0!important; }
+.cfg-page .bl-data-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 17px; background:#fafbfc; border-top:1px solid #eef0f2; border-bottom:1px solid #e8ecef; }
+.cfg-page .bl-data-heading strong { color:#344050; font-size:12px; }
+.cfg-page .bl-data-heading span { font-size:11px; color:#798492; }
+.cfg-page .bl-table-wrap { width:100%; overflow-x:auto; }
+.cfg-page .bl-table .v-data-table__wrapper { overflow-x:auto; }
+.cfg-page .bl-table .v-data-table__wrapper table { min-width:940px; }
+.cfg-page .bl-table thead th { background:#fafafa; color:#697584!important; font-size:11px!important; font-weight:700!important; white-space:nowrap; border-bottom:1px solid #e8e9ec!important; }
+.cfg-page .bl-table tbody td { font-size:12px!important; color:#374151; padding-top:11px!important; padding-bottom:11px!important; white-space:nowrap; border-bottom:1px solid #f0f1f3!important; }
+.cfg-page .bl-table tbody tr:hover { background:#fafcfe!important; }
+.cfg-page .bl-task-name { font-weight:600; color:#313c4a; }
+.cfg-page .bl-secondary-cell { display:block; font-size:11px; color:#89929c; margin-top:3px; }
+.cfg-page .bl-status { display:inline-flex; align-items:center; gap:5px; font-weight:650; font-size:11px; line-height:1.4; padding:4px 9px; border-radius:20px; border:1px solid transparent; white-space:nowrap; }
+.cfg-page .bl-status::before { content:''; width:6px; height:6px; border-radius:100%; background:currentColor; display:block; }
+.cfg-page .bl-status--success { color:#287848; background:#eef9f0; border-color:#d8ebdc; }
+.cfg-page .bl-status--failed { color:#c03945; background:#fff1f2; border-color:#f4d2d6; }
+.cfg-page .bl-status--running { color:#956013; background:#fff8e9; border-color:#f2e3bc; }
+.cfg-page .bl-status--queued { color:#376f9b; background:#edf6fd; border-color:#d8eaf9; }
+.cfg-page .bl-status--skipped, .cfg-page .bl-status--unknown { color:#67727e; background:#f3f5f6; border-color:#e6e8ea; }
+.cfg-page .bl-details-btn { font-size:11px!important; letter-spacing:0!important; text-transform:none!important; font-weight:600!important; }
+.cfg-page .bl-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:34px 16px 39px; gap:6px; color:#8a949f; }
+.cfg-page .bl-empty .v-icon { color:#a4adb8!important; }
+.cfg-page .bl-empty h3 { font-size:13px; color:#4c5764; margin:0; }
+.cfg-page .bl-empty p { font-size:12px; margin:0; }
+.cfg-page .bl-error { margin:15px 17px!important; font-size:12px; }
+.cfg-page .bl-illustration-note { font-size:11px; color:#87919b; margin:10px 0 0; }
+/* Dialog content is attached outside the scoped page in some Vuetify configurations. */
+.bl-dialog .v-card { border-radius:10px!important; }
+.bl-dialog .bl-dialog-head { display:flex; justify-content:space-between; align-items:flex-start; gap:15px; padding:20px 22px 14px; border-bottom:1px solid #e9edf1; }
+.bl-dialog .bl-dialog-head h2 { font-size:17px; color:#28313d; line-height:1.45; margin:0; }
+.bl-dialog .bl-dialog-head p { font-size:12px; color:#798492; margin:3px 0 0; }
+.bl-dialog .bl-dialog-body { padding:20px 22px; }
+.bl-dialog .bl-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 20px; }
+.bl-dialog .bl-detail-label { font-size:11px; font-weight:600; color:#87919d; margin-bottom:5px; }
+.bl-dialog .bl-detail-value { font-size:12px; font-weight:600; color:#34404d; overflow-wrap:anywhere; line-height:1.6; }
+.bl-dialog .bl-detail-value.bl-mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; }
+.bl-dialog .bl-message-section { margin-top:19px; border-top:1px solid #ebedf0; padding-top:17px; }
+.bl-dialog .bl-message-box { margin-top:9px; background:#f8fafc; border:1px solid #e5e9ee; border-radius:7px; padding:13px 14px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; line-height:1.65; color:#404c5c; white-space:pre-wrap; overflow-wrap:anywhere; max-height:250px; overflow-y:auto; }
+.bl-dialog .bl-message-box.is-error { background:#fff9f9; border-color:#f2dadd; color:#9d3542; }
+.bl-dialog .bl-dialog-actions { padding:0 22px 18px; }
+.bl-dialog .bl-dialog-actions .v-btn { text-transform:none; letter-spacing:0; }
+@media (max-width:1150px) { .cfg-page .bl-filter-row { grid-template-columns:repeat(2,minmax(0,1fr)); } .cfg-page .bl-filter-row .bl-refresh { justify-self:start; } }
+/* Backup task management shares the same compact, white SURFACE language as logs. */
+.cfg-page .bl-task-toolbar { display:flex; justify-content:space-between; align-items:center; gap:15px; flex-wrap:wrap; padding:14px 17px; border-bottom:1px solid #e8ecef; }
+.cfg-page .bl-task-toolbar-text { display:flex; flex-direction:column; gap:4px; }
+.cfg-page .bl-task-toolbar-text strong { color:#344050; font-size:12px; }
+.cfg-page .bl-task-toolbar-text span { color:#7c8792; font-size:11px; }
+.cfg-page .bl-action-btn { text-transform:none!important; letter-spacing:0!important; font-size:12px!important; border-radius:6px!important; box-shadow:none!important; }
+.cfg-page .bl-tasks-table .v-data-table__wrapper table { min-width:1000px; }
+.cfg-page .bl-task-schedule { display:inline-block; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:11px; background:#f3f4f6; padding:4px 7px; border-radius:5px; color:#4c5868; }
+.cfg-page .bl-next-run { white-space:nowrap; font-weight:600; font-size:12px; font-variant-numeric:tabular-nums; }
+.cfg-page .bl-muted { color:#818e9b; font-size:11px; }
+.cfg-page .bl-task-actions { display:flex; justify-content:flex-end; align-items:center; gap:6px; }
+.cfg-page .bl-active-switch { margin:0; padding:0; white-space:nowrap; }
+.cfg-page .bl-active-switch .v-label { color:#465465!important; font-size:11px; }
+.cfg-page .bl-disclaimer { font-size:11px; color:#828c98; margin:12px 0 0; }
+.bl-dialog .bl-form-section { padding-bottom:16px; margin-bottom:18px; border-bottom:1px solid #edf0f2; }
+.bl-dialog .bl-form-section:last-child { border-bottom:0; margin-bottom:0; padding-bottom:0; }
+.bl-dialog .bl-form-section h3 { font-size:13px; font-weight:700; color:#374355; margin:0 0 14px; }
+.bl-dialog .bl-form-section .v-text-field,.bl-dialog .bl-form-section .v-select { font-size:12px; }
+.bl-dialog .bl-schedule-preview { background:#f8fafc; border:1px solid #e5eaf0; border-radius:7px; padding:12px 13px; color:#4a5869; font-size:12px; display:flex; flex-direction:column; gap:5px; }
+.bl-dialog .bl-schedule-preview code { color:#364455; font-size:11px; background:#eceff3; border-radius:4px; padding:2px 5px; box-shadow:none; }
+.bl-dialog .bl-preview-error { color:#ba2634; font-size:11px; }
+
+
+
+/* Backup UI stays in the established Configuration Settings layout. */
+.cfg-page .cfg-backup-content { padding-top: 19px; }
+.cfg-page .cfg-intro-backups .cfg-intro-icon .v-icon { color: #1976d2 !important; }
+.cfg-page .cfg-backup-content .bl-intro { margin-top: 6px; }
+.cfg-page .cfg-backup-content .bl-tab-content { padding: 0; }
+.cfg-page .cfg-backup-activity-heading, .cfg-page .cfg-backup-history-title {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:12px;padding:20px 0 12px;
+}
+.cfg-page .cfg-backup-activity-heading h3, .cfg-page .cfg-backup-history-title h3 { margin:0;font-size:15px;font-weight:700;color:#313942; }
+.cfg-page .cfg-backup-activity-heading p, .cfg-page .cfg-backup-history-title p { margin:3px 0 0;font-size:12px;color:#7b8590; }
+.cfg-page .cfg-backup-activity-actions { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+.cfg-page .cfg-backup-full-history { margin-top:13px;border-top:1px solid #e9ecf0; }
+.cfg-page .cfg-recent-table .v-data-table__wrapper table { min-width:750px; }
+.cfg-page .cfg-backup-content .bl-task-actions { flex-wrap:wrap; }
+.cfg-page .cfg-backup-content .bl-activity-subtitle { font-size:12px;color:#77818d; }
+.cfg-page .cfg-backup-content .bl-disclaimer { margin:10px 0 2px; }
+.cfg-page .cfg-backup-content .bl-intro-title { align-items:center; }
+.cfg-page .cfg-backup-content .bl-intro-icon { background:#f4f6f8; border-color:#e9ecef; }
+.cfg-page .cfg-backup-content .bl-intro-icon .v-icon { color:#586b7d!important; }
+@media (max-width:760px) {
+  .cfg-page .cfg-backup-content .bl-filter-row { grid-template-columns:1fr; }
+  .cfg-page .cfg-backup-content .cfg-backup-activity-heading { align-items:flex-start; }
+}
+
+</style>
+{% endblock %}

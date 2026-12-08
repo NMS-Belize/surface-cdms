@@ -29,6 +29,26 @@
           </div>
 
           <div class="em-section-body">
+            <!-- Match the Maintenance Report station-type selector. -->
+            <div class="em-station-mode-field">
+              <label class="em-station-mode-label">Station type</label>
+              <div class="em-mode-switch" role="group" aria-label="Station type">
+                <button
+                  type="button"
+                  :class="{ active: isAutomaticStationType }"
+                  :aria-pressed="isAutomaticStationType ? 'true' : 'false'"
+                  :disabled="loadingStations || loading"
+                  @click="setStationMode(true)"
+                >Automatic</button>
+                <button
+                  type="button"
+                  :class="{ active: !isAutomaticStationType }"
+                  :aria-pressed="!isAutomaticStationType ? 'true' : 'false'"
+                  :disabled="loadingStations || loading"
+                  @click="setStationMode(false)"
+                >Manual</button>
+              </div>
+            </div>
             <div class="em-small-label">STATION AND MONTH</div>
             <v-row dense class="em-input-row">
               <v-col cols="12" md="7">
@@ -36,7 +56,7 @@
                      A watcher fetches only assigned variables after selection. -->
                 <v-autocomplete
                   v-model="requestObject.stationId"
-                  :items="stations"
+                  :items="filteredStations"
                   :item-text="stationDisplayName"
                   item-value="id"
                   label="Station"
@@ -416,6 +436,7 @@
       // Load accessible stations via the same endpoint as Yearly Average,
       // rather than depending on a server-side station_list template context.
       stations: [],
+      isAutomaticStationType: true,
       months: [
         { label: 'January', value: 1 },
         { label: 'February', value: 2 },
@@ -456,6 +477,13 @@
       reportRequestId: 0
     },
     computed: {
+      filteredStations() {
+        // API station metadata supplies is_automatic; accept booleans or
+        // string equivalents without treating the string "false" as true.
+        return this.stations.filter(station =>
+          this.parseStationAutomatic(station.is_automatic) === this.isAutomaticStationType
+        );
+      },
       hasSelectedStation() {
         const id = this.requestObject.stationId;
         return id !== null && id !== undefined && id !== '';
@@ -515,6 +543,21 @@
       }
     },
     methods: {
+      parseStationAutomatic(value) {
+        if (typeof value === 'boolean') return value;
+        if (typeof value === 'string') {
+          if (value.toLowerCase() === 'true') return true;
+          if (value.toLowerCase() === 'false') return false;
+        }
+        return null;
+      },
+      setStationMode(isAutomatic) {
+        if (this.loadingStations || this.loading || this.isAutomaticStationType === isAutomatic) return;
+        this.isAutomaticStationType = isAutomatic;
+        // Reuse the existing station watcher to invalidate outstanding requests,
+        // clear assigned variables and remove results for the old station.
+        this.requestObject.stationId = null;
+      },
       stationDisplayName(station) {
         if (!station) return '';
         return [station.name, station.code ? '(' + station.code + ')' : '']
@@ -906,6 +949,15 @@
     border-radius: 7px; font-size: 12px; font-weight: 650; box-shadow: none;
   }
   .em-page .em-section-body { padding: 19px 21px 17px; }
+
+  /* Station-type control: same compact segmented appearance as Maintenance Reports. */
+  .em-page .em-station-mode-field { display: inline-flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+  .em-page .em-station-mode-label { color: #485564; font-size: 12px; font-weight: 600; }
+  .em-page .em-mode-switch { display: inline-flex; align-items: center; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .em-page .em-mode-switch button { appearance: none; border: 0; border-radius: 5px; background: transparent; padding: 7px 17px; color: #687585; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .12s, color .12s; }
+  .em-page .em-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .em-page .em-mode-switch button:disabled { cursor: not-allowed; opacity: .78; }
+  .em-page .em-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
   .em-page .em-small-label {
     color: #777; text-transform: uppercase; letter-spacing: .065em;
     font-weight: 700; font-size: 10px; margin-bottom: 8px;

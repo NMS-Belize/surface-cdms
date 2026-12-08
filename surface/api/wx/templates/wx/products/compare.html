@@ -54,9 +54,43 @@
             ></v-autocomplete>
           </div>
           <div class="sc-filter-footer">
+            <!-- Standardized SURFACE segmented filters (Maintenance Report design).
+                 Keep the existing booleans so stationList and Clear filters work unchanged. -->
             <div class="sc-switches">
-              <v-switch v-model="filter.isActive" label="Active stations" color="primary" inset hide-details class="ma-0"></v-switch>
-              <v-switch v-model="filter.isAutomatic" label="Automatic stations" color="primary" inset hide-details class="ma-0"></v-switch>
+              <div class="sc-mode-field">
+                <span class="sc-mode-label" id="sc-status-label">Station status</span>
+                <div class="sc-mode-switch" role="group" aria-labelledby="sc-status-label">
+                  <button
+                    type="button"
+                    :class="{ active: filter.isActive }"
+                    :aria-pressed="filter.isActive ? 'true' : 'false'"
+                    @click="filter.isActive = true"
+                  >Active</button>
+                  <button
+                    type="button"
+                    :class="{ active: !filter.isActive }"
+                    :aria-pressed="!filter.isActive ? 'true' : 'false'"
+                    @click="filter.isActive = false"
+                  >Inactive</button>
+                </div>
+              </div>
+              <div class="sc-mode-field">
+                <span class="sc-mode-label" id="sc-type-label">Station type</span>
+                <div class="sc-mode-switch" role="group" aria-labelledby="sc-type-label">
+                  <button
+                    type="button"
+                    :class="{ active: filter.isAutomatic }"
+                    :aria-pressed="filter.isAutomatic ? 'true' : 'false'"
+                    @click="filter.isAutomatic = true"
+                  >Automatic</button>
+                  <button
+                    type="button"
+                    :class="{ active: !filter.isAutomatic }"
+                    :aria-pressed="!filter.isAutomatic ? 'true' : 'false'"
+                    @click="filter.isAutomatic = false"
+                  >Manual</button>
+                </div>
+              </div>
             </div>
             <div class="sc-filter-actions">
               <v-btn text color="primary" class="text-none" @click="clearStationFilters">
@@ -832,9 +866,14 @@
   .sc-page .sc-filter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; row-gap: 14px; }
   .sc-page .sc-filter-grid > *, .sc-page .sc-selection-grid > *, .sc-page .sc-config-grid > * { min-width: 0; }
   .sc-page .sc-filter-footer { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 19px; padding-top: 17px; border-top: 1px solid #eef0f2; }
-  .sc-page .sc-switches { display: flex; gap: 26px; flex-wrap: wrap; align-items: center; }
-  .sc-page .sc-switches .v-input--selection-controls { padding-top: 0; }
-  .sc-page .sc-switches .v-label { color: #4e5c6b; font-size: 13px; }
+  /* Match the Maintenance Report's compact segmented controls. */
+  .sc-page .sc-switches { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+  .sc-page .sc-mode-field { display: inline-flex; flex-direction: column; gap: 8px; }
+  .sc-page .sc-mode-label { color: #485564; font-size: 12px; font-weight: 600; }
+  .sc-page .sc-mode-switch { display: inline-flex; align-items: center; gap: 0; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .sc-page .sc-mode-switch button { appearance: none; padding: 7px 17px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: #687585; cursor: pointer; transition: background .12s, color .12s; }
+  .sc-page .sc-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .sc-page .sc-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
   .sc-page .sc-filter-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .sc-page .sc-form-label { font-size: 11px; color: #78828e; font-weight: 700; letter-spacing: .65px; margin-bottom: 13px; }
   .sc-page .sc-subsection { margin-top: 22px; }

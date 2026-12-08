@@ -6039,6 +6039,7 @@ def get_yearly_average(request):
     try:
         begin_date = date.fromisoformat(begin_text)
         end_date = date.fromisoformat(end_text)
+
         station_id = int(station_text)
         variable_id = int(variable_text)
     except (TypeError, ValueError):
@@ -10836,14 +10837,18 @@ def daily_means_data_view(request):
         station_id = int(request.GET.get('station_id', ''))
         month = int(request.GET.get('month', ''))
         raw_variable_ids = json.loads(request.GET.get('variable_id_list', ''))
+
         if month < 1 or month > 12 or station_id <= 0:
             raise ValueError('Invalid station or month.')
+
         if not isinstance(raw_variable_ids, list) or not raw_variable_ids:
             raise ValueError('Select at least one variable.')
+
         # Reject booleans, floats, strings and duplicates without silently
         # broadening the query; use a deterministic user-selected order.
-        if any(type(value) is not int or value <= 0 for value in raw_variable_ids):
-            raise ValueError('Variable IDs must be positive integers.')
+        if any(type(value) is not int or value < 0 for value in raw_variable_ids):
+            raise ValueError('Variable IDs must be a non-negative integer.')
+
         variable_ids = list(dict.fromkeys(raw_variable_ids))
     except (TypeError, ValueError, json.JSONDecodeError):
         return JsonResponse(
@@ -11019,7 +11024,7 @@ def get_data_inventory(request):
             FROM wx_stationdataminimuminterval AS station_data
 
             WHERE EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') >= %(start_year)s
-              AND EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') < %(end_year)s
+              AND EXTRACT(YEAR FROM station_data.datetime AT TIME ZONE 'UTC') <= %(end_year)s
 
             GROUP BY
                 1,
@@ -13500,9 +13505,9 @@ def stat_file_info(path):
 
 
 @method_decorator(require_http_methods(["GET"]), name="dispatch")
-class ConfigurationSettingsView(WxPermissionRequiredMixin, LoginRequiredMixin,  TemplateView):
+class SystemManagementView(WxPermissionRequiredMixin, LoginRequiredMixin,  TemplateView):
 
-    template_name = "wx/configuration_settings.html"
+    template_name = "wx/system_management.html"
 
     def get_context_data(self, **kwargs):
         static_dir = get_static_assets_dir()

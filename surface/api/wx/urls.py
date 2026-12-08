@@ -10,6 +10,7 @@ from wx import ftp_ingestion_views as ftp_views
 from wx import lrgs_views
 from wx import user_management_views as user_man_views
 from wx import user_management_permission_views as user_man_perm_views
+from wx import backup_management_views as backup_man_views
 
 router = routers.DefaultRouter()
 router.register(r'station_images', views.StationImageViewSet)
@@ -73,14 +74,20 @@ urlpatterns = [
     path('wx/stations/map/', views.StationsMapView.as_view(), name='stations-map'),
     
 
-    # Configuration / Settings Page
-    path('wx/settings/', views.ConfigurationSettingsView.as_view(), name='configuration-settings'),
-    path('wx/settings/spatial/files/', views.UploadOrDeleteSpatialFilesView.as_view(), name='upload-document'),
-    path('wx/settings/spatial/files/download/<str:key>/', views.DownloadSpatialFilesView.as_view(), name='download-document'),
-    path("wx/settings/organization-logo/", views.OrganizationLogoDetailsView.as_view(),name="organization_logo_details",),
-    path("wx/settings/organization-logo/update/", views.UploadOrDeleteOrganizationLogoView.as_view(),name="upload_or_delete_organization_logo",),
-    path("wx/settings/organization-logo/download/<str:key>/", views.DownloadOrganizationLogoView.as_view(), name="download_organization_logo",),
-    path('wx/settings/synop-order/update/', views.SaveSynopOrderView.as_view(), name='save_synop_order'),
+    # System Management Page
+    path('wx/system/managemet/', views.SystemManagementView.as_view(), name='system-management'),
+    path('wx/system/managemet/spatial/files/', views.UploadOrDeleteSpatialFilesView.as_view(), name='upload-document'),
+    path('wx/system/managemet/spatial/files/download/<str:key>/', views.DownloadSpatialFilesView.as_view(), name='download-document'),
+    path("wx/system/managemet/organization-logo/", views.OrganizationLogoDetailsView.as_view(),name="organization_logo_details",),
+    path("wx/system/managemet/organization-logo/update/", views.UploadOrDeleteOrganizationLogoView.as_view(),name="upload_or_delete_organization_logo",),
+    path("wx/system/managemet/organization-logo/download/<str:key>/", views.DownloadOrganizationLogoView.as_view(), name="download_organization_logo",),
+    path('wx/system/managemet/synop-order/update/', views.SaveSynopOrderView.as_view(), name='save_synop_order'),
+
+    path('wx/backup/tasks/', backup_man_views.backup_tasks, name='backup-tasks-api'), # GET list / POST create
+    path('wx/backup/tasks/preview/', backup_man_views.backup_preview, name='backup-task-preview-api'), # GET friendly next-run preview, based on settings.TIMEZONE_NAME
+    path('wx/backup/tasks/<int:task_id>/', backup_man_views.backup_task_detail, name='backup-task-detail-api'), # PUT full edit / PATCH active state
+    path('wx/backup/tasks/<int:task_id>/run/', backup_man_views.backup_run_now, name='backup-task-run-api'), # POST queue one selected task without requiring a cron match
+    path('wx/backup/logs/', backup_man_views.backup_logs, name='backup-logs-api'), # GET paginated log results, filters, status, task, and search
 
 
     # Stations Page

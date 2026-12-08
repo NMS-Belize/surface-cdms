@@ -75,6 +75,13 @@ app.conf.beat_schedule = {
         'task': 'wx.tasks.backup_postgres',
         'schedule': 60
     },
+    'reconcile-stale-backup-logs': {
+        'task': 'surface.reconcile_stale_backup_logs',
+        'schedule': 300, # 5 min
+        'options': {
+            'queue': 'maintenance'
+        },
+    },
     ## Wava data simulator
     'gen_hf_data': {
         'task': 'wx.tasks.gen_toa5_file',

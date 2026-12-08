@@ -185,7 +185,7 @@
         "fields": {
             "created_at": "2026-03-04T00:00:00Z",
             "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Users",
+            "name": "User Management",
             "url_name": "user-management",
             "description": "Create accounts, manage groups, and control page permissions.",
 		    "category_id": 9
@@ -269,9 +269,9 @@
         "fields": {
             "created_at": "2026-03-04T00:00:00Z",
             "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Configuration",
-            "url_name": "configuration-settings",
-            "description": "Manage system configuration settings and environment options.",
+            "name": "System Management",
+            "url_name": "system-management",
+            "description": "Manage organization settings, spatial resources, SYNOP configuration, and database backups.",
 		    "category_id": 9
         }
     },
@@ -333,6 +333,18 @@
             "url_name": "lrgs-ingestion",
             "description": "View and manage GOES DCPs, station routing, incoming messages, and LRGS access.",
 		    "category_id": 4
+        }
+    },
+    {
+        "model": "wx.wxpermissionpages",
+        "pk": 32,
+        "fields": {
+            "created_at": "2026-03-04T00:00:00Z",
+            "updated_at": "2026-03-04T00:00:00Z",
+            "name": "System Management - Backup Management",
+            "url_name": "backup-management",
+            "description": "View, initiate and configure database backups. This is a sub page of the 'System Management' page.",
+		    "category_id": 9
         }
     }
 ]

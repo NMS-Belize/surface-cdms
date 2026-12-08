@@ -34,18 +34,24 @@
                 min="1901" dense outlined hide-details="auto" @keyup.enter="getDataInventory"></v-text-field>
             </div>
 
-            <!-- station type filter (automatic / manual) -->
+            <!-- Station type: same segmented control as Maintenance Reports.
+                 Keep the existing computed setter and API boolean unchanged. -->
             <div class="inv2-query-type">
-                <v-switch
-                    v-model="stationTypeSelection"
-                    true-value="automatic"
-                    false-value="manual"
-                    :label="stationTypeSelection === 'automatic' ? 'Automatic' : 'Manual'"
-                    color="primary"
-                    inset
-                    hide-details
-                    class="mt-0"
-                ></v-switch>
+              <label class="inv2-field-label" id="inv2-station-type-label">Station type</label>
+              <div class="inv2-mode-switch" role="group" aria-labelledby="inv2-station-type-label">
+                <button
+                  type="button"
+                  :class="{ active: stationTypeSelection === 'automatic' }"
+                  :aria-pressed="stationTypeSelection === 'automatic' ? 'true' : 'false'"
+                  @click="stationTypeSelection = 'automatic'"
+                >Automatic</button>
+                <button
+                  type="button"
+                  :class="{ active: stationTypeSelection === 'manual' }"
+                  :aria-pressed="stationTypeSelection === 'manual' ? 'true' : 'false'"
+                  @click="stationTypeSelection = 'manual'"
+                >Manual</button>
+              </div>
             </div>
 
             <!-- search btn -->
@@ -784,7 +790,14 @@
   .inv2-querybar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 0 0 12px; }
   .inv2-query-field { width: 155px; }
   .inv2-query-field .v-input { margin-top: 0; }
-  .inv2-query-type { display: flex; align-items: center; }
+  /* Maintenance Report reference: compact segmented station type control. */
+  .inv2-query-type { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+  .inv2-field-label { color: #485564; font-size: 12px; font-weight: 600; line-height: 1.2; }
+  .inv2-mode-switch { display: inline-flex; align-items: center; gap: 0; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .inv2-mode-switch button { appearance: none; padding: 7px 17px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: #687585; cursor: pointer; transition: background .12s, color .12s; }
+  .inv2-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .inv2-mode-switch button:focus-visible { outline: 2px solid #1976d2; outline-offset: 2px; }
+
   
   /* Compact metric selector */
   .inv2-metric-pills {

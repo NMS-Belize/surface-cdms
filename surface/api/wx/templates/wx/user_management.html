@@ -680,7 +680,7 @@
           <v-divider></v-divider>
           <v-card-actions class="um-dialog-actions">
             <v-spacer></v-spacer>
-            <v-btn outlined color="grey darken-2" :disabled="loading.savingGroup"
+            <v-btn color="error" :disabled="loading.savingGroup"
               @click="closeGroupDialog">Cancel</v-btn>
             <v-btn depressed color="primary" :loading="loading.savingGroup"
               :disabled="!canSaveGroup || loading.savingGroup" @click="saveGroup">
@@ -728,7 +728,7 @@
           <v-divider></v-divider>
           <v-card-actions class="um-dialog-actions">
             <v-spacer></v-spacer>
-            <v-btn outlined color="grey darken-2" :disabled="loading.deletingGroup"
+            <v-btn color="success" :disabled="loading.deletingGroup"
               @click="closeDeleteGroupDialog">Cancel</v-btn>
             <v-btn depressed color="error" :loading="loading.deletingGroup"
               :disabled="loading.groupImpact || loading.deletingGroup || !!deleteGroupError || !deleteGroupTarget"

@@ -8,14 +8,14 @@
                 <!-- Page heading, consistent with SURFACE Data Inventory. -->
                 <header class="mc-heading">
                     <div class="mc-eyebrow">Data Capture</div>
-                    <span class="srf-display-1 text-uppercase">Monthly Capture</span>
+                    <span class="srf-display-1 text-uppercase">Daily Capture</span>
                     <p>View, enter, and maintain daily observations from manual weather stations.</p>
                 </header>
 
                 <!-- Station and reporting month selection. -->
-                <section class="mc-query-panel" aria-label="Monthly capture search options">
+                <section class="mc-query-panel" aria-label="Daily capture search options">
                     <div class="mc-query-heading">
-                        <h2>Load monthly observations</h2>
+                        <h2>Load Daily observations</h2>
                         <p>Select a manual station and reporting month to open its capture sheet.</p>
                     </div>
 
@@ -175,7 +175,7 @@
                         </v-card-title>
                         <v-divider></v-divider>
                         <v-card-text class="pt-5">
-                            You are about to delete the monthly capture data for
+                            You are about to delete the Daily capture data for
                             <strong>[[ pendingDeleteDays.length ]] selected day(s)</strong>.
                             This action cannot be undone.
                         </v-card-text>
@@ -192,11 +192,11 @@
                 <!-- Before loading, explain what belongs in this workspace. -->
                 <div v-if="hideTable" class="mc-empty-state">
                     <v-icon size="36" color="blue-grey lighten-2">mdi-table-large</v-icon>
-                    <h3>No monthly capture sheet loaded</h3>
+                    <h3>No Daily capture sheet loaded</h3>
                     <p>Choose a manual station and reporting month, then load its observations.</p>
                 </div>
 
-            <!-- Monthly table grid container -->
+            <!-- Daily table grid container -->
             <!-- Non Sticky header -->
             <ag-grid-vue
                 v-show="!hideTable"
@@ -985,7 +985,7 @@
                         // Build the correct number of rows for the selected month
                         this.resetData(daysInMonth);
 
-                        // Fill the monthly rows
+                        // Fill the Daily rows
                         for (let i = 0; i < response_data.length; i++) {
                             const day = parseInt(response_data[i][0]);
                             const variableId = response_data[i][1];
@@ -1033,7 +1033,7 @@
 
                         this.snackbar = {
                             show: true,
-                            message: 'Error fetching monthly table data',
+                            message: 'Error fetching Daily table data',
                             color: 'red'
                         };
 
@@ -1110,7 +1110,7 @@
                         }
                     }
 
-                    // Future-date check for monthly rows
+                    // Future-date check for Daily rows
                     const selectedMonth = this.requestData.date; // YYYY-MM
                     const day = data.day;
 
@@ -1287,7 +1287,7 @@
                             }
                         });
 
-                        // Important for monthly save
+                        // Important for Daily save
                         cleanRow.day = original.day;
 
                         cleanRow.remarks = original.remarks;
@@ -1302,7 +1302,7 @@
 
                     const { stationId, date } = this.requestedData;
 
-                    // You should create a monthly update endpoint for this
+                    // You should create a Daily update endpoint for this
                     const url = `/wx/data/capture/monthly/update/?station_id=${stationId}&date=${date}`;
 
                     try {
@@ -1450,11 +1450,11 @@
                             this.gridApi.deselectAll();
                         }
 
-                        // Refresh the monthly table after deletion.
+                        // Refresh the Daily table after deletion.
                         await this.fetchData();
 
                     } catch (error) {
-                        console.error('Monthly bulk delete error:', error);
+                        console.error('Daily bulk delete error:', error);
 
                         this.snackbar = {
                             show: true,
@@ -1478,7 +1478,7 @@
 
                 exportToCSV() {
                     this.gridApi.exportDataAsCsv({
-                        fileName: `monthly-capture-file-${this.requestData.date}.csv`,
+                        fileName: `daily-capture-file-${this.requestData.date}.csv`,
                         allColumns: false,
                         onlySelected: false,
                         suppressQuotes: false,

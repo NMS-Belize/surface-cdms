@@ -46,7 +46,7 @@ import wx.export_surface_oscar as exso
 from celery import shared_task, current_app
 from celery.utils.log import get_task_logger
 from django.core.cache import cache
-from django.db import connection
+from django.db import connection, connections, OperationalError, InterfaceError
 from django.utils.timezone import now
 from django.db.models import Count, Q
 from django.db import transaction
@@ -89,6 +89,11 @@ import pandas as pd
 from wx.models import Variable
 from wx.models import QcPersistThreshold, BackupTask, BackupLog, StagedRawData, StagedRawDataTask
 from wx.enums import QualityFlagEnum
+from wx.backup_scheduling import backup_now_utc, backup_timezone
+from wx.backup_recovery import (
+    BackupLogHeartbeat,
+    reconcile_stale_backup_logs,
+)
 
 NOT_CHECKED = QualityFlagEnum.NOT_CHECKED.id
 SUSPICIOUS = QualityFlagEnum.SUSPICIOUS.id
@@ -126,13 +131,67 @@ ENGINE = create_engine(
 )
 
 
+# Postgres Backup Procedure
 ############################################################
+# Existing global lock: scheduled and manual jobs MUST use the SAME key.
+BACKUP_LOCK_KEY = 'backup_postgres_lock'
+BACKUP_LOCK_TIMEOUT = 60 * 60 * 12
+
+
+def try_backup_lock():
+    return cache.add(BACKUP_LOCK_KEY, 'running', timeout=BACKUP_LOCK_TIMEOUT)
+
+
+def release_backup_lock():
+    # Preserves your existing behavior, but note the ownership caveat below.
+    cache.delete(BACKUP_LOCK_KEY)
+
+
+@shared_task
+def backup_postgres():
+    """Scheduled dispatcher; cron expressions mean local time in TIMEZONE_NAME."""
+    if not try_backup_lock():
+        logger.warning('Scheduled PostgreSQL backup skipped: another backup is running.')
+        return {'status': 'SKIPPED'}
+
+    try:
+        # Do not label naive datetime.now() as UTC; obtain a real UTC instant.
+        now_utc = backup_now_utc()
+        now_local = now_utc.astimezone(backup_timezone())
+
+        for entry in BackupTask.objects.filter(is_active=True).select_related('ftp_server'):
+            if croniter.match(entry.cron_schedule, now_local):
+                backup_process(entry)
+
+        backup_free_orphaned_files(orphan_retention_days=30)
+        return {'status': 'FINISHED'}
+    finally:
+        release_backup_lock()
+
+
+@shared_task
+def run_backup_task_now(backup_task_id):
+    """Manual trigger. Runs exactly one task, regardless of active/cron state."""
+    if not try_backup_lock():
+        logger.warning('Manual PostgreSQL backup skipped: another backup is running.')
+        return {'status': 'SKIPPED', 'reason': 'Another backup is already running'}
+
+    try:
+        entry = BackupTask.objects.select_related('ftp_server').get(pk=backup_task_id)
+        backup_process(entry)
+        # backup_process() currently records SUCCESS/FTP ERROR/BACKUP ERROR in BackupLog
+        # and returns None. FINISHED here does NOT mean that the backup succeeded.
+        return {'status': 'FINISHED', 'backup_task_id': backup_task_id}
+    finally:
+        release_backup_lock()
+
 
 def backup_set_running(backup_task, started_at, file_path):
     status = 'RUNNING'
     message = 'Backup process is currently running.'
     new_log = BackupLog(backup_task=backup_task,
                         started_at=started_at,
+                        last_heartbeat_at=started_at,
                         status=status,
                         message=message,
                         file_path=file_path)
@@ -215,24 +274,33 @@ def backup_create(file_path):
 
 
 def backup_ftp(file_name, file_path, ftp_server, remote_folder):
-    # remote_file_path = os.path.join(remote_folder, file_name)
+    """Upload a finished archive. 60 seconds is the per-socket inactivity timeout.
 
-    with FTP() as ftp:
+    The timeout does not limit total transfer duration; an active transfer can
+    take hours. A directory listing after STOR is not necessary and can hang
+    when the FTP server or its data channel becomes unavailable.
+    """
+    logger.info('Starting FTP upload for backup file %s', file_name)
+
+    with FTP(timeout=60) as ftp:
         ftp.connect(host=ftp_server.host, port=ftp_server.port)
         ftp.login(user=ftp_server.username, passwd=ftp_server.password)
-        # ftp.set_pasv(val = not ftp_server.is_active_mode)
-
-        # Make sure we are in the target folder
         ftp.cwd(remote_folder)
 
-        with open(file_path, "rb") as file:
-            ftp.storbinary(f"STOR {file_name}", file)
+        with open(file_path, 'rb') as backup_file:
+            # STOR completes only when the FTP server acknowledges the upload.
+            response = ftp.storbinary(f'STOR {file_name}', backup_file)
 
-        # with open(file_path, "rb") as file:
-        #     ftp.storbinary(f"STOR {remote_file_path}", file)
+        logger.info(
+            'FTP upload acknowledged for %s: %s',
+            file_name,
+            response,
+        )
 
-        ftp.dir()
-        ftp.quit()
+        # Do NOT call ftp.dir(): a second data connection is unnecessary here.
+        # The FTP context manager handles connection shutdown on exit.
+
+    logger.info('FTP connection closed for %s', file_name)
 
 
 def backup_log(log_id, backup_task, started_at, finished_at, status, message, file_path):
@@ -323,7 +391,7 @@ def backup_process(_entry):
     file_name = None
     file_path = None    
 
-    started_at = pytz.UTC.localize(datetime.now())
+    started_at = backup_now_utc()
     
     try:
         file_name = f"{started_at.strftime('%Y%m%d_%I%M_%p')}_{_entry.file_name}.tar.gz"
@@ -332,34 +400,57 @@ def backup_process(_entry):
 
         log_id = backup_set_running(_entry, started_at, file_path)
 
-        backup_create(file_path)
+        # A background heartbeat updates BackupLog even while pg_basebackup
+        # and tar compression block this Celery worker's main thread.
+        with BackupLogHeartbeat(log_id):
+            backup_create(file_path)
 
-        if _entry.ftp_server is not None:
-            try:
-                
-                # send backup via FTP
-                backup_ftp(file_name, file_path, _entry.ftp_server, _entry.remote_folder)
-
+            if _entry.ftp_server is not None:
+                try:
+                    # Transfer the completed local archive to the FTP server.
+                    backup_ftp(file_name, file_path, _entry.ftp_server, _entry.remote_folder)
+                    status = 'SUCCESS'
+                    message = 'Backup created and successfully sent via FTP.'
+                except Exception as e:
+                    status = 'FTP ERROR'
+                    message = str(e)
+                    logger.error('Exception happened during backup ftp %s', e)
+            else:
                 status = 'SUCCESS'
-                message = 'Backup created and successfully send via FTP.'
-            except Exception as e:
-                status = 'FTP ERROR'
-                message = str(e)
-                logger.error('Exception happened during backup ftp %s' %(e))                    
-        else:
-            status = 'SUCCESS'
-            message = 'Backup created.'
+                message = 'Backup created.'
 
     except Exception as e:
         status = 'BACKUP ERROR'
         message = str(e)
         logger.error('Exception happened during backup creation %s' %(e))
     finally:
-        finished_at = pytz.UTC.localize(datetime.now())
+        finished_at = backup_now_utc()
 
-        backup_log(log_id, _entry, started_at, finished_at, status, message, file_path)
+        # If PostgreSQL restarted during pg_basebackup, the original Django
+        # connection can be dead. Retry the *final log update* briefly using
+        # a fresh connection. If all attempts fail, Celery Beat will later
+        # reconcile this stale RUNNING log as INTERRUPTED.
+        try:
+            for attempt in range(3):
+                try:
+                    connections.close_all()
 
-        backup_free(_entry, started_at)
+                    backup_log(log_id, _entry, started_at, finished_at, status, message, file_path)
+
+                    break
+                except (OperationalError, InterfaceError):
+                    if attempt == 2:
+                        logger.exception('Unable to finalize BackupLog %s', log_id)
+                        raise
+                    sleep(5)
+        finally:
+            # Keep retention cleanup independent from the log update, so an
+            # outage does not permanently suppress all future cleanup.
+            try:
+                connections.close_all()
+                backup_free(_entry, started_at)
+            except Exception:
+                logger.exception('Backup retention cleanup failed for task %s', _entry.pk)
 
 
 def backup_free_orphaned_files(orphan_retention_days=30):
@@ -482,33 +573,6 @@ def backup_free_orphaned_files(orphan_retention_days=30):
         "failed_files": failed_files,
         "deleted_orphan_logs": deleted_orphan_logs_count,
     }
-
-
-@shared_task
-def backup_postgres():
-
-    lock_key = "backup_postgres_lock"
-    lock_timeout = 60 * 60 * 12  # 12 hours
-
-    # If lock already exists, another backup_postgres is still running.
-    if not cache.add(lock_key, "running", timeout=lock_timeout):
-        logger.warning("backup_postgres skipped because another backup_postgres is already running.")
-        return
-
-    try:
-        now = pytz.UTC.localize(datetime.now())
-
-        _backup_tasks = BackupTask.objects.filter(is_active=True)
-
-        for _entry in _backup_tasks:
-            if croniter.match(_entry.cron_schedule, now):
-                backup_process(_entry)
-
-        # Clean up old backup files that no longer belong to any existing BackupTask.
-        backup_free_orphaned_files(orphan_retention_days=30)
-
-    finally:
-        cache.delete(lock_key)
 
 ############################################################
 

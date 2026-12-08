@@ -162,7 +162,7 @@
                             [[ useUTC ? 'UTC' : 'Local' ]] time
                         </v-btn>
 
-                        {% if request|has_any_feature_permission:"configuration-settings:write" %}
+                        {% if request|has_any_feature_permission:"system-management:write" %}
                         <v-btn outlined color="purple" class="sc-action-btn" @click="goToConfigSynopForm">
                             <v-icon left small>mdi-cog-outline</v-icon>
                             Configure form
@@ -1112,7 +1112,7 @@
 
                 //go to synop table configuration page
                 goToConfigSynopForm(){
-                const url = `/wx/settings?tab=2`; // 2 is the synop table configuration tab.
+                const url = `/wx/system/managemet/?tab=2`; // 2 is the synop table configuration tab.
                 window.open(url, '_self');
                 },
 

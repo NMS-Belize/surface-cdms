@@ -15,7 +15,7 @@
 
           <header class="mrnew-page-header">
             <div>
-              <div class="srf-display-1 text-uppercase">Maintenance Reports - New Report</div>
+              <div class="srf-display-1 text-uppercase">New Maintenance Report</div>
               <p class="mrnew-page-subtitle">Record a station visit, document equipment conditions, and prepare a maintenance report.</p>
             </div>
             <v-btn text small color="primary" href="{% url 'maintenance-reports' %}" class="mrnew-back-link">
@@ -140,13 +140,30 @@
                 <h2>Visit documentation</h2>
                 <p>Work through the sections below to record conditions, equipment changes, contacts, and your summary.</p>
               </div>
-              <span class="mrnew-report-label">Report # [[ maintenance_report.id ]]</span>
+              <span class="mrnew-report-label"><v-icon size="14" class="mr-1">mdi-file-document-outline</v-icon> Report # [[ maintenance_report.id ]]</span>
             </div>
+
+            <!-- One practical image hint rather than repeating instructions in every editor. -->
+            <div class="mrnew-photo-guide" role="note">
+              <span class="mrnew-photo-guide-icon"><v-icon size="19">mdi-image-multiple-outline</v-icon></span>
+              <div>
+                <strong>Adding photos to your report</strong>
+                <p>Paste a photo into any notes field with <kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>V</kbd>. Right-click the photo and choose <strong>Image Properties</strong> to adjust its dimensions and alignment.</p>
+              </div>
+            </div>
+
           <v-stepper v-model="e1" vertical class="mrnew-stepper elevation-0" @change="e2=1">
 
             <v-stepper-step :complete="e1 > 1" step="1" editable> Describe the station on arrival </v-stepper-step>
 
             <v-stepper-content step="1">
+              <div class="mrnew-step-intro">
+                <div class="mrnew-step-intro-icon"><v-icon size="19">mdi-clipboard-text-outline</v-icon></div>
+                <div>
+                  <h3>Station condition on arrival</h3>
+                  <p>Describe what you observed before carrying out maintenance. Include photos where useful.</p>
+                </div>
+              </div>
 
               <v-card flat class="mrnew-editor-card">
 
@@ -162,7 +179,7 @@
 
               </v-card>  
 
-              <v-btn mt-3 color="primary" @click="updateMaintenanceReportConditions(maintenance_report)">
+              <v-btn class="mrnew-step-action mt-3" color="primary" :disabled="loading" @click="updateMaintenanceReportConditions(maintenance_report)">
 
                 Save and Continue
 
@@ -182,7 +199,14 @@
 
                 <template>
 
-                  <v-stepper v-model="e2" vertical>
+                  <div class="mrnew-equipment-intro">
+                    <v-icon size="19">mdi-tools</v-icon>
+                    <div>
+                      <strong>[[ equipment_type.name ]] equipment</strong>
+                      <span>Record the primary and secondary instruments separately.</span>
+                    </div>
+                  </div>
+                  <v-stepper v-model="e2" vertical class="mrnew-nested-stepper">
 
                     <v-stepper-step :complete="e2 > 1" step="1" editable> Primary [[equipment_type.name]] </v-stepper-step>
 
@@ -190,11 +214,22 @@
 
                       <template>
 
-                        <v-tabs v-model="equipment_type.primary_equipment.active_tab">
-
-                          <v-tab v-for="(tab, index) in tabs(equipment_type, 'P')" :key="index"> [[ tab ]] </v-tab>
-
-                          </v-tabs>
+                        <!-- A restrained underline tab bar keeps equipment actions distinct from the surrounding card. -->
+                        <v-tabs
+                          v-model="equipment_type.primary_equipment.active_tab"
+                          class="mrnew-action-tabs"
+                          color="primary"
+                          background-color="transparent"
+                          slider-color="primary"
+                          show-arrows
+                        >
+                          <v-tab
+                            v-for="(tab, index) in tabs(equipment_type, 'P')"
+                            :key="index"
+                          >
+                            [[ tab ]]
+                          </v-tab>
+                        </v-tabs>
 <v-tabs-items v-model="equipment_type.primary_equipment.active_tab">
 <v-tab-item v-for="(tab, index) in tabs(equipment_type, 'P')" :key="index">
 
@@ -233,15 +268,46 @@
 
                                 <v-layout v-if="equipment_type.primary_equipment.new_equipment_id" column>
 
-                                  <v-radio-group v-model="equipment_type.primary_equipment.classification" row>
-
-                                    <v-radio label="Fully Functional" value="F"></v-radio>
-
-                                    <v-radio label="Partially Functional" value="P"></v-radio>
-
-                                    <v-radio label="Not Functional" value="N"></v-radio>
-
-                                  </v-radio-group>
+                                  <!-- The classification is a saved value, so use selectable status cards
+                                         rather than three visually heavy Vuetify radio controls. -->
+                                    <div class="mrnew-condition-field">
+                                      <span class="mrnew-condition-label">Component classification</span>
+                                      <div class="mrnew-condition-options" role="group" aria-label="Component classification">
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-functional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'F' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'F' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'F'"
+                                        >
+                                          <v-icon size="17">mdi-check-circle-outline</v-icon>
+                                          Fully functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-partial"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'P' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'P' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'P'"
+                                        >
+                                          <v-icon size="17">mdi-alert-circle-outline</v-icon>
+                                          Partially functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-notfunctional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'N' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'N' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'N'"
+                                        >
+                                          <v-icon size="17">mdi-close-circle-outline</v-icon>
+                                          Not functional
+                                        </button>
+                                      </div>
+                                    </div>
 
                                   <ckeditor
 
@@ -279,15 +345,46 @@
 
                                 <v-layout column>
 
-                                  <v-radio-group v-model="equipment_type.primary_equipment.classification" row>
-
-                                    <v-radio label="Fully Functional" value="F"></v-radio>
-
-                                    <v-radio label="Partially Functional" value="P"></v-radio>
-
-                                    <v-radio label="Not Functional" value="N"></v-radio>
-
-                                  </v-radio-group>
+                                  <!-- The classification is a saved value, so use selectable status cards
+                                         rather than three visually heavy Vuetify radio controls. -->
+                                    <div class="mrnew-condition-field">
+                                      <span class="mrnew-condition-label">Component classification</span>
+                                      <div class="mrnew-condition-options" role="group" aria-label="Component classification">
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-functional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'F' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'F' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'F'"
+                                        >
+                                          <v-icon size="17">mdi-check-circle-outline</v-icon>
+                                          Fully functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-partial"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'P' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'P' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'P'"
+                                        >
+                                          <v-icon size="17">mdi-alert-circle-outline</v-icon>
+                                          Partially functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-notfunctional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'N' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'N' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'N'"
+                                        >
+                                          <v-icon size="17">mdi-close-circle-outline</v-icon>
+                                          Not functional
+                                        </button>
+                                      </div>
+                                    </div>
 
                                   <ckeditor
 
@@ -374,15 +471,46 @@
 
                                 <v-layout v-if="equipment_type.primary_equipment.new_equipment_id" column>
 
-                                  <v-radio-group v-model="equipment_type.primary_equipment.classification" row>
-
-                                    <v-radio label="Fully Functional" value="F"></v-radio>
-
-                                    <v-radio label="Partially Functional" value="P"></v-radio>
-
-                                    <v-radio label="Not Functional" value="N"></v-radio>
-
-                                  </v-radio-group>
+                                  <!-- The classification is a saved value, so use selectable status cards
+                                         rather than three visually heavy Vuetify radio controls. -->
+                                    <div class="mrnew-condition-field">
+                                      <span class="mrnew-condition-label">Component classification</span>
+                                      <div class="mrnew-condition-options" role="group" aria-label="Component classification">
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-functional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'F' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'F' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'F'"
+                                        >
+                                          <v-icon size="17">mdi-check-circle-outline</v-icon>
+                                          Fully functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-partial"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'P' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'P' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'P'"
+                                        >
+                                          <v-icon size="17">mdi-alert-circle-outline</v-icon>
+                                          Partially functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-notfunctional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.primary_equipment.classification === 'N' }"
+                                          :aria-pressed="equipment_type.primary_equipment.classification === 'N' ? 'true' : 'false'"
+                                          @click="equipment_type.primary_equipment.classification = 'N'"
+                                        >
+                                          <v-icon size="17">mdi-close-circle-outline</v-icon>
+                                          Not functional
+                                        </button>
+                                      </div>
+                                    </div>
 
                                   <ckeditor
 
@@ -478,11 +606,22 @@
 
                       <template>
 
-                        <v-tabs v-model="equipment_type.secondary_equipment.active_tab">
-
-                          <v-tab v-for="(tab, index) in tabs(equipment_type, 'S')" :key="index"> [[ tab ]] </v-tab>
-
-                          </v-tabs>
+                        <!-- Match the Primary equipment action tabs without changing the tab model. -->
+                        <v-tabs
+                          v-model="equipment_type.secondary_equipment.active_tab"
+                          class="mrnew-action-tabs"
+                          color="primary"
+                          background-color="transparent"
+                          slider-color="primary"
+                          show-arrows
+                        >
+                          <v-tab
+                            v-for="(tab, index) in tabs(equipment_type, 'S')"
+                            :key="index"
+                          >
+                            [[ tab ]]
+                          </v-tab>
+                        </v-tabs>
 <v-tabs-items v-model="equipment_type.secondary_equipment.active_tab">
 <v-tab-item v-for="(tab, index) in tabs(equipment_type, 'S')" :key="index">
 
@@ -521,15 +660,46 @@
 
                                 <v-layout v-if="equipment_type.secondary_equipment.new_equipment_id" column>
 
-                                  <v-radio-group v-model="equipment_type.secondary_equipment.classification" row>
-
-                                    <v-radio label="Fully Functional" value="F"></v-radio>
-
-                                    <v-radio label="Partially Functional" value="P"></v-radio>
-
-                                    <v-radio label="Not Functional" value="N"></v-radio>
-
-                                  </v-radio-group>
+                                  <!-- The classification is a saved value, so use selectable status cards
+                                         rather than three visually heavy Vuetify radio controls. -->
+                                    <div class="mrnew-condition-field">
+                                      <span class="mrnew-condition-label">Component classification</span>
+                                      <div class="mrnew-condition-options" role="group" aria-label="Component classification">
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-functional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'F' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'F' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'F'"
+                                        >
+                                          <v-icon size="17">mdi-check-circle-outline</v-icon>
+                                          Fully functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-partial"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'P' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'P' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'P'"
+                                        >
+                                          <v-icon size="17">mdi-alert-circle-outline</v-icon>
+                                          Partially functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-notfunctional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'N' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'N' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'N'"
+                                        >
+                                          <v-icon size="17">mdi-close-circle-outline</v-icon>
+                                          Not functional
+                                        </button>
+                                      </div>
+                                    </div>
 
                                   <ckeditor
 
@@ -567,15 +737,46 @@
 
                                 <v-layout column>
 
-                                  <v-radio-group v-model="equipment_type.secondary_equipment.classification" row>
-
-                                    <v-radio label="Fully Functional" value="F"></v-radio>
-
-                                    <v-radio label="Partially Functional" value="P"></v-radio>
-
-                                    <v-radio label="Not Functional" value="N"></v-radio>
-
-                                  </v-radio-group>
+                                  <!-- The classification is a saved value, so use selectable status cards
+                                         rather than three visually heavy Vuetify radio controls. -->
+                                    <div class="mrnew-condition-field">
+                                      <span class="mrnew-condition-label">Component classification</span>
+                                      <div class="mrnew-condition-options" role="group" aria-label="Component classification">
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-functional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'F' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'F' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'F'"
+                                        >
+                                          <v-icon size="17">mdi-check-circle-outline</v-icon>
+                                          Fully functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-partial"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'P' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'P' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'P'"
+                                        >
+                                          <v-icon size="17">mdi-alert-circle-outline</v-icon>
+                                          Partially functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-notfunctional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'N' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'N' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'N'"
+                                        >
+                                          <v-icon size="17">mdi-close-circle-outline</v-icon>
+                                          Not functional
+                                        </button>
+                                      </div>
+                                    </div>
 
                                   <ckeditor
 
@@ -662,15 +863,46 @@
 
                                 <v-layout v-if="equipment_type.secondary_equipment.new_equipment_id" column>
 
-                                  <v-radio-group v-model="equipment_type.secondary_equipment.classification" row>
-
-                                    <v-radio label="Fully Functional" value="F"></v-radio>
-
-                                    <v-radio label="Partially Functional" value="P"></v-radio>
-
-                                    <v-radio label="Not Functional" value="N"></v-radio>
-
-                                  </v-radio-group>
+                                  <!-- The classification is a saved value, so use selectable status cards
+                                         rather than three visually heavy Vuetify radio controls. -->
+                                    <div class="mrnew-condition-field">
+                                      <span class="mrnew-condition-label">Component classification</span>
+                                      <div class="mrnew-condition-options" role="group" aria-label="Component classification">
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-functional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'F' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'F' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'F'"
+                                        >
+                                          <v-icon size="17">mdi-check-circle-outline</v-icon>
+                                          Fully functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-partial"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'P' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'P' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'P'"
+                                        >
+                                          <v-icon size="17">mdi-alert-circle-outline</v-icon>
+                                          Partially functional
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class="mrnew-condition-option mrnew-condition-notfunctional"
+                                          :disabled="loading"
+                                          :class="{ selected: equipment_type.secondary_equipment.classification === 'N' }"
+                                          :aria-pressed="equipment_type.secondary_equipment.classification === 'N' ? 'true' : 'false'"
+                                          @click="equipment_type.secondary_equipment.classification = 'N'"
+                                        >
+                                          <v-icon size="17">mdi-close-circle-outline</v-icon>
+                                          Not functional
+                                        </button>
+                                      </div>
+                                    </div>
 
                                   <ckeditor
 
@@ -758,7 +990,7 @@
 
                 </template>
 
-                <v-btn class="mt-4" elevation="0" color="primary" @click="nextStep(n+2)"> Next Equipment Type </v-btn>
+                <v-btn class="mrnew-next-equipment mt-4" elevation="0" color="primary" @click="nextStep(n+2)"> Next Equipment Type </v-btn>
 
               </v-stepper-content>
 
@@ -786,7 +1018,7 @@
 
               <v-btn
 
-                mt-3 color="primary"
+                class="mrnew-step-action mt-3" color="primary" :disabled="loading"
 
                 @click="updateMaintenanceReportContacts(maintenance_report)"
 
@@ -836,29 +1068,67 @@
 
               <div class="mrnew-subsection">
                 <div class="mrnew-subheading">Next visit and follow-up</div>
-                <v-row dense>
-                  <v-col cols="12" sm="6">
-                    <v-menu v-model="maintenance_report.next_visit_date_menu" :close-on-content-click="false"
-                            transition="scale-transition" offset-y>
+                <!-- Match the compact 290px calendars/time pickers used in Report Details.
+                     Limit both the floating menu and the picker: otherwise Vuetify can
+                     stretch the menu to the activator width, leaving empty space. -->
+                <v-row dense class="mrnew-summary-picker-row">
+                  <v-col cols="12" sm="6" class="mrnew-summary-picker-col">
+                    <v-menu
+                      v-model="maintenance_report.next_visit_date_menu"
+                      :close-on-content-click="false"
+                      transition="scale-transition"
+                      offset-y
+                      min-width="290px"
+                      max-width="290px"
+                      content-class="mrnew-summary-picker-menu"
+                    >
                       <template v-slot:activator="{ on }">
-                        <v-text-field v-model="maintenance_report.next_visit_date" label="Date of next visit"
-                                      readonly v-on="on" outlined dense prepend-inner-icon="mdi-calendar-outline"
-                                      hide-details="auto"></v-text-field>
+                        <v-text-field
+                          v-model="maintenance_report.next_visit_date"
+                          label="Date of next visit"
+                          prepend-inner-icon="mdi-calendar-outline"
+                          readonly
+                          outlined
+                          dense
+                          hide-details="auto"
+                          v-on="on"
+                        ></v-text-field>
                       </template>
-                      <v-date-picker v-model="maintenance_report.next_visit_date"
-                                     @input="maintenance_report.next_visit_date_menu = false"></v-date-picker>
+                      <v-date-picker
+                        v-model="maintenance_report.next_visit_date"
+                        width="290"
+                        @input="maintenance_report.next_visit_date_menu = false"
+                      ></v-date-picker>
                     </v-menu>
                   </v-col>
-                  <v-col cols="12" sm="6">
-                    <v-menu v-model="maintenance_report.end_time_menu" :close-on-content-click="false"
-                            transition="scale-transition" offset-y>
+                  <v-col cols="12" sm="6" class="mrnew-summary-picker-col">
+                    <v-menu
+                      v-model="maintenance_report.end_time_menu"
+                      :close-on-content-click="false"
+                      transition="scale-transition"
+                      offset-y
+                      min-width="290px"
+                      max-width="290px"
+                      content-class="mrnew-summary-picker-menu"
+                    >
                       <template v-slot:activator="{ on }">
-                        <v-text-field v-model="maintenance_report.end_time" label="End time"
-                                      readonly v-on="on" outlined dense prepend-inner-icon="mdi-clock-outline"
-                                      hide-details="auto"></v-text-field>
+                        <v-text-field
+                          v-model="maintenance_report.end_time"
+                          label="End time"
+                          prepend-inner-icon="mdi-clock-outline"
+                          readonly
+                          outlined
+                          dense
+                          hide-details="auto"
+                          v-on="on"
+                        ></v-text-field>
                       </template>
-                      <v-time-picker v-model="maintenance_report.end_time" format="24hr"
-                                     @click:minute="maintenance_report.end_time_menu = false"></v-time-picker>
+                      <v-time-picker
+                        v-model="maintenance_report.end_time"
+                        width="290"
+                        format="24hr"
+                        @click:minute="maintenance_report.end_time_menu = false"
+                      ></v-time-picker>
                     </v-menu>
                   </v-col>
                 </v-row>
@@ -869,11 +1139,30 @@
 
               <div class="mrnew-subsection mrnew-upload-section">
                 <div class="mrnew-subheading">Data logger program <span>Optional attachment</span></div>
-                <v-file-input v-model="maintenance_report.data_logger_file" outlined dense show-size
-                              prepend-inner-icon="mdi-paperclip" prepend-icon=""
-                              :label="maintenance_report.data_logger_file_name || 'Choose a file'"
-                              hide-details="auto"></v-file-input>
-                <p class="mrnew-field-help">A selected file is uploaded when you save the report.</p>
+                <div class="mrnew-upload-card">
+                  <div class="mrnew-upload-icon"><v-icon size="23">mdi-file-code-outline</v-icon></div>
+                  <div class="mrnew-upload-content">
+                    <strong>Attach the latest data logger program</strong>
+                    <p>Keep the program file with this maintenance record for future reference.</p>
+                    <v-file-input
+                      v-model="maintenance_report.data_logger_file"
+                      outlined
+                      dense
+                      show-size
+                      clearable
+                      prepend-inner-icon="mdi-paperclip"
+                      prepend-icon=""
+                      label="Choose program file"
+                      hide-details="auto"
+                      class="mrnew-upload-input"
+                    ></v-file-input>
+                    <div v-if="maintenance_report.data_logger_file_name && !maintenance_report.data_logger_file" class="mrnew-existing-attachment">
+                      <v-icon size="15">mdi-check-circle-outline</v-icon>
+                      Current attachment: <strong>[[ maintenance_report.data_logger_file_name ]]</strong>
+                    </div>
+                    <p class="mrnew-field-help">The selected file is uploaded only when you save or publish the report.</p>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -922,6 +1211,36 @@
     // This does NOT patch known vulnerabilities. Move to a supported editor ASAP.
     CKEDITOR.config.versionCheck = false;
 
+    // The image is still pasted and stored by CKEditor exactly as before.
+    // Only simplify its legacy Image Properties dialog when opened from the
+    // context menu or by double-clicking an image.
+    CKEDITOR.on('dialogDefinition', function (event) {
+      if (event.data.name !== 'image') return;
+
+      const definition = event.data.definition;
+      definition.title = 'Edit image';
+
+      // These rarely-used tabs make the dialog feel like an engineering form.
+      // Retain Image Info, including source, width, height, lock ratio,
+      // alternative text and alignment, for backwards-compatible editing.
+      if (definition.getContents('advanced')) definition.removeContents('advanced');
+      if (definition.getContents('Link')) definition.removeContents('Link');
+
+      const infoTab = definition.getContents('info');
+      if (infoTab) {
+        ['txtBorder', 'txtHSpace', 'txtVSpace'].forEach(function (field) {
+          if (infoTab.get(field)) infoTab.remove(field);
+        });
+      }
+    });
+
+    // This CSS is applied inside each CKEditor editing frame. Unlike page CSS,
+    // it can prevent huge pasted photos from overflowing the editing surface.
+    CKEDITOR.addCss('body.cke_editable { font-family: Arial, sans-serif; ' +
+      'font-size: 14px; color: #27313d; line-height: 1.65; padding: 10px 14px; }' +
+      'body.cke_editable img { max-width: 100%; height: auto; }' +
+      'body.cke_editable table { max-width: 100%; border-collapse: collapse; }');
+
     Vue.use( CKEditor );
 
     Vue.use(window.vuelidate.default);
@@ -952,18 +1271,15 @@
 
       data (){
 
+        // Keep CKEditor for saved rich text, pasted images, lists, links and tables.
+        // Group common controls first. Source remains available for advanced users;
+        // printing is handled by SURFACE's dedicated maintenance report preview.
         let ckeditor_toolbar = [
-
-            ['Bold', 'Italic', 'Font'],
-
-            ['Format', 'Styles', 'TextColor', 'BGColor', 'RemoveFormat'],
-
-            ['JustifyLeft','JustifyCenter','JustifyRight','JustifyBlock', 'Indent', 'Outdent'],
-
-            ['HorizontalRule', 'BulletedList'],
-
-            ['Blockquote', 'Source', 'Link', 'Unlink', 'Image', 'Table', 'Print']
-
+          ['Bold', 'Italic', 'Underline', 'RemoveFormat'],
+          ['Format', 'Styles', 'Font', 'TextColor', 'BGColor'],
+          ['BulletedList', 'NumberedList', 'Indent', 'Outdent', 'Blockquote'],
+          ['JustifyLeft', 'JustifyCenter', 'JustifyRight', 'JustifyBlock'],
+          ['Link', 'Unlink', 'Table', 'HorizontalRule', 'Source']
         ];        
 
         return {
@@ -1573,6 +1889,10 @@
 
       mounted() {
 
+        // CKEditor renders dialogs under document.body, outside .mrnew-page.
+        // Add a page-specific class so the visual refresh affects only this view.
+        document.body.classList.add('mrnew-editor-page');
+
         axios.defaults.xsrfHeaderName = "X-CSRFToken";
 
         axios.defaults.xsrfCookieName = "csrftoken";
@@ -1581,7 +1901,11 @@
           this.getInitialData(this.maintenance_report.id);
         {% endif %}
 
-      },      
+      },
+
+      beforeDestroy() {
+        document.body.classList.remove('mrnew-editor-page');
+      },
 
     });
 
@@ -1678,6 +2002,29 @@
 .mrnew-page .mrnew-subheading { color: #364458; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
 .mrnew-page .mrnew-subheading span { color: #87919e; font-size: 11px; font-weight: 400; margin-left: 6px; }
 .mrnew-page .mrnew-editor-label { font-size: 12px; color: #556374; font-weight: 600; margin: 14px 0 9px; }
+
+/* Summary pickers: avoid very wide inputs on large report forms. The menu itself
+   renders in Vuetify's overlay layer, so give it a separate, unique class. */
+.mrnew-page .mrnew-summary-picker-row {
+  max-width: 820px;
+}
+.mrnew-page .mrnew-summary-picker-col {
+  min-width: 0;
+}
+.mrnew-page .mrnew-summary-picker-col .v-input {
+  width: 100%;
+  min-width: 0;
+}
+.mrnew-summary-picker-menu {
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  box-shadow: 0 10px 25px rgba(25, 41, 57, .13) !important;
+}
+.mrnew-summary-picker-menu .v-picker {
+  width: 290px !important;
+  max-width: 290px !important;
+}
+
 .mrnew-page .mrnew-upload-section { padding-bottom: 16px; }
 .mrnew-page .mrnew-field-help { margin: 8px 0 0; font-size: 11px; color: #8591a0; }
 .mrnew-page .mrnew-summary-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; padding: 20px 0 6px; }
@@ -1694,6 +2041,209 @@
   .mrnew-page .mrnew-summary-card { padding: 14px 12px 2px; }
   .mrnew-page .mrnew-summary-actions .v-btn { flex: 1 1 auto; }
 }
+
+/* --------------------------- 2026 report form polish --------------------------- */
+/* Neutral panels, tidy action areas, and responsive equipment controls. */
+.mrnew-page .mrnew-page-header { padding-bottom: 19px; }
+.mrnew-page .mrnew-page-header .srf-display-1 { line-height: 1.25; }
+.mrnew-page .mrnew-details-panel { overflow: hidden; }
+.mrnew-page .mrnew-local-time {
+  background: #f8fafb; border-color: #e4e9ee;
+}
+.mrnew-page .mrnew-workflow { overflow: hidden; }
+.mrnew-page .mrnew-workflow-header { background: #fbfcfd; }
+.mrnew-page .mrnew-photo-guide {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 14px 18px; margin: 16px 20px 0;
+  background: #f8fafb; border: 1px solid #e4e9ed; border-radius: 9px;
+  color: #394654;
+}
+.mrnew-page .mrnew-photo-guide-icon {
+  flex: 0 0 34px; height: 34px; display: flex; align-items: center;
+  justify-content: center; background: #fff; border: 1px solid #e4e9ed;
+  border-radius: 8px; color: #416984;
+}
+.mrnew-page .mrnew-photo-guide-icon .v-icon { color: inherit; }
+.mrnew-page .mrnew-photo-guide strong { display: block; font-size: 12.5px; font-weight: 700; }
+.mrnew-page .mrnew-photo-guide p { margin: 4px 0 0; color: #687686; font-size: 12px; line-height: 1.6; }
+.mrnew-page .mrnew-photo-guide p strong { display: inline; font: inherit; font-weight: 700; }
+.mrnew-page .mrnew-photo-guide kbd {
+  border: 1px solid #dce3e9; padding: 1px 4px; border-radius: 4px;
+  background: #fff; color: #4e5a66; font: inherit;
+}
+.mrnew-page .mrnew-step-intro, .mrnew-page .mrnew-equipment-intro {
+  display: flex; align-items: flex-start; gap: 11px; margin: 0 0 14px;
+}
+.mrnew-page .mrnew-step-intro-icon {
+  flex: 0 0 36px; height: 36px; border-radius: 9px;
+  background: #f1f5f8; display: flex; justify-content: center; align-items: center;
+}
+.mrnew-page .mrnew-step-intro-icon .v-icon { color: #4f6e88; }
+.mrnew-page .mrnew-step-intro h3 { color: #293746; font-size: 14px; line-height: 1.4; margin: 0; font-weight: 700; }
+.mrnew-page .mrnew-step-intro p { color: #7a8794; font-size: 12px; line-height: 1.6; margin: 3px 0 0; }
+.mrnew-page .mrnew-equipment-intro {
+  padding: 12px 14px; border-radius: 8px; border: 1px solid #e6eaf0;
+  background: #fafbfc; align-items: center;
+}
+.mrnew-page .mrnew-equipment-intro .v-icon { color: #64788b; }
+.mrnew-page .mrnew-equipment-intro strong { display: block; color: #354253; font-size: 13px; }
+.mrnew-page .mrnew-equipment-intro span { display: block; color: #84919f; font-size: 11.5px; }
+.mrnew-page .mrnew-nested-stepper { padding: 3px 0 8px; }
+.mrnew-page .mrnew-stepper .v-stepper__step--active .v-stepper__label { color: #233c56 !important; }
+.mrnew-page .mrnew-stepper .v-stepper__content .v-stepper__step { padding-left: 12px; }
+.mrnew-page .mrnew-stepper .v-stepper__step .v-stepper__step__step { box-shadow: none !important; }
+
+/* Keep the native Vuetify underline indicator instead of nested pill-style controls.
+   The active action is clear, but the bar doesn't compete with the equipment card. */
+.mrnew-page .mrnew-action-tabs {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #e5eaf0;
+  border-radius: 0;
+  background: transparent !important;
+}
+.mrnew-page .mrnew-action-tabs .v-tabs-bar {
+  height: 42px !important;
+  background: transparent !important;
+}
+.mrnew-page .mrnew-action-tabs .v-tab {
+  min-width: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  padding: 0 18px;
+  border-radius: 0;
+  color: #748092 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+.mrnew-page .mrnew-action-tabs .v-tab.v-tab--active {
+  color: #1f60a7 !important;
+  font-weight: 700 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* Restore a gentle Vuetify hover cue, disabled by the page's older general tab rule. */
+.mrnew-page .mrnew-stepper .mrnew-action-tabs .v-tab::before {
+  background: currentColor !important;
+}
+.mrnew-page .mrnew-equipment-card { margin-top: 14px; background: #fff; }
+.mrnew-page .mrnew-equipment-card .v-card__actions { justify-content: flex-start; }
+.mrnew-page .mrnew-equipment-heading {
+  border-left: 3px solid #c5d6e7; padding-left: 10px;
+  line-height: 1.5; font-size: 13px;
+}
+
+/* Replace visually dense radio rows with simple mutually exclusive choices. */
+.mrnew-page .mrnew-condition-field { margin: 17px 0 19px; width: 100%; }
+.mrnew-page .mrnew-condition-label {
+  display: block; margin-bottom: 9px; color: #475668;
+  font-weight: 700; font-size: 12px;
+}
+.mrnew-page .mrnew-condition-options { display: flex; gap: 9px; flex-wrap: wrap; }
+.mrnew-page .mrnew-condition-option {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center;
+  gap: 7px; padding: 10px 12px; min-height: 39px;
+  font-size: 12px; line-height: 1.25; font-weight: 650;
+  color: #66717e; background: #fff; border: 1px solid #dde4e9;
+  border-radius: 7px; cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.mrnew-page .mrnew-condition-option .v-icon { color: inherit; }
+.mrnew-page .mrnew-condition-option:hover { background: #f8fafb; }
+.mrnew-page .mrnew-condition-option:disabled { cursor: not-allowed; opacity: .7; }
+.mrnew-page .mrnew-condition-option:focus-visible { outline: 2px solid #286cab; outline-offset: 2px; }
+.mrnew-page .mrnew-condition-functional.selected { color: #166d4d; background: #ecf8f2; border-color: #9ed9be; }
+.mrnew-page .mrnew-condition-partial.selected { color: #9a6513; background: #fff6e8; border-color: #eac68a; }
+.mrnew-page .mrnew-condition-notfunctional.selected { color: #a93841; background: #fff0f1; border-color: #e5b0b5; }
+.mrnew-page .mrnew-step-action,
+.mrnew-page .mrnew-next-equipment { border-radius: 7px !important; }
+
+/* Rich text editor shell. Do not alter the contents stored by Django. */
+.mrnew-page .mrnew-editor-card { padding: 12px; }
+.mrnew-page .mrnew-editor .cke_chrome {
+  border: 1px solid #dfe6ec !important; border-radius: 8px !important;
+  box-shadow: 0 1px 3px rgba(24,43,58,.04) !important;
+}
+.mrnew-page .mrnew-editor .cke_top { padding: 7px 9px !important; background: #f8fafb !important; }
+.mrnew-page .mrnew-editor .cke_toolgroup { border-color: #e2e7eb !important; border-radius: 5px; box-shadow: none !important; }
+.mrnew-page .mrnew-editor .cke_toolgroup .cke_button:hover { background: #edf1f5 !important; }
+.mrnew-page .mrnew-editor .cke_bottom { padding: 5px 10px !important; }
+.mrnew-page .mrnew-editor .cke_resizer { margin-top: 2px; }
+
+/* Deliberate, calm attachment card and visible existing-file status. */
+.mrnew-page .mrnew-upload-card {
+  display: flex; align-items: flex-start; gap: 16px; padding: 19px;
+  background: #f9fafb; border: 1px dashed #cad4df; border-radius: 9px;
+}
+.mrnew-page .mrnew-upload-icon { flex: 0 0 44px; height: 44px; background: #fff; border: 1px solid #e2e7ed; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+.mrnew-page .mrnew-upload-icon .v-icon { color: #52708c; }
+.mrnew-page .mrnew-upload-content { flex: 1; min-width: 0; }
+.mrnew-page .mrnew-upload-content > strong { display: block; font-size: 13px; color: #354454; }
+.mrnew-page .mrnew-upload-content > p { margin: 4px 0 11px; color: #7d8896; font-size: 12px; }
+.mrnew-page .mrnew-upload-input { max-width: 620px; margin: 0 !important; padding: 0 !important; }
+.mrnew-page .mrnew-existing-attachment { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; color: #426d59; font-size: 11.5px; padding-top: 10px; overflow-wrap: anywhere; }
+.mrnew-page .mrnew-existing-attachment strong { font-weight: 650; }
+.mrnew-page .mrnew-existing-attachment .v-icon { color: #237652; }
+.mrnew-page .mrnew-upload-content .mrnew-field-help { margin-top: 8px; }
+.mrnew-page .mrnew-summary-actions { padding-bottom: 17px; }
+.mrnew-page .mrnew-summary-actions .v-btn { min-height: 38px; border-radius: 7px; }
+
+/* CKEditor attaches Image Properties to BODY, not inside the Vue root. The
+   added body class makes this styling page-specific and avoids global regressions. */
+body.mrnew-editor-page .cke_dialog .cke_dialog_body {
+  border: 1px solid #dce4eb !important; border-radius: 12px !important;
+  overflow: hidden !important; box-shadow: 0 16px 48px rgba(24,40,55,.24) !important;
+  background: #fff !important;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_title {
+  font-size: 15px !important; font-weight: 700 !important;
+  color: #263443 !important; background: #f8fafc !important;
+  padding: 14px 19px !important; border-bottom: 1px solid #e3e9ef !important;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_tabs { background: #fff !important; border-bottom: 1px solid #e8edf1 !important; }
+body.mrnew-editor-page .cke_dialog .cke_dialog_tab {
+  border-radius: 5px 5px 0 0 !important; color: #536474 !important;
+  font-weight: 600 !important; font-size: 12px !important;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_contents {
+  background: #fff !important; padding: 10px !important;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_ui_input_text input,
+body.mrnew-editor-page .cke_dialog .cke_dialog_ui_input_select select {
+  border: 1px solid #d8e1e9 !important; border-radius: 6px !important;
+  min-height: 29px; box-shadow: none !important; color: #2d3a45 !important;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_ui_input_text input:focus,
+body.mrnew-editor-page .cke_dialog .cke_dialog_ui_input_select select:focus {
+  outline: 2px solid #8fbce5 !important; outline-offset: 1px;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_footer {
+  background: #f8fafb !important; border-top: 1px solid #e8edf1 !important;
+  padding: 10px 15px !important;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_ui_button {
+  border-radius: 6px !important; box-shadow: none !important;
+}
+body.mrnew-editor-page .cke_dialog .cke_dialog_ui_button_ok {
+  background: #1f60a7 !important; border-color: #1f60a7 !important;
+}
+
+@media (max-width: 760px) {
+  .mrnew-page .mrnew-photo-guide { margin: 12px 12px 0; padding: 11px 12px; }
+  .mrnew-page .mrnew-condition-options { flex-direction: column; }
+  .mrnew-page .mrnew-condition-option { justify-content: flex-start; width: 100%; }
+  .mrnew-page .mrnew-upload-card { padding: 14px; gap: 11px; }
+  .mrnew-page .mrnew-upload-icon { flex-basis: 34px; height: 34px; }
+  .mrnew-page .mrnew-upload-content { width: calc(100% - 50px); }
+  .mrnew-page .mrnew-action-tabs .v-tab { min-width: 0 !important; padding: 0 11px; }
+  .mrnew-page .mrnew-step-intro h3 { font-size: 13px; }
+}
+
 </style>
 
 {% endblock %}

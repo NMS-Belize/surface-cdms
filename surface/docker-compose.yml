@@ -286,6 +286,7 @@ services:
   #     - gen_toa5_file
   #     - interpolation_img_cleanup
   #     - mark_stuck_station_data_files_as_error
+  #     - reconcile_stale_backup_logs
   # ---------------------------------------------------------------------------
   celery_worker_maintenance:
     image: nmsbdocker/surface-base:v1.0.0

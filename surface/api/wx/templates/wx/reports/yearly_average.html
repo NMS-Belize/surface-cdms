@@ -33,16 +33,37 @@
               <span class="ya-section-step">01</span>
               <div class="ya-section-title">
                 <h2 id="ya-filter-heading">Report parameters</h2>
-                <p>Select a station, variable and date range to generate the report.</p>
+                <p>Select a station, variable, and range of years to generate the report.</p>
               </div>
               <i class="material-icons-outlined ya-section-symbol" aria-hidden="true">tune</i>
             </div>
 
             <div class="ya-section-body">
+              <!-- Standard SURFACE station-type selector; station and variable selection
+                   are reset together when the mode changes. -->
+              <div class="ya-station-type-field">
+                <span class="ya-mode-label">Station type</span>
+                <div class="ya-mode-switch" role="group" aria-label="Station type">
+                  <button
+                    type="button"
+                    :class="{ active: stationMode === 'automatic' }"
+                    :aria-pressed="stationMode === 'automatic' ? 'true' : 'false'"
+                    :disabled="loadingStations || loadingReport"
+                    @click="setStationMode('automatic')"
+                  >Automatic</button>
+                  <button
+                    type="button"
+                    :class="{ active: stationMode === 'manual' }"
+                    :aria-pressed="stationMode === 'manual' ? 'true' : 'false'"
+                    :disabled="loadingStations || loadingReport"
+                    @click="setStationMode('manual')"
+                  >Manual</button>
+                </div>
+              </div>
               <div class="ya-filter-grid">
               <v-autocomplete
                 v-model="requestData.selectedStationId"
-                :items="stations"
+                :items="filteredStations"
                 :item-text="stationDisplayName"
                 item-value="id"
                 label="Station"
@@ -76,38 +97,60 @@
                 :no-data-text="hasSelectedStation ? 'No variables available' : 'Select a station first'"
               ></v-autocomplete>
 
-              <!-- Vuetify mounts calendar menus outside the section overflow;
-                   content-class applies stacking only to these two calendars. -->
+              <!-- Vuetify 2 only supports date/month picker types. A dedicated year grid
+                   provides a genuine year-only selector without requiring day/month clicks. -->
               <v-menu
                 v-model="menu1"
                 :close-on-content-click="false"
                 transition="scale-transition"
                 offset-y
-                max-width="290px"
                 min-width="290px"
-                content-class="ya-calendar-menu"
-                min-width="290px" max-width="290px"
+                max-width="290px"
+                content-class="ya-year-menu"
               >
                 <template v-slot:activator="{ on, attrs }">
                   <v-text-field
-                    v-model="requestData.begin_date"
-                    label="Start date"
+                    :value="requestData.begin_year"
+                    label="Start year"
+                    placeholder="Choose start year"
+                    prepend-inner-icon="mdi-calendar-range"
                     outlined
                     dense
                     readonly
                     hide-details="auto"
-                    prepend-inner-icon="mdi-calendar-month-outline"
                     v-bind="attrs"
                     v-on="on"
                   ></v-text-field>
                 </template>
-                <v-date-picker
-                  v-model="requestData.begin_date"
-                  :max="requestData.end_date || undefined"
-                  @input="menu1 = false"
-                  no-title
-                  scrollable
-                ></v-date-picker>
+                <div class="ya-year-picker" role="group" aria-label="Select start year">
+                  <div class="ya-year-picker-header">
+                    <button
+                      type="button"
+                      class="ya-year-nav"
+                      aria-label="Previous twelve years"
+                      @click="shiftYearPage('start', -1)"
+                    ><v-icon size="19">mdi-chevron-left</v-icon></button>
+                    <strong>[[ startYearPage ]]–[[ startYearPage + 11 ]]</strong>
+                    <button
+                      type="button"
+                      class="ya-year-nav"
+                      aria-label="Next twelve years"
+                      @click="shiftYearPage('start', 1)"
+                    ><v-icon size="19">mdi-chevron-right</v-icon></button>
+                  </div>
+                  <div class="ya-year-picker-grid">
+                    <button
+                      v-for="year in yearChoices('start')"
+                      :key="'start-' + year"
+                      type="button"
+                      class="ya-year-option"
+                      :class="{ 'is-selected': String(year) === requestData.begin_year }"
+                      :disabled="year > Number(requestData.end_year) || year < 1000 || year > 9999"
+                      :aria-pressed="String(year) === requestData.begin_year ? 'true' : 'false'"
+                      @click="selectYear('start', year)"
+                    >[[ year ]]</button>
+                  </div>
+                </div>
               </v-menu>
 
               <v-menu
@@ -115,31 +158,53 @@
                 :close-on-content-click="false"
                 transition="scale-transition"
                 offset-y
-                max-width="290px"
                 min-width="290px"
-                content-class="ya-calendar-menu"
-                min-width="290px" max-width="290px"
+                max-width="290px"
+                content-class="ya-year-menu"
               >
                 <template v-slot:activator="{ on, attrs }">
                   <v-text-field
-                    v-model="requestData.end_date"
-                    label="End date"
+                    :value="requestData.end_year"
+                    label="End year"
+                    placeholder="Choose end year"
+                    prepend-inner-icon="mdi-calendar-range"
                     outlined
                     dense
                     readonly
                     hide-details="auto"
-                    prepend-inner-icon="mdi-calendar-month-outline"
                     v-bind="attrs"
                     v-on="on"
                   ></v-text-field>
                 </template>
-                <v-date-picker
-                  v-model="requestData.end_date"
-                  :min="requestData.begin_date || undefined"
-                  @input="menu2 = false"
-                  no-title
-                  scrollable
-                ></v-date-picker>
+                <div class="ya-year-picker" role="group" aria-label="Select end year">
+                  <div class="ya-year-picker-header">
+                    <button
+                      type="button"
+                      class="ya-year-nav"
+                      aria-label="Previous twelve years"
+                      @click="shiftYearPage('end', -1)"
+                    ><v-icon size="19">mdi-chevron-left</v-icon></button>
+                    <strong>[[ endYearPage ]]–[[ endYearPage + 11 ]]</strong>
+                    <button
+                      type="button"
+                      class="ya-year-nav"
+                      aria-label="Next twelve years"
+                      @click="shiftYearPage('end', 1)"
+                    ><v-icon size="19">mdi-chevron-right</v-icon></button>
+                  </div>
+                  <div class="ya-year-picker-grid">
+                    <button
+                      v-for="year in yearChoices('end')"
+                      :key="'end-' + year"
+                      type="button"
+                      class="ya-year-option"
+                      :class="{ 'is-selected': String(year) === requestData.end_year }"
+                      :disabled="year < Number(requestData.begin_year) || year < 1000 || year > 9999"
+                      :aria-pressed="String(year) === requestData.end_year ? 'true' : 'false'"
+                      @click="selectYear('end', year)"
+                    >[[ year ]]</button>
+                  </div>
+                </div>
               </v-menu>
               </div>
             </div>
@@ -185,7 +250,7 @@
                 <p v-if="reportContext" class="ya-results-subtitle">
                   [[ reportContext.stationName ]] · [[ reportContext.variableName ]]
                   <span class="ya-subtitle-separator">·</span>
-                  [[ reportContext.begin_date ]] to [[ reportContext.end_date ]]
+                  [[ reportContext.begin_year ]] to [[ reportContext.end_year ]]
                 </p>
                 <p v-else class="ya-results-subtitle">Report results</p>
               </div>
@@ -302,6 +367,8 @@
   }
 
   const yaToday = yearlyAverageToday("{{ TIMEZONE_NAME|escapejs }}");
+  const yaCurrentYear = yaToday.slice(0, 4);
+  const yaYearPage = Math.floor(Number(yaCurrentYear) / 12) * 12;
 
   new Vue({
     el: '#app',
@@ -318,6 +385,7 @@
           { key: '11', short: 'Nov' }, { key: '12', short: 'Dec' }
         ],
         stations: [],
+        stationMode: 'automatic',
         variableItems: [],
         loadingStations: false,
         loadingVariables: false,
@@ -327,13 +395,14 @@
         reportError: '',
         menu1: false,
         menu2: false,
-        // Preserve the original four inputs and the get_yearly_average API.
+        startYearPage: yaYearPage,
+        endYearPage: yaYearPage,
+        // Only years are stored in the form; convert to dates when calling the API.
         requestData: {
           selectedStationId: null,
           selectedElementId: null,
-          // A year-to-date default is more useful than querying only today.
-          begin_date: yaToday.slice(0, 4) + '-01-01',
-          end_date: yaToday
+          begin_year: yaCurrentYear,
+          end_year: yaCurrentYear,
         },
         reportValues: {},
         reportContext: null,
@@ -345,21 +414,29 @@
       };
     },
     computed: {
+      // The station endpoint supplies is_automatic; tolerate boolean and string values
+      // without changing the station objects or the existing report API request.
+      filteredStations() {
+        const automatic = this.stationMode === 'automatic';
+        return this.stations.filter(station =>
+          station.is_automatic === true || station.is_automatic === false
+            ? station.is_automatic === automatic
+            : String(station.is_automatic).toLowerCase() === String(automatic)
+        );
+      },
       hasSelectedStation() {
         return this.requestData.selectedStationId !== null &&
                this.requestData.selectedStationId !== undefined &&
                this.requestData.selectedStationId !== '';
       },
       dateError() {
-        const start = this.requestData.begin_date;
-        const end = this.requestData.end_date;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(start || '') ||
-            !/^\d{4}-\d{2}-\d{2}$/.test(end || '')) {
-          return 'Select both start and end dates.';
+        const start = this.requestData.begin_year;
+        const end = this.requestData.end_year;
+        if (!/^\d{4}$/.test(start || '') || !/^\d{4}$/.test(end || '')) {
+          return 'Select both start and end years.';
         }
-        // ISO YYYY-MM-DD strings sort chronologically; no timezone conversion
-        // is needed to compare calendar-date selections.
-        return start > end ? 'The end date must be on or after the start date.' : '';
+        return Number(start) > Number(end)
+          ? 'The end year must be on or after the start year.' : '';
       },
       isFormValid() {
         return this.hasSelectedStation &&
@@ -426,11 +503,52 @@
       
       'requestData.selectedElementId'() { this.clearReport(); },
 
-      'requestData.begin_date'() { this.clearReport(); },
+      'requestData.begin_year'() { this.clearReport(); },
 
-      'requestData.end_date'() { this.clearReport(); }
+      'requestData.end_year'() { this.clearReport(); },
+
+      // Opening a year menu always shows the currently selected year's page.
+      menu1(isOpen) {
+        if (isOpen) this.startYearPage = Math.floor(Number(this.requestData.begin_year) / 12) * 12;
+      },
+      menu2(isOpen) {
+        if (isOpen) this.endYearPage = Math.floor(Number(this.requestData.end_year) / 12) * 12;
+      }
     },
     methods: {
+      yearChoices(which) {
+        const first = which === 'start' ? this.startYearPage : this.endYearPage;
+        return Array.from({ length: 12 }, (_, index) => first + index);
+      },
+      shiftYearPage(which, direction) {
+        const property = which === 'start' ? 'startYearPage' : 'endYearPage';
+        const next = this[property] + direction * 12;
+        // The API works with four-digit years; keep navigation in that range.
+        if (next >= 996 && next <= 9996) this[property] = next;
+      },
+      selectYear(which, year) {
+        const other = which === 'start'
+          ? Number(this.requestData.end_year)
+          : Number(this.requestData.begin_year);
+        if (year < 1000 || year > 9999 ||
+            (which === 'start' && year > other) ||
+            (which === 'end' && year < other)) return;
+
+        if (which === 'start') {
+          this.requestData.begin_year = String(year);
+          this.menu1 = false;
+        } else {
+          this.requestData.end_year = String(year);
+          this.menu2 = false;
+        }
+      },
+
+      setStationMode(mode) {
+        if (this.loadingStations || this.loadingReport || this.stationMode === mode) return;
+        this.stationMode = mode;
+        // The existing station watcher resets dependent variables and results.
+        this.requestData.selectedStationId = null;
+      },
       stationDisplayName(station) {
         if (!station) return '';
         return [station.name, station.code ? '(' + station.code + ')' : '']
@@ -521,7 +639,9 @@
           if (requestId === this.variableRequestId) this.loadingVariables = false;
         }
       },
-      async getYearlyReportData(beginDate, endDate, stationId, variableId) {
+      async getYearlyReportData(beginYear, endYear, stationId, variableId) {
+        const beginDate = beginYear + '-01-01';
+        const endDate = endYear + '-01-01';
         const requestId = ++this.reportRequestId;
         const station = this.stations.find(item => String(item.id) === String(stationId));
         const variable = this.variableItems.find(item => String(item.variable) === String(variableId));
@@ -550,8 +670,8 @@
           this.reportContext = {
             stationName: station ? this.stationDisplayName(station) : 'Station ' + stationId,
             variableName: variable ? variable.variable_name : 'Variable ' + variableId,
-            begin_date: beginDate,
-            end_date: endDate
+            begin_year: beginYear,
+            end_year: endYear
           };
           this.hasSearched = true;
         } catch (error) {
@@ -566,8 +686,8 @@
       handleRequestParameters() {
         if (!this.isFormValid || this.loadingReport) return;
         this.getYearlyReportData(
-          this.requestData.begin_date,
-          this.requestData.end_date,
+          this.requestData.begin_year,
+          this.requestData.end_year,
           this.requestData.selectedStationId,
           this.requestData.selectedElementId
         );
@@ -663,6 +783,52 @@
   .ya-page .ya-section-title p { margin: 3px 0 0; color: #777; font-size: 12px; line-height: 1.5; }
   .ya-page .ya-section-symbol { color: #9a9a9a; font-size: 23px; }
   .ya-page .ya-section-body { padding: 19px 21px 17px; }
+
+  /* Same segmented Automatic / Manual control as Maintenance Reports. */
+  .ya-page .ya-station-type-field {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .ya-page .ya-mode-label {
+    color: #485564;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .ya-page .ya-mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    padding: 3px;
+    border: 1px solid #dce3ea;
+    border-radius: 7px;
+    background: #fff;
+  }
+  .ya-page .ya-mode-switch button {
+    appearance: none;
+    border: 0;
+    border-radius: 5px;
+    padding: 7px 17px;
+    background: transparent;
+    color: #687585;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .12s, color .12s;
+  }
+  .ya-page .ya-mode-switch button.active {
+    background: #eaf2ff;
+    color: #1f60a7;
+  }
+  .ya-page .ya-mode-switch button:focus-visible {
+    outline: 2px solid #1f60a7;
+    outline-offset: 2px;
+  }
+  .ya-page .ya-mode-switch button:disabled {
+    cursor: not-allowed;
+    opacity: .78;
+  }
 
   /* One compact row on wide screens; two rows when space is restricted. */
   .ya-page .ya-filter-grid {
@@ -766,8 +932,56 @@
     color: #888; font-size: 12px; margin: 0;
   }
   .ya-page .ya-placeholder { min-height: 180px; }
-  /* Scope calendar stacking to this page: never override every Vuetify menu. */
-  .ya-calendar-menu { z-index: 2100 !important; }
+  /* Keep the year-only menus compact; never override other Vuetify menus. */
+  .ya-year-menu { z-index: 2100 !important; }
+  .ya-year-picker {
+    width: 290px;
+    padding: 12px;
+    border: 1px solid #e2e6ea;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 8px 22px rgba(20, 29, 38, .08);
+  }
+  .ya-year-picker-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    color: #303b48;
+    font-size: 13px;
+  }
+  .ya-year-nav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .ya-year-nav:hover { background: #f2f4f7; }
+  .ya-year-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .ya-year-option {
+    border: 0;
+    border-radius: 6px;
+    padding: 9px 2px;
+    background: #fff;
+    color: #374151;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ya-year-option:hover:not(:disabled) { background: #f1f4f7; }
+  .ya-year-option.is-selected { background: #eaf2ff; color: #1f60a7; }
+  .ya-year-option:disabled { opacity: .32; cursor: not-allowed; }
+  .ya-year-option:focus-visible,
+  .ya-year-nav:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
 
   @media (max-width: 1180px) {
     .ya-page .ya-filter-grid { grid-template-columns: repeat(2, minmax(200px, 1fr)); }

@@ -312,6 +312,9 @@ CELERY_TASK_ROUTES = {
     'wx.tasks.disable_unregistered_periodic_tasks': {
         'queue': 'maintenance',
     },
+    'surface.reconcile_stale_backup_logs': {
+        'queue': 'maintenance',
+    },
 
     # -----------------------------------------------------------------------
     # Export Queue
@@ -455,6 +458,10 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 15000000  #15MB
 
 # check to ensure the permission map is always up to date
 WX_PERMISSIONS_STRICT_MAP = True  # set False in prod if you’re worried
+
+# controles how often liveliness checks on backup task are completed
+BACKUP_HEARTBEAT_INTERVAL_SECONDS = 60
+BACKUP_HEARTBEAT_STALE_MINUTES = 20
 
 # surface version
 APP_VERSION_LABEL = str(os.getenv('SURFACE_CDMS_VERSION'))

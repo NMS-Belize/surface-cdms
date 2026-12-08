@@ -12,16 +12,6 @@
 
     <v-app>
       <main class="de-workspace">
-        <v-alert 
-          text
-          color="purple" 
-          dense 
-          icon="mdi-clock"
-          dark
-          dismissible  
-        >
-          <span> The start is included and the end is excluded.</span>
-        </v-alert>
 
         <form class="de-form">
           <!-- Station filtering and selection -->
@@ -77,24 +67,54 @@
               ></v-autocomplete>
             </v-col>
 
-            <!-- is active switch -->
+            <!-- Station status: use the shared segmented toggle appearance. -->
             <v-col cols="12" sm="6" md="2">
-              <v-switch
-                inset
-                v-model="filter.isActive"
-                @change="invertValue(filter.isActive)"
-                :label="filter.isActive === true ? 'Active' : 'Inactive'"
-              ></v-switch>
+              <div class="de-mode-field">
+                <label class="de-mode-label">Station status</label>
+                <div class="de-mode-switch" role="group" aria-label="Station status">
+                  <button
+                    type="button"
+                    :class="{ active: filter.isActive }"
+                    :aria-pressed="filter.isActive ? 'true' : 'false'"
+                    @click="setStationStatus(true)"
+                  >
+                    Active
+                  </button>
+                  <button
+                    type="button"
+                    :class="{ active: !filter.isActive }"
+                    :aria-pressed="!filter.isActive ? 'true' : 'false'"
+                    @click="setStationStatus(false)"
+                  >
+                    Inactive
+                  </button>
+                </div>
+              </div>
             </v-col>
 
-            <!-- is automatic switch -->
+            <!-- Station type: same segmented toggle design as Maintenance Reports. -->
             <v-col cols="12" sm="6" md="2">
-              <v-switch
-                inset
-                v-model="filter.isAutomatic"
-                @change="invertValue(filter.isAutomatic)"
-                :label="filter.isAutomatic === true ? 'Automatic' : 'Manual'"
-              ></v-switch>
+              <div class="de-mode-field">
+                <label class="de-mode-label">Station type</label>
+                <div class="de-mode-switch" role="group" aria-label="Station type">
+                  <button
+                    type="button"
+                    :class="{ active: filter.isAutomatic }"
+                    :aria-pressed="filter.isAutomatic ? 'true' : 'false'"
+                    @click="setStationMode(true)"
+                  >
+                    Automatic
+                  </button>
+                  <button
+                    type="button"
+                    :class="{ active: !filter.isAutomatic }"
+                    :aria-pressed="!filter.isAutomatic ? 'true' : 'false'"
+                    @click="setStationMode(false)"
+                  >
+                    Manual
+                  </button>
+                </div>
+              </div>
             </v-col>
           </v-row>
 
@@ -938,6 +958,21 @@
             this.final_time = '00:00';
           }
         },
+        // Changing station status clears selected stations, matching the old v-switch.
+        setStationStatus(isActive) {
+          if (this.filter.isActive === isActive) return;
+          this.filter.isActive = isActive;
+          this.station = [];
+        },
+
+        // Preserve the original station-reset behavior when switching modes.
+        // The existing watcher continues to adjust the available export sources.
+        setStationMode(isAutomatic) {
+          if (this.filter.isAutomatic === isAutomatic) return;
+          this.filter.isAutomatic = isAutomatic;
+          this.station = [];
+        },
+
         invertValue(bool){
           this.station = [];
           bool = !bool;
@@ -1160,6 +1195,15 @@
   .de-page .de-section-body .v-label { color: #626262; }
   .de-page .de-section-body .v-input--switch { margin-top: 0; padding-top: 4px; }
   .de-page .de-section-body .v-input--switch .v-label { font-size: 13px; }
+
+  /* Station type and station status share the Maintenance Report segmented control. */
+  .de-page .de-mode-field { display: inline-flex; flex-direction: column; gap: 8px; }
+  .de-page .de-mode-label { color: #485564; font-size: 12px; font-weight: 600; }
+  .de-page .de-mode-switch { display: inline-flex; align-items: center; gap: 0; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .de-page .de-mode-switch button { appearance: none; padding: 7px 17px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: #687585; cursor: pointer; transition: background .12s, color .12s; }
+  .de-page .de-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .de-page .de-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
+  .de-page .de-mode-switch button:disabled { cursor: not-allowed; opacity: .78; }
   .de-page .de-section-body .v-chip { background-color: #f3f3f3; color: #444; font-size: 12px; }
   .de-page .de-select-all { margin-top: 3px; width: 100%; min-height: 40px; letter-spacing: 0; text-transform: none; }
   .de-page .de-filter-row { margin-bottom: 0 !important; }

@@ -170,10 +170,12 @@ class Variable(BaseModel):
 
     symbol = models.CharField(
         max_length=8,
+        unique=True
     )
 
     name = models.CharField(
         max_length=40,
+        unique=True
     )
 
     sampling_operation = models.ForeignKey(
@@ -1567,7 +1569,7 @@ class BackupTask(BaseModel):
     cron_schedule = models.CharField(max_length=64, default='0 0 * * *', validators=[cron_validator])
     file_name = models.CharField(max_length=1024)
     retention = models.IntegerField(verbose_name="Retention (in days)")
-    ftp_server = models.ForeignKey(FTPServer, on_delete=models.DO_NOTHING, null=True, blank=True)
+    ftp_server = models.ForeignKey(FTPServer, on_delete=models.CASCADE, null=True, blank=True)
     remote_folder = models.CharField(max_length=1024)
     is_active = models.BooleanField()
 
@@ -1581,6 +1583,7 @@ class BackupLog(BaseModel):
     status = models.CharField(max_length=64)
     message = models.CharField(max_length=1024)
     backup_task = models.ForeignKey(BackupTask, on_delete=models.CASCADE)
+    last_heartbeat_at = models.DateTimeField(null=True, blank=True, db_index=True)
     file_path = models.CharField(max_length=1024)
     file_size = models.FloatField(null=True, blank=True, verbose_name="File Size (MB)")
 

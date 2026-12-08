@@ -30,10 +30,32 @@
 
           <form class="sr-filter-form" @submit.prevent="fetchData()">
             <div class="sr-field-label">STATION &amp; DATA SOURCE</div>
+
+            <!-- Station mode filters stations and available report sources; date limits remain unchanged. -->
+            <div class="sr-station-type-field">
+              <label class="sr-station-type-label" id="sr-station-type-label">Station type</label>
+              <div class="sr-mode-switch" role="group" aria-labelledby="sr-station-type-label">
+                <button
+                  type="button"
+                  :class="{ active: isAutomaticMode }"
+                  :aria-pressed="isAutomaticMode ? 'true' : 'false'"
+                  :disabled="loading || rendering"
+                  @click="setStationMode(true)"
+                >Automatic</button>
+                <button
+                  type="button"
+                  :class="{ active: !isAutomaticMode }"
+                  :aria-pressed="!isAutomaticMode ? 'true' : 'false'"
+                  :disabled="loading || rendering"
+                  @click="setStationMode(false)"
+                >Manual</button>
+              </div>
+            </div>
+
             <div class="sr-main-fields">
               <v-autocomplete
                 v-model="station"
-                :items="stations"
+                :items="filteredStations"
                 label="Station"
                 return-object
                 autocomplete="off"
@@ -41,7 +63,7 @@
               ></v-autocomplete>
               <v-select
                 v-model="source"
-                :items="sources"
+                :items="availableSources"
                 label="Data Source"
                 @change="changeSource"
                 outlined dense hide-details="auto"
@@ -458,6 +480,9 @@
 
       station: null,
 
+      // Display automatic stations initially; linked reports select their actual station type.
+      isAutomaticMode: true,
+
       measurement_variable: null,
 
       source: 0,
@@ -554,18 +579,28 @@
 
     },
 
+    computed: {
+      // Station metadata arrives as Django-rendered strings; normalize before comparison.
+      filteredStations() {
+        return this.stations.filter(station => this.parseBool(station.is_automatic) === this.isAutomaticMode);
+      },
+
+      // Manual stations support summaries only; keep original source values/indices
+      // so the existing request format, date fields, and range limits still work.
+      availableSources() {
+        return this.isAutomaticMode
+          ? this.sources
+          : this.sources.filter(item => item.value !== 0);
+      }
+    },
+
     mounted() {
-
       window.addEventListener("load", () => {
-
         this.setStationAndRunQuery();
-
       });
 
-      if(this.stations)
-
-        this.station = this.stations[0]
-
+      // Preserve a convenient initial selection, but never select a station hidden by the mode.
+      this.station = this.filteredStations[0] || null;
     },
 
     methods: {
@@ -586,6 +621,24 @@
 
 
 
+      // Changing mode clears a station belonging to the other type.
+      setStationMode(isAutomatic) {
+        if (this.loading || this.rendering || this.isAutomaticMode === isAutomatic) return;
+        this.isAutomaticMode = isAutomatic;
+        this.station = null;
+
+        // Raw Data is not available for Manual stations. Switch to Hourly Summary
+        // and let the existing handler keep reporting dates consistent.
+        this.ensureAllowedSource();
+      },
+
+      ensureAllowedSource() {
+        if (!this.isAutomaticMode && this.source === 0) {
+          this.source = 1;
+          this.changeSource();
+        }
+      },
+
       setStationAndRunQuery(stationId) {
 
         const queryString = window.location.search;
@@ -602,7 +655,22 @@
 
 
 
-        this.station = this.stations.find(station => station['value'] == station_id);
+        // Direct links (e.g. from Data Inventory) must select the station's actual
+        // type before displaying the matching station in the filtered dropdown.
+        const linkedStation = station_id
+          ? this.stations.find(station => String(station.value) === String(station_id))
+          : null;
+
+        if (linkedStation) {
+          this.isAutomaticMode = this.parseBool(linkedStation.is_automatic);
+          this.station = linkedStation;
+          // Deep links may open a Manual station while Raw Data is still the default.
+          this.ensureAllowedSource();
+        } else if (station_id) {
+          // Invalid station IDs must not trigger a report request with no station.
+          this.station = null;
+          return;
+        }
 
         if(station_id && start_date && end_date && measurement_variable){
 
@@ -683,6 +751,13 @@
 
 
       fetchData() {
+
+        // Validate the selected station too, not just the visible source list.
+        // This prevents a programmatic/stale Raw Data selection for Manual stations.
+        if (!this.station) return;
+        if (!this.parseBool(this.station.is_automatic) && this.source === 0) {
+          this.ensureAllowedSource();
+        }
 
         this.loading = true;
 
@@ -1262,6 +1337,15 @@
   .sr-page .sr-panel-heading p, .sr-page .sr-results-header p { color: #77818e; font-size: 12.5px; margin: 3px 0 0; }
   .sr-page .sr-filter-form { margin: 0; padding: 0; }
   .sr-page .sr-field-label { font-size: 11px; color: #78828e; font-weight: 700; letter-spacing: .65px; margin-bottom: 14px; }
+
+  /* Same segmented station mode as Maintenance Reports; scoped to Station Report. */
+  .sr-page .sr-station-type-field { display: inline-flex; flex-direction: column; gap: 8px; margin-bottom: 19px; }
+  .sr-page .sr-station-type-label { color: #485564; font-size: 12px; font-weight: 600; }
+  .sr-page .sr-mode-switch { display: inline-flex; align-items: center; gap: 0; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .sr-page .sr-mode-switch button { appearance: none; padding: 7px 17px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: #687585; cursor: pointer; transition: background .12s, color .12s; }
+  .sr-page .sr-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .sr-page .sr-mode-switch button:disabled { cursor: not-allowed; opacity: .78; }
+  .sr-page .sr-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
   .sr-page .sr-main-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .sr-page .sr-period-label { margin-top: 23px; }
   .sr-page .sr-periods { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }

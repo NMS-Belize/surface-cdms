@@ -214,6 +214,7 @@ ENDPOINT_PARENT_PAGE = {
     "ftp-ingestion-file-availability": ("ftp-ingestion", "read"),
     "ftp-ingestion-file-download": ("ftp-ingestion", "write"),
 
+
     # -------------------------------------------------------------------------
     # LRGS Config Page (ftp-ingestion)
     # -------------------------------------------------------------------------
@@ -496,16 +497,23 @@ ENDPOINT_PARENT_PAGE = {
 
 
     # -------------------------------------------------------------------------
-    # Configuration Settings Page (configuration-settings)
+    # System Management Page (system-management)
     # -------------------------------------------------------------------------
     # Page:
-    #   configuration-settings (GET page)
-    "upload-document": ("configuration-settings", "write"),
-    "download-document": ("configuration-settings", "write"),
-    "organization_logo_details": ("configuration-settings", "write"),
-    "upload_or_delete_organization_logo": ("configuration-settings", "write"),
-    "download_organization_logo": ("configuration-settings", "write"),
-    "save_synop_order": ("configuration-settings", "write"),
+    #   system-management (GET page)
+    "upload-document": ("system-management", "write"),
+    "download-document": ("system-management", "write"),
+    "organization_logo_details": ("system-management", "write"),
+    "upload_or_delete_organization_logo": ("system-management", "write"),
+    "download_organization_logo": ("system-management", "write"),
+    "save_synop_order": ("system-management", "write"),
+    # SUB PAGE Permissions
+    # Backup Management
+    "backup-tasks-api": ("backup-management", "read"),
+    "backup-task-preview-api": ("backup-management", "read"),
+    "backup-task-detail-api": ("backup-management", "write"),
+    "backup-task-run-api": ("backup-management", "write"),
+    "backup-logs-api": ("backup-management", "read"),
 
 
     # # Add more mappings below...

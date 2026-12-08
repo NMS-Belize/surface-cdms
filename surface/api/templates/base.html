@@ -1254,7 +1254,7 @@
             {% endif %}
 
             <!-- settings tab -->
-            {% if request|has_any_feature_permission:"configuration-settings:read, user-management:read" %}
+            {% if request|has_any_feature_permission:"system-management:read, user-management:read" %}
             <li id="settings-group" class="hover-item nav-dropdown-toggle">
 
               <!-- tab name -->
@@ -1268,15 +1268,15 @@
                 </span>
               </a>
               {% if request|has_any_feature_permission:"user-management:read" %}
-                 <a id="user-management"  href="{% url 'user-management' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Users<i class="material-icons secondary-content">groups</i></a>
+                 <a id="user-management"  href="{% url 'user-management' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">User Management<i class="material-icons secondary-content">groups</i></a>
               {% endif %}
 
-              {% if request|has_any_feature_permission:"configuration-settings:read" %}
-                <a id="configuration-settings"  href="{% url 'configuration-settings' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Configuration<i class="material-icons secondary-content">build</i></a>
+              {% if request|has_any_feature_permission:"system-management:read" %}
+                <a id="system-management"  href="{% url 'system-management' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">System Management<i class="material-icons secondary-content">build</i></a>
               {% endif %}
 
               {% if request.user.is_superuser %}
-                <a id="admin-area"  href="{% url 'admin:index' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Administrative Area<i class="material-icons secondary-content">business_center</i></a>
+                <a id="admin-area"  href="{% url 'admin:index' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Site Administration<i class="material-icons secondary-content">business_center</i></a>
               {% endif %}
 
               <!-- pill border at the bottom of the dropdown -->

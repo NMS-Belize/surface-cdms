@@ -45,10 +45,32 @@
             </div>
 
             <div class="vr-field-label vr-secondary-label">STATIONS &amp; DATA SOURCE</div>
+
+            <!-- Match the Maintenance Report station-type selector. -->
+            <div class="vr-station-mode-field">
+              <label class="vr-station-mode-label">Station type</label>
+              <div class="vr-mode-switch" role="group" aria-label="Station type">
+                <button
+                  type="button"
+                  :class="{ active: stationTypeIsAutomatic }"
+                  :aria-pressed="stationTypeIsAutomatic ? 'true' : 'false'"
+                  :disabled="loading || rendering"
+                  @click="setStationMode(true)"
+                >Automatic</button>
+                <button
+                  type="button"
+                  :class="{ active: !stationTypeIsAutomatic }"
+                  :aria-pressed="!stationTypeIsAutomatic ? 'true' : 'false'"
+                  :disabled="loading || rendering"
+                  @click="setStationMode(false)"
+                >Manual</button>
+              </div>
+            </div>
+
             <div class="vr-station-source-fields">
               <v-autocomplete
                 v-model="request.stations"
-                :items="station_list"
+                :items="filteredStationList"
                 item-text="text"
                 item-value="id"
                 label="Stations"
@@ -58,7 +80,7 @@
               ></v-autocomplete>
               <v-select
                 v-model="source"
-                :items="sources"
+                :items="availableSources"
                 label="Data Source"
                 @change="changeSource"
                 outlined dense hide-details="auto"
@@ -434,6 +456,7 @@
     },
     data: {
       request: { variables: [], stations: [] },
+      stationTypeIsAutomatic: true,
       currentSource: null,
       allData: {},
       timezone: "{{ TIMEZONE_NAME|escapejs }}",
@@ -441,7 +464,11 @@
 
       station_list: [
         {% for station in station_list %}
-        { id: {{ station.id }}, text: "{{ station.name|escapejs }} - {{ station.code|escapejs }}" },
+        {
+          id: {{ station.id }},
+          text: "{{ station.name|escapejs }} - {{ station.code|escapejs }}",
+          is_automatic: {{ station.is_automatic|yesno:"true,false" }}
+        },
         {% endfor %}
       ],
       variable_list: [
@@ -484,11 +511,40 @@
       rendering: false,
       no_data: false,
     },
+    computed: {
+      // Filter the dropdown only; preserve the complete station list for other uses.
+      filteredStationList() {
+        return this.station_list.filter(station => station.is_automatic === this.stationTypeIsAutomatic);
+      },
+
+      // Manual stations can use summaries, but not the raw observations source.
+      // Keep numeric source IDs unchanged for the existing report API.
+      availableSources() {
+        return this.stationTypeIsAutomatic
+          ? this.sources
+          : this.sources.filter(item => item.value !== 0);
+      },
+    },
     mounted() {
       axios.defaults.xsrfHeaderName = 'X-CSRFToken';
       axios.defaults.xsrfCookieName = 'csrftoken';
     },
     methods: {
+      setStationMode(isAutomatic) {
+        if (this.loading || this.rendering || this.stationTypeIsAutomatic === isAutomatic) return;
+        this.stationTypeIsAutomatic = isAutomatic;
+        // Prevent stations of the previous type from remaining selected.
+        // Keep variable selections unchanged for the next report.
+        this.request.stations = [];
+
+        // Raw Data is not available for Manual stations. Moving to Hourly
+        // also reuses the existing date-reset logic for the selected source.
+        if (!isAutomatic && this.source === 0) {
+          this.source = 1;
+          this.changeSource();
+        }
+      },
+
       getParams() {
         const start = this.formatDatetimeForRequest(
           moment(`${this.initial_date} ${this.initial_time}`).tz(this.timezone, true)
@@ -520,6 +576,14 @@
 
       async fetchData() {
         if (this.loading || this.rendering || !this.request.variables.length || !this.request.stations.length) return;
+
+        // Guard the API request too: hiding Raw Data in a dropdown does not
+        // prevent a stale or programmatically assigned source value.
+        if (!this.stationTypeIsAutomatic && this.source === 0) {
+          this.error_message = 'Raw Data reports are not available for Manual stations. Select a summary source.';
+          this.error = true;
+          return;
+        }
 
         const startDate = new Date(this.initial_date);
         const endDate = new Date(this.final_date);
@@ -913,6 +977,15 @@
   .vr-page .vr-station-source-fields { display: grid; grid-template-columns: minmax(0,2fr) minmax(220px,1fr); gap: 16px; align-items: start; }
   .vr-page .vr-station-source-fields > *, .vr-page .vr-multi-select { min-width: 0; }
   .vr-page .vr-secondary-label { margin-top: 23px; }
+
+  /* Segmented station-type control: same colors and geometry as Maintenance Report. */
+  .vr-page .vr-station-mode-field { display: inline-flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+  .vr-page .vr-station-mode-label { color: #485564; font-size: 12px; font-weight: 600; }
+  .vr-page .vr-mode-switch { display: inline-flex; align-items: center; gap: 0; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .vr-page .vr-mode-switch button { appearance: none; padding: 7px 17px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: #687585; cursor: pointer; transition: background .12s, color .12s; }
+  .vr-page .vr-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .vr-page .vr-mode-switch button:disabled { cursor: not-allowed; opacity: .78; }
+  .vr-page .vr-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
   .vr-page .vr-selection-meta { font-size: 11px; color: #87929f; margin: 4px 0 1px; }
   @media (max-width: 850px) { .vr-page .vr-station-source-fields { grid-template-columns: 1fr; } }
 
