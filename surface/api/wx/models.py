@@ -394,9 +394,9 @@ class Watershed(models.Model):
 
 
 class Station(BaseModel):    
-    name = models.CharField(max_length=256)
+    name = models.CharField(max_length=256, unique=True)
     
-    alias_name = models.CharField(max_length=256, null=True, blank=True)
+    alias_name = models.CharField(max_length=256, null=True, blank=True, unique=True)
     
     begin_date = models.DateTimeField(null=True)
     
@@ -1346,6 +1346,14 @@ class ManualStationDataFile(BaseModel):
     observation = models.TextField(null=True, blank=True)
     override_data_on_conflict = models.BooleanField(default=False)
     is_manually_reviewed = models.BooleanField(default=False)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    initiated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="manual_station_imports_initiated",
+    )
 
     def __str__(self):
         return f'{self.filepath}'
@@ -1705,7 +1713,6 @@ class Equipment(BaseModel):
         return f"{self.equipment_type.name} {model_name} {self.serial_number}"
    
 
-
 class VisitType(BaseModel):
     name = models.CharField(max_length=64, unique=True, blank=False, null=False)
     description = models.CharField(max_length=256, blank=True, null=True)
@@ -1796,6 +1803,7 @@ class MaintenanceReportEquipment(BaseModel):
     class Meta:
         unique_together = (('maintenance_report', 'new_equipment'), ('maintenance_report', 'equipment_type', 'equipment_order'))
 
+
 class WMOCodeValue(BaseModel):
     code_table = models.ForeignKey(CodeTable, on_delete=models.DO_NOTHING)
     value = models.CharField(max_length=8)
@@ -1804,23 +1812,28 @@ class WMOCodeValue(BaseModel):
     class Meta:
         unique_together = ('code_table', 'value')
 
+
 class AquaCropCropType(models.IntegerChoices):
     LEAFY = 1, 'Leafy vegetable'
     ROOT_TUBER = 2, 'Root/tuber'
     FRUIT_GRAIN = 3, 'Fruit/grain'
 
+
 class AquaCropPlantMethod(models.IntegerChoices):
     TRANSPLANTED = 0, 'Transplanted'
     SOWN = 1, 'Sown'
+
 
 class AquaCropCalendarType(models.IntegerChoices):
     CALENDAR = 1, 'Calendar days'
     GDD = 2, 'Growing degree days'
 
+
 class AquaCropGDDMethods(models.IntegerChoices):
     FAO_METHOD_1 = 1, 'FAO Method 1'
     FAO_METHOD_2 = 2, 'FAO Method 2'
     FAO_METHOD_3 = 3, 'FAO Method 3'
+
 
 class Crop(BaseModel):
     name = models.CharField(

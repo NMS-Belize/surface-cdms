@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-
+{% block title %}SURFACE - Wave Data Analysis{% endblock %}
 {% block content %}
 <!--
   Wave Data Analysis follows the same compact, neutral SURFACE report design
@@ -19,12 +19,11 @@
       <main class="wa-workspace">
         <section class="wa-section" aria-labelledby="wa-parameters-heading">
           <div class="wa-section-head">
-            <span class="wa-section-step" aria-hidden="true">01</span>
+            <span class="wa-section-icon" aria-hidden="true"><v-icon size="20">mdi-tune-variant</v-icon></span>
             <div class="wa-section-title">
               <h2 id="wa-parameters-heading">Analysis parameters</h2>
               <p>Select a station and time, then configure the wave analysis window.</p>
             </div>
-            <i class="material-icons-outlined wa-section-symbol" aria-hidden="true">tune</i>
           </div>
 
           <form class="wa-form" @submit.prevent="getHighFrequencyData">
@@ -122,7 +121,7 @@
 
         <section class="wa-section wa-results" aria-labelledby="wa-results-heading">
           <div class="wa-section-head wa-results-head">
-            <span class="wa-section-step" aria-hidden="true">02</span>
+            <span class="wa-section-icon wa-results-icon" aria-hidden="true"><v-icon size="20">mdi-chart-areaspline</v-icon></span>
             <div class="wa-section-title">
               <h2 id="wa-results-heading">Wave analysis results</h2>
               <p v-if="reportContext">[[ reportContext.station ]] · [[ reportContext.date ]] [[ reportContext.time ]] · [[ reportContext.range ]] window</p>
@@ -152,10 +151,13 @@
               <v-tab-item v-for="(result, index) in reportTabs" :key="result.key"
                           :value="'wa-tab-' + index" eager :transition="false" :reverse-transition="false">
                 <div class="wa-chart-panel">
-                  <div class="wa-panel-heading">
-                    <div>
-                      <h3>Wave profile</h3>
-                      <p>Drag across the chart to zoom. The table and statistics below follow the selected time range.</p>
+                  <div class="wa-panel-heading wa-chart-heading">
+                    <div class="wa-panel-heading-identity">
+                      <span class="wa-panel-heading-icon" aria-hidden="true"><v-icon size="18">mdi-chart-line</v-icon></span>
+                      <div>
+                        <h3>Wave profile</h3>
+                        <p>Drag across the chart to zoom. The table and statistics below follow the selected time range.</p>
+                      </div>
                     </div>
                     <span v-if="result.zoomed" class="wa-zoom-label">Zoomed range</span>
                   </div>
@@ -164,9 +166,12 @@
 
                 <div class="wa-table-panel">
                   <div class="wa-panel-heading wa-table-heading">
-                    <div>
-                      <h3>Observation data</h3>
-                      <p>[[ result.rows.length ]] [[ result.rows.length === 1 ? 'reading' : 'readings' ]] in the current chart range. Statistics use all readings in this range, not just the current table page.</p>
+                    <div class="wa-panel-heading-identity">
+                      <span class="wa-panel-heading-icon" aria-hidden="true"><v-icon size="18">mdi-table-large</v-icon></span>
+                      <div>
+                        <h3>Observation data</h3>
+                        <p>[[ result.rows.length ]] [[ result.rows.length === 1 ? 'reading' : 'readings' ]] in the current chart range. Statistics use all valid readings in this range, not just the current table page.</p>
+                      </div>
                     </div>
                     <v-btn outlined color="success" small class="wa-export-btn" :disabled="!result.rows.length"
                            @click="exportCSV(result)">
@@ -233,7 +238,7 @@
                       </tfoot>
                     </table>
                   </div>
-                  <p class="wa-table-note">— indicates missing data; zero and negative values are valid. Select a column header to sort. Downloaded CSV data follows the current chart zoom.</p>
+                  <p class="wa-table-note">— indicates missing data (including -99.9); zero and other negative values are valid. Select a column header to sort. Downloaded CSV data follows the current chart zoom.</p>
                 </div>
               </v-tab-item>
             </v-tabs-items>
@@ -253,18 +258,24 @@
 
 {% block localjavascript %}
 <script>
-  // Keep the existing station list and get-wave-data endpoint contract.
-  // Only the presentation and client-side table processing are redesigned.
+  // The time entered by the user, the API's tz_client parameter, the chart
+  // axis, and the observation table must all use the same SURFACE timezone.
+  // Do not derive this from the browser's timezone: users may be remote.
+  // The configured timezone is supplied by Django's template context.
+  const waSurfaceTimezone = "{{ TIMEZONE_NAME|default:'UTC'|escapejs }}";
+
   new Vue({
     el: '#app',
     vuetify: new Vuetify(),
     delimiters: ['[[', ']]'],
     data() {
       return {
-        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        timezone: waSurfaceTimezone,
         requestObject: {
-          initial_date: moment().format('YYYY-MM-DD'),
-          initial_time: moment().format('HH:mm'),
+          // Date/time defaults use the same clock as the analysis request,
+          // even when the user's browser is in another timezone.
+          initial_date: moment().tz(waSurfaceTimezone).format('YYYY-MM-DD'),
+          initial_time: moment().tz(waSurfaceTimezone).format('HH:mm'),
           initial_date_menu: false,
           initial_time_menu: false,
           range_interval: null,
@@ -358,10 +369,12 @@
         this.chartInstances = [];
       },
       numericValue(value) {
-        // Never use a truthiness test here: 0 is a real measurement.
+        // SURFACE uses -99.9 as its missing-observation sentinel. Exclude it
+        // from charts, statistics, extrema highlighting, tables, and exports.
+        // Keep 0 and all other finite negative readings as valid numbers.
         if (value === null || value === undefined || value === '') return null;
         const parsed = Number(value);
-        return Number.isFinite(parsed) ? parsed : null;
+        return Number.isFinite(parsed) && parsed !== -99.9 ? parsed : null;
       },
       pointTimestamp(point) {
         const raw = Array.isArray(point) ? point[0] : point && point.x;
@@ -372,9 +385,26 @@
       pointValue(point) {
         return this.numericValue(Array.isArray(point) ? point[1] : point && point.y);
       },
+      chartPointWithoutMissing(point) {
+        // Highcharts receives the original API series separately from the
+        // table: sanitize its data too, otherwise -99.9 still plots as a real
+        // value even though the table and statistics correctly exclude it.
+        // Copy only sentinel points to avoid mutating the API response.
+        const raw = Array.isArray(point) ? point[1] : point && point.y;
+        if (this.numericValue(raw) !== null || Number(raw) !== -99.9) return point;
+        if (Array.isArray(point)) {
+          const clean = point.slice();
+          clean[1] = null;
+          return clean;
+        }
+        if (point && typeof point === 'object') {
+          return Object.assign({}, point, { y: null });
+        }
+        return point;
+      },
       formatDateTime(timestamp) {
         // Highcharts timestamps are milliseconds since the Unix epoch.
-        // The original page displays the browser-local timestamp using moment.
+        // Display the absolute timestamp in SURFACE's configured timezone.
         return moment.utc(timestamp).tz(this.timezone).format('YYYY-MM-DD HH:mm:ss');
       },
       createTabData(key, source, index) {
@@ -527,7 +557,13 @@
                 afterSetExtremes: function(event) { that.updateZoomedTable(index, event); }
               })
             }),
-            series: (original.series || []).map(series => Object.assign({}, series, { turboThreshold: 0 }))
+            series: (original.series || []).map(series => Object.assign({}, series, {
+              // Highcharts must receive the same missing-data treatment as
+              // the table. Null points produce gaps rather than false lows.
+              data: (series.data || []).map(point => this.chartPointWithoutMissing(point)),
+              connectNulls: false,
+              turboThreshold: 0
+            }))
           });
           const chart = Highcharts.chart('wa-chart-' + index, config);
           this.chartInstances[index] = chart;
@@ -751,5 +787,139 @@
     .wa-page .wa-table-controls { padding: 10px; }
     .wa-page .wa-chart { height: 350px; }
   }
+
+
+/* ================================================================
+   SURFACE REPORT VISUAL CONSISTENCY
+   Match Station Report, Variable Report, Station Compare, Yearly Average,
+   and Extremes and Means. Presentation only: the data request, charts,
+   zoom-driven statistics, sorting and CSV remain exactly as supplied.
+   No colored top-edge stripes; every rule stays under .wa-page.
+   ================================================================ */
+
+.wa-page .wa-page-heading h1 { color: #252c34; }
+.wa-page .wa-page-heading p { color: #6b7280; font-size: 14px; }
+.wa-page .wa-section {
+  border-color: #dce2e7;
+  box-shadow: 0 2px 10px rgba(20,29,38,.025);
+}
+.wa-page .wa-section-title h2 { color: #252e38; font-size: 17px; }
+.wa-page .wa-section-title p { color: #77818e; font-size: 12.5px; }
+
+/* Use meaningful section icons, not 01/02 labels. */
+.wa-page .wa-section-icon {
+  width: 37px; height: 37px; flex: 0 0 37px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #fff; border: 1px solid #dce3e8;
+  border-radius: 9px; color: #5d6b79;
+}
+.wa-page .wa-section-icon .v-icon { color: inherit !important; }
+
+/* Configuration: slate-gray header and a white form area. */
+.wa-page .wa-section:not(.wa-results) > .wa-section-head {
+  background: #f3f5f7;
+  border-bottom-color: #e1e6ea;
+}
+.wa-page .wa-section-body { background: #fff; padding: 21px 23px 20px; }
+.wa-page .wa-small-label { color: #74808c; font-size: 11px; }
+.wa-page .wa-subsection-divider { border-color: #e9edf1; }
+.wa-page .wa-filter-grid > * { min-width: 0; }
+
+/* The Generate action belongs to the configuration card, but is
+   visually separate from the white parameter fields. */
+.wa-page .wa-filter-footer {
+  background: #f1f7f4;
+  border-top-color: #dceae4;
+  padding: 16px 23px;
+}
+.wa-page .wa-filter-hint { color: #64776e; }
+.wa-page .wa-filter-hint .v-icon { color: #5c8776; }
+.wa-page .wa-filter-hint strong { color: #405c4e; }
+
+/* Results: soft lavender header and a neutral-gray workspace. */
+.wa-page .wa-results { background: #f6f7f9; border-color: #e0dce9; }
+.wa-page .wa-results > .wa-results-head {
+  background: #f7f5fa;
+  border-bottom-color: #e9e4ef;
+}
+.wa-page .wa-results-icon { color: #786f92; border-color: #e5deec; }
+.wa-page .wa-result-count {
+  background: #fff; color: #667180;
+  border-color: #e4e1eb; border-radius: 7px;
+  padding: 6px 10px;
+}
+.wa-page .wa-status, .wa-page .wa-empty-state { background: #fff; }
+.wa-page .wa-results-body { background: #f6f7f9; padding: 16px 20px 23px; }
+.wa-page .wa-tabs {
+  background: #fff !important;
+  border: 1px solid #e2e6eb;
+  border-radius: 9px 9px 0 0;
+  border-bottom-color: #e6e9ed;
+  overflow: hidden;
+}
+.wa-page .wa-tab-items { background: transparent !important; }
+.wa-page .wa-tab-items .v-window-item { min-width: 0; }
+.wa-page .wa-chart-panel, .wa-page .wa-table-panel {
+  border-color: #dfe4e9;
+  border-radius: 9px;
+  margin-top: 17px;
+  box-shadow: 0 1px 3px rgba(20,29,38,.025);
+  overflow: hidden;
+}
+
+/* Chart and table each have a recognizable header, following the
+   muted teal/lavender palette used across the other report screens. */
+.wa-page .wa-panel-heading {
+  padding: 14px 17px;
+  border-bottom: 1px solid #e9edf1;
+}
+.wa-page .wa-panel-heading-identity {
+  display: flex; align-items: center; gap: 11px;
+  flex: 1 1 240px; min-width: 0;
+}
+.wa-page .wa-panel-heading-identity > div { min-width: 0; }
+.wa-page .wa-panel-heading-icon {
+  flex: 0 0 34px; height: 34px;
+  display: inline-flex; justify-content: center; align-items: center;
+  background: #fff; border: 1px solid transparent; border-radius: 8px;
+}
+.wa-page .wa-panel-heading-icon .v-icon { color: inherit !important; }
+.wa-page .wa-panel-heading h3 { color: #303c48; font-size: 14px; }
+.wa-page .wa-panel-heading p { color: #75818d; font-size: 11.5px; }
+.wa-page .wa-chart-heading { background: #f1f7f4; border-bottom-color: #dceae4; }
+.wa-page .wa-chart-heading .wa-panel-heading-icon { color: #29836c; border-color: #dceae4; }
+.wa-page .wa-table-heading { background: #f7f5fa; border-bottom-color: #e9e4ef; }
+.wa-page .wa-table-heading .wa-panel-heading-icon { color: #786f92; border-color: #e5deec; }
+.wa-page .wa-chart { background: #fff; }
+.wa-page .wa-zoom-label { border-radius: 7px; }
+
+/* Keep the table white, with readable sticky headers, neutral striping,
+   and the EXISTING semantic min/max/equal-extreme value colors. */
+.wa-page .wa-table-controls { background: #fff; border-top: 0; }
+.wa-page .wa-table-scroll { background: #fff; border-top-color: #e3e8ed; }
+.wa-page .wa-data-table thead th { background: #f1f3f6; color: #485563; }
+.wa-page .wa-data-table thead .wa-date-column { background: #f1f3f6; }
+.wa-page .wa-data-table thead th:hover { background: #e9edf1; }
+.wa-page .wa-data-table tbody tr:nth-child(even) > th.wa-date-column,
+.wa-page .wa-data-table tbody tr:nth-child(even) > td:not(.wa-min-value):not(.wa-max-value):not(.wa-equal-extreme) {
+  background: #fcfdfd;
+}
+.wa-page .wa-data-table tbody tr:hover > th.wa-date-column,
+.wa-page .wa-data-table tbody tr:hover > td:not(.wa-min-value):not(.wa-max-value):not(.wa-equal-extreme) {
+  background: #f3f6f8;
+}
+.wa-page .wa-data-table tfoot th,
+.wa-page .wa-data-table tfoot td,
+.wa-page .wa-data-table tfoot .wa-date-column { background: #eeedf2; color: #404b58; }
+.wa-page .wa-table-note { background: #fff; border-top: 1px solid #e9edf1; color: #798592; }
+
+@media (max-width: 620px) {
+  .wa-page .wa-section-body { padding: 15px 13px; }
+  .wa-page .wa-filter-footer { padding: 14px; }
+  .wa-page .wa-results-body { padding: 12px 11px 17px; }
+  .wa-page .wa-panel-heading { padding: 12px; }
+  .wa-page .wa-panel-heading-identity { align-items: flex-start; }
+}
+
 </style>
 {% endblock %}

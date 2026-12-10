@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load wx_filters %}
-{% block title %}Surface - Station Compare{% endblock %}
+{% block title %}SURFACE - Station Compare{% endblock %}
 
 {% block content %}
 <div class="srf-container sc-page">
@@ -10,9 +10,12 @@
         <header class="sc-page-header">
           <div>
             <h1 class="srf-display-1 text-uppercase">Station Compare</h1>
-            <p>Compare station observations across variables, time resolutions, and reporting periods.</p>
+            <p>Compare station observations across variables, data sources, and reporting periods.</p>
           </div>
         </header>
+
+        <!-- AJAX data goes through the existing permission-protected ProductCompareView. -->
+        <input type="hidden" id="sc-series-data-url" value="{% url 'product-compare' %}">
 
         <!-- Station filters -->
         <section class="sc-panel sc-filter-panel" aria-label="Station filters">
@@ -110,7 +113,7 @@
               <span class="sc-heading-icon"><v-icon size="19">mdi-tune-variant</v-icon></span>
               <div>
                 <h2>Add data series</h2>
-                <p>Select stations and variables, configure the display, then add them to your comparison.</p>
+                <p>Select stations and variables, choose a data source and display, then add them to your comparison.</p>
               </div>
             </div>
           </div>
@@ -161,18 +164,15 @@
                 v-model="stationRequest.timescale"
                 :items="timescales"
                 item-text="label" item-value="value"
-                label="Time resolution" @change="changeTimescale"
+                label="Data Source" @change="changeTimescale"
                 outlined dense hide-details="auto"
               ></v-select>
-              <div class="sc-color-control">
-                <input id="color_btn" type="color" v-model="stationRequest.color" class="sc-color-picker" aria-label="Pick series color">
-                <v-text-field
-                  v-model="stationRequest.color"
-                  label="Series color" outlined dense hide-details="auto"
-                  class="sc-color-text"
-                  @click="clickColor"
-                ></v-text-field>
-              </div>
+            </div>
+            <!-- Colors are assigned when individual successful series are added.
+                 Custom colors are still editable in the Data series table. -->
+            <div class="sc-auto-color-note" role="note">
+              <v-icon size="17" color="success">mdi-palette-outline</v-icon>
+              <span><strong>Automatic series colors.</strong> Each new series gets a distinct color. You can change any color later in the Data series tab.</span>
             </div>
 
             <div class="sc-form-label sc-subsection">REPORTING PERIOD</div>
@@ -203,6 +203,11 @@
               </div>
             </div>
 
+
+            <div v-if="hasNonSynopticManualRawSelection" class="sc-manual-date-note" role="note">
+              <v-icon small color="primary">mdi-calendar-check-outline</v-icon>
+              <span>Manual non-synoptic Raw Data uses each station’s local reporting date. The selected start and end dates are inclusive; stored midnight is not a measurement time.</span>
+            </div>
             <div class="sc-builder-footer">
               <div class="sc-builder-help">
                 <v-icon size="17" color="primary" style="color: rgb(245, 104, 104) !important;">mdi-information-outline</v-icon>
@@ -216,6 +221,7 @@
         </section>
 
         <div class="sc-feedback">
+          <v-alert v-model="duplicate_notice" type="info" dismissible dense>[[ duplicate_notice_message ]]</v-alert>
           <v-alert v-model="request_error" type="error" dismissible dense>[[ request_error_message ]]</v-alert>
           <div v-if="loading" class="sc-progress-panel">
             <div class="sc-progress-line"><v-progress-circular indeterminate color="primary" size="22" width="3"></v-progress-circular>
@@ -242,9 +248,9 @@
             <v-tabs-items v-model="activeTab" class="sc-tab-items">
               <!-- Series manager -->
               <v-tab-item>
-                <div class="sc-tab-body">
+                <div class="sc-tab-body sc-series-body">
                   <div class="sc-toolbar">
-                    <div><h3>Added data series</h3><p>Change colors or chart types, and remove unwanted series.</p></div>
+                    <div><h3>Added data series</h3><p>Change aggregation, chart appearance, or remove unwanted series.</p></div>
                     <div class="sc-toolbar-actions">
                       {% if request|has_any_feature_permission:"product-compare:write" %}
                       <v-menu bottom offset-y :disabled="!tableItems.length">
@@ -277,6 +283,14 @@
                     class="sc-series-table"
                     :no-data-text="'No data series added yet. Use the form above to add your first comparison.'"
                   >
+                    <template v-slot:item.aggregation="{ item }">
+                      <v-select v-if="item.timescale !== 'rawdata'"
+                        v-model="item.aggregation"
+                        :items="aggregationOptions"
+                        dense outlined hide-details="auto" class="sc-aggregation-select"
+                        @change="changeSeriesAggregation(item)"></v-select>
+                      <span v-else class="sc-raw-source-label">Raw observation</span>
+                    </template>
                     <template v-slot:item.type="{ item }">
                       <v-select v-model="item.type" :items="distributionTypeItems" item-text="label" item-value="value" dense outlined hide-details="auto" class="sc-type-select" @change="updateDistributionType(item)"></v-select>
                     </template>
@@ -294,7 +308,7 @@
 
               <!-- Chart options -->
               <v-tab-item>
-                <div class="sc-tab-body">
+                <div class="sc-tab-body sc-options-body">
                   <div class="sc-toolbar"><div><h3>Chart options</h3><p>Choose the title and subtitle displayed above your comparison chart.</p></div></div>
                   <div class="sc-option-fields">
                     <v-text-field v-model="title" label="Chart title" prepend-inner-icon="mdi-format-title" outlined dense hide-details="auto" placeholder="e.g. Temperature comparison"></v-text-field>
@@ -305,7 +319,7 @@
 
               <!-- Chart -->
               <v-tab-item>
-                <div class="sc-tab-body">
+                <div class="sc-tab-body sc-chart-body">
                   <div class="sc-toolbar"><div><h3>Station comparison chart</h3><p>Compare your configured series. Drag over the chart to zoom into a period.</p></div><span v-if="tableItems.length" class="sc-muted-chip">[[ tableItems.length ]] series</span></div>
                   <div v-if="!hasChartData" class="sc-workspace-empty"><v-icon size="44" color="blue-grey lighten-2">mdi-chart-box-outline</v-icon><h4>No chart data yet</h4><p>Add one or more data series with observations to display the chart.</p></div>
                   <highcharts v-else :options="chartOptions" class="sc-highcharts"></highcharts>
@@ -314,14 +328,20 @@
 
               <!-- Observation table -->
               <v-tab-item>
-                <div class="sc-tab-body">
-                  <div class="sc-toolbar"><div><h3>Comparison data table</h3><p>Timestamp-aligned measurements with summary statistics for every series.</p></div>
+                <div class="sc-tab-body sc-table-body">
+                  <div class="sc-toolbar"><div><h3>Comparison data table</h3><p>Date/time-aligned measurements with statistics for each selected series.</p></div>
                     {% if request|has_any_feature_permission:"product-compare:write" %}
                     <v-btn outlined color="success" class="text-none" :disabled="!tableItems.length" @click="exportAs('csv')"><v-icon left small>mdi-download-outline</v-icon> Download CSV</v-btn>
                     {% endif %}
                   </div>
                   <div v-if="!tableItems.length" class="sc-workspace-empty"><v-icon size="44" color="blue-grey lighten-2">mdi-table-large</v-icon><h4>No observations to compare</h4><p>Add station and variable combinations above to populate the table.</p></div>
                   <template v-else>
+                    <div v-if="qcLegend.length" class="sc-qc-legend">
+                      <span class="sc-qc-legend-label">Raw Data quality flags</span>
+                      <span v-for="flag in qcLegend" :key="flag.name + flag.color" class="sc-qc-legend-item">
+                        <i :style="{ backgroundColor: flag.color }"></i>[[ flag.name ]]
+                      </span>
+                    </div>
                     <div class="sc-table-wrap">
                       <v-data-table
                         :headers="comparisonHeaders"
@@ -335,7 +355,14 @@
                         <template v-slot:item="{ item }">
                           <tr>
                             <td class="sc-date-cell">[[ item.formatedDate ]]</td>
-                            <td v-for="series in tableItems" :key="series.generatedId" class="sc-number-cell" :class="{ 'sc-missing-cell': isMissingValue(item['col_' + series.generatedId]) }">
+                            <td v-for="series in tableItems" :key="series.generatedId"
+                                class="sc-number-cell"
+                                :class="{
+                                  'sc-missing-cell': isMissingValue(item['col_' + series.generatedId]) &&
+                                    !getCompareFlagColor(item, series)
+                                }"
+                                :style="getCompareCellStyle(item, series)"
+                                :title="getCompareCellTitle(item, series)">
                               [[ formatTableValue(item['col_' + series.generatedId]) ]]
                             </td>
                           </tr>
@@ -343,10 +370,10 @@
                       </v-data-table>
                     </div>
                     <div class="sc-statistics">
-                      <div class="sc-statistics-header"><h4>Summary statistics</h4><span>Excludes missing values (-99.9)</span></div>
+                      <div class="sc-statistics-header"><h4>Statistics of selected values</h4><span>Each summary series uses its selected aggregation; missing values (-99.9) are excluded.</span></div>
                       <div class="sc-stats-scroll">
                         <table class="sc-stats-table">
-                          <thead><tr><th>Statistic</th><th v-for="series in tableItems" :key="series.generatedId">[[ series.station ]] — [[ series.variableName ]]</th></tr></thead>
+                          <thead><tr><th>Statistic</th><th v-for="series in tableItems" :key="series.generatedId">[[ series.station ]] — [[ series.variableName ]] · [[ seriesAggregationLabel(series) ]]</th></tr></thead>
                           <tbody><tr v-for="stat in elementsStats" :key="stat.label"><th>[[ stat.label ]]</th><td v-for="series in tableItems" :key="series.generatedId">[[ stat.values[series.generatedId] == null ? '—' : stat.values[series.generatedId] ]]</td></tr></tbody>
                         </table>
                       </div>
@@ -380,7 +407,6 @@
         selectedStations: { required },
         selectedVariables: { required },
         selectedDistributionType: { required },
-        color: { required },
         timescale: { required },
         begin_date: { required },
         end_date: { required }
@@ -397,6 +423,8 @@
       timezone: '{{ TIMEZONE_NAME|escapejs }}',
       request_error: false,
       request_error_message: '',
+      duplicate_notice: false,
+      duplicate_notice_message: '',
       loading: false,
       title: '',
       subtitle: '',
@@ -406,13 +434,21 @@
       elementsStats: [],
       selectedElements: [],
       counter: 0,
+      // Advances only as successful series are added; separate from the API/series ID.
+      seriesColorCursor: 0,
       menu1: false,
       menu2: false,
+      aggregationOptions: [
+        { text: 'Configured default', value: 'default' },
+        { text: 'Minimum', value: 'min' },
+        { text: 'Maximum', value: 'max' },
+        { text: 'Average', value: 'avg' },
+        { text: 'Sum', value: 'sum' }
+      ],
       stationRequest: {
         selectedStations: [],
         selectedVariables: [],
         selectedDistributionType: 'line',
-        color: '#2563eb',
         timescale: 'dailysummaries',
         begin_date: moment().format('YYYY-MM-DD'),
         end_date: moment().add(1, 'days').format('YYYY-MM-DD'),
@@ -439,6 +475,8 @@
           watershed: '{{ station.watershed|escapejs }}',
           profile: '{{ station.profile.id|default_if_none:"" }}',
           is_automatic: {{ station.is_automatic|yesno:'true,false' }},
+          is_synoptic: {{ station.is_synoptic|yesno:'true,false' }},
+          utc_offset_minutes: '{{ station.utc_offset_minutes|default_if_none:""|escapejs }}',
           is_active: {{ station.is_active|yesno:'true,false' }}
         },
         {% endfor %}
@@ -460,10 +498,10 @@
       ],
       timescales: [
         { label: 'Raw Data', value: 'rawdata' },
-        { label: 'Hourly', value: 'hourlysummaries' },
-        { label: 'Daily', value: 'dailysummaries' },
-        { label: 'Monthly', value: 'monthlysummaries' },
-        { label: 'Yearly', value: 'yearlysummaries' }
+        { label: 'Hourly Summary', value: 'hourlysummaries' },
+        { label: 'Daily Summary', value: 'dailysummaries' },
+        { label: 'Monthly Summary', value: 'monthlysummaries' },
+        { label: 'Yearly Summary', value: 'yearlysummaries' }
       ],
       distributionTypeItems: [
         { label: 'Line', value: 'line' },
@@ -472,11 +510,12 @@
         { label: 'Spline', value: 'spline' }
       ],
       headers: [
-        { text: 'Timescale', value: 'timescale_desc', align: 'start' },
+        { text: 'Data Source', value: 'timescale_desc', align: 'start' },
         { text: 'Start date', value: 'start_datetime_formated', align: 'start' },
         { text: 'End date', value: 'end_datetime_formated', align: 'start' },
         { text: 'Station', value: 'station', align: 'start' },
         { text: 'Variable', value: 'variableName', align: 'start' },
+        { text: 'Aggregation', value: 'aggregation', align: 'start', sortable: false },
         { text: 'Type', value: 'type', align: 'start', sortable: false },
         { text: 'Color', value: 'color', align: 'center', sortable: false },
         { text: '', value: 'action', align: 'end', sortable: false }
@@ -494,8 +533,30 @@
           return true;
         });
       },
+      hasNonSynopticManualRawSelection() {
+        return this.stationRequest.timescale === 'rawdata' &&
+          (this.stationRequest.selectedStations || []).some(station =>
+            !station.is_automatic && !station.is_synoptic);
+      },
       showTimeFields() {
-        return this.stationRequest.timescale === 'rawdata' || this.stationRequest.timescale === 'hourlysummaries';
+        if (this.stationRequest.timescale === 'hourlysummaries') return true;
+        if (this.stationRequest.timescale !== 'rawdata') return false;
+        const selected = this.stationRequest.selectedStations || [];
+        // A mixed selection keeps the time fields for stations with genuine timestamps.
+        return !selected.length || selected.some(station => station.is_automatic || station.is_synoptic);
+      },
+      qcLegend() {
+        // These are real quality-flag labels/colors returned from the backend.
+        const flags = new Map();
+        this.tableItems.filter(item => item.timescale === 'rawdata').forEach(item => {
+          (item.records || []).forEach(record => {
+            if (record.qualityFlag && record.flagColor) {
+              flags.set(record.qualityFlag + '|' + record.flagColor,
+                { name: record.qualityFlag, color: record.flagColor });
+            }
+          });
+        });
+        return Array.from(flags.values()).sort((a,b) => a.name.localeCompare(b.name));
       },
       seriesCount() {
         return (this.stationRequest.selectedStations || []).length * (this.stationRequest.selectedVariables || []).length;
@@ -503,11 +564,17 @@
       hasChartData() {
         return this.tableItems.some(item => item.records && item.records.length > 0);
       },
+      comparisonDateHeader() {
+        const allCalendarDates = this.tableItems.length && this.tableItems.every(item =>
+          item.dailyManualRaw || ['dailysummaries', 'monthlysummaries', 'yearlysummaries'].includes(item.timescale));
+        return allCalendarDates ? 'Date' : 'Date / time';
+      },
       comparisonHeaders() {
         return [
-          { text: 'Date / time', value: 'date', sortable: true, align: 'start' },
+          { text: this.comparisonDateHeader, value: 'date', sortable: true, align: 'start' },
           ...this.tableItems.map(item => ({
-            text: `${item.station} · ${item.variableName} (${item.symbol}) · ${item.timescale_desc}`,
+            text: `${item.station} · ${item.variableName} (${item.symbol}) · ${item.timescale_desc}` +
+              (item.timescale === 'rawdata' ? '' : ` · ${this.seriesAggregationLabel(item)}`),
             value: `col_${item.generatedId}`,
             sortable: true,
             align: 'end'
@@ -515,12 +582,20 @@
         ];
       },
       chartOptions() {
+        const allCalendarDates = this.tableItems.length && this.tableItems.every(item =>
+          item.dailyManualRaw || ['dailysummaries', 'monthlysummaries', 'yearlysummaries'].includes(item.timescale));
+        const allYearly = this.tableItems.length && this.tableItems.every(item => item.timescale === 'yearlysummaries');
+        const allMonthly = this.tableItems.length && this.tableItems.every(item => item.timescale === 'monthlysummaries');
+        // A shared X-axis cannot have separate date-only and timed formats.
+        // For mixed charts, retain the datetime axis; each date-only series
+        // still uses a date-only tooltip and table records are labeled correctly.
+        const axisFormat = allYearly ? '{value:%Y}' : allMonthly ? '{value:%Y-%b}' : '{value:%Y-%m-%d}';
         return Object.assign({
           chart: { zoomType: 'x', backgroundColor: '#ffffff', spacing: [18, 14, 18, 14] },
           title: { text: this.title || null },
           subtitle: { text: this.subtitle || null },
-          xAxis: { type: 'datetime' },
-          tooltip: { shared: true },
+          xAxis: { type: 'datetime', labels: allCalendarDates ? { format: axisFormat } : {} },
+          tooltip: { shared: false },
           legend: { layout: 'horizontal', align: 'center', verticalAlign: 'bottom' },
           time: { timezone: this.timezone },
           credits: { enabled: false },
@@ -570,9 +645,6 @@
       allowedDates(value) {
         return this.stationRequest.timescale !== 'yearlysummaries' || value.split('-')[1] === '01';
       },
-      clickColor() {
-        document.getElementById('color_btn').click();
-      },
       parseDateTime(date, time) {
         const parsed = moment(date, ['YYYY-MM-DD', 'YYYY-MM'], true);
         if (!parsed.isValid()) return parsed;
@@ -598,34 +670,120 @@
         if (scale === 'dailysummaries') return d.format('YYYY-MM-DD');
         return d.format('YYYY-MM-DD HH:mm');
       },
-      async getAll(path) {
-        // DRF may return a single results array or a paginated {results,next} object.
-        let nextUrl = `/${String(path).replace(/^\/+/, '')}`;
-        const all = [];
-        while (nextUrl) {
-          const response = await fetch(nextUrl);
-          if (!response.ok) {
-            let detail = `Request failed (${response.status}).`;
-            try {
-              const body = await response.json();
-              detail = body.detail || body.message || detail;
-            } catch (ignored) {}
-            throw new Error(detail);
-          }
-          const body = await response.json();
-          if (Array.isArray(body)) return all.concat(body);
-          if (!body || !Array.isArray(body.results)) return all;
-          all.push(...body.results);
-          nextUrl = body.next ? new URL(body.next, window.location.origin).toString() : null;
+      // Station Compare allows several independently configured sources in one chart.
+      // Unlike Station/Variable Report, the aggregation therefore belongs to EACH series.
+      aggregationLabel(aggregation) {
+        return ({ min: 'Minimum', max: 'Maximum', avg: 'Average', sum: 'Sum' })[aggregation] || 'Average';
+      },
+      effectiveAggregation(item) {
+        return item.aggregation && item.aggregation !== 'default'
+          ? item.aggregation : (item.defaultAggregation || 'avg');
+      },
+      seriesAggregationLabel(item) {
+        return item.timescale === 'rawdata' ? 'Raw observation' : this.aggregationLabel(this.effectiveAggregation(item));
+      },
+      changeSeriesAggregation(item) {
+        if (!item || item.timescale === 'rawdata') return;
+        const chosen = this.effectiveAggregation(item);
+        (item.records || []).forEach(record => {
+          const selected = item.aggregation === 'default'
+            ? record.defaultValue
+            : (record.aggregationValues ? record.aggregationValues[chosen] : null);
+          // Missing summary values stay null, never silently become 0.
+          record.values = selected === null || selected === undefined || selected === '' ||
+            !Number.isFinite(Number(selected)) ? null : Number(selected);
+        });
+        this.rebuildReport();
+      },
+      // Fixed station offsets are used to interpret stored daily Raw Data markers.
+      stationOffset(station) {
+        const value = station && station.utc_offset_minutes;
+        return value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
+          ? Number(value) : moment.tz(this.stationRequest.begin_date, 'YYYY-MM-DD', this.timezone).utcOffset();
+      },
+      isDailyManualRaw(station, scale) {
+        return scale === 'rawdata' && !station.is_automatic && !station.is_synoptic;
+      },
+      getSeriesWindow(params, station) {
+        const scale = params.timescale;
+        const dailyManualRaw = this.isDailyManualRaw(station, scale);
+        if (dailyManualRaw) {
+          // Query [start local midnight, day after end local midnight) in UTC.
+          // Dates are inclusive to the user; the end SQL bound is exclusive.
+          const offset = this.stationOffset(station);
+          const start = moment.utc(params.begin_date + 'T00:00:00Z')
+            .subtract(offset, 'minutes').format('YYYY-MM-DDTHH:mm:ss[Z]');
+          const end = moment.utc(params.end_date + 'T00:00:00Z')
+            .add(1, 'day').subtract(offset, 'minutes').format('YYYY-MM-DDTHH:mm:ss[Z]');
+          return { start, end, endExclusive: true, dailyManualRaw, offset };
         }
-        return all;
+        const begin = this.parseDateTime(params.begin_date, params.begin_time);
+        const finish = this.parseDateTime(params.end_date, params.end_time);
+        return {
+          start: this.formatDatetimeForRequest(begin, scale),
+          end: this.formatDatetimeForRequest(finish, scale),
+          endExclusive: false, dailyManualRaw: false, offset: null
+        };
+      },
+      seriesRequestKey(station, variable, scale, window) {
+        // Identity is based on what was queried, not presentation color/type.
+        return [station.id, variable.variable, scale, window.start, window.end,
+          window.endExclusive ? 1 : 0].join('|');
+      },
+      // Curated, high-contrast colors for the first series, chosen to be
+      // distinguishable on SURFACE's white chart background. For larger plots,
+      // generate further shades instead of repeating the palette.
+      generatedSeriesColor(index) {
+        // Golden-angle hue spacing distributes additional colors across the wheel.
+        // Return a hex color because the per-series <input type="color"> needs it.
+        const hue = (17 + index * 137.508) % 360;
+        const saturation = 0.68;
+        const lightness = 0.42;
+        const amplitude = saturation * Math.min(lightness, 1 - lightness);
+        const channel = n => {
+          const k = (n + hue / 30) % 12;
+          const value = lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+          return Math.round(255 * value).toString(16).padStart(2, '0');
+        };
+        return '#' + channel(0) + channel(8) + channel(4);
+      },
+      nextSeriesColor() {
+        const palette = [
+          '#2563EB', // Blue
+          '#D97706', // Amber
+          '#15803D', // Green
+          '#BE185D', // Magenta
+          '#7C3AED', // Violet
+          '#0891B2', // Cyan
+          '#DC2626', // Red
+          '#0F766E', // Teal
+          '#C2410C', // Burnt orange
+          '#4F46E5', // Indigo
+          '#65A30D', // Lime
+          '#9D174D', // Berry
+          '#0369A1', // Sky
+          '#A16207', // Brown
+          '#9333EA', // Purple
+          '#047857', // Emerald
+          '#B45309', // Ochre
+          '#A21CAF'  // Fuchsia
+        ];
+        // Respect existing colors, including manually customized ones.
+        const used = new Set(this.tableItems
+          .map(item => String(item.color || '').toLowerCase()));
+        let candidate;
+        do {
+          const index = this.seriesColorCursor++;
+          candidate = index < palette.length
+            ? palette[index] : this.generatedSeriesColor(index - palette.length);
+        } while (used.has(candidate.toLowerCase()));
+        return candidate;
       },
       async onAdd() {
         if (this.loading || this.$v.stationRequest.$invalid || !this.seriesCount) return;
         const snapshot = {
           timescale: this.stationRequest.timescale,
           selectedDistributionType: this.stationRequest.selectedDistributionType,
-          color: this.stationRequest.color,
           begin_date: this.stationRequest.begin_date,
           end_date: this.stationRequest.end_date,
           begin_time: this.stationRequest.begin_time,
@@ -633,29 +791,62 @@
         };
         const start = this.parseDateTime(snapshot.begin_date, snapshot.begin_time);
         const end = this.parseDateTime(snapshot.end_date, snapshot.end_time);
-        if (!start.isValid() || !end.isValid() || end.isBefore(start)) {
-          this.request_error_message = 'Please provide a valid reporting period. The end must not be before the start.';
+        // For exclusively date-only manual Raw Data, ignore any stale time
+        // values retained when switching from an hourly/timed Data Source.
+        const dateOnlySelection = snapshot.timescale === 'rawdata' &&
+          (this.stationRequest.selectedStations || []).length > 0 &&
+          (this.stationRequest.selectedStations || []).every(station =>
+            this.isDailyManualRaw(station, snapshot.timescale));
+        const invalidOrder = dateOnlySelection
+          ? snapshot.end_date < snapshot.begin_date : end.isBefore(start);
+        if (!start.isValid() || !end.isValid() || invalidOrder) {
+          this.request_error_message = 'Please select a valid reporting period. The end must not precede the start.';
           this.request_error = true;
           return;
         }
+
+        const existingKeys = new Set(this.tableItems.map(item => item.requestKey));
         const tasks = [];
+        let skippedDuplicates = 0;
         (this.stationRequest.selectedStations || []).forEach(station => {
           (this.stationRequest.selectedVariables || []).forEach(variable => {
-            tasks.push({ station, variable });
+            const window = this.getSeriesWindow(snapshot, station);
+            const key = this.seriesRequestKey(station, variable, snapshot.timescale, window);
+            if (existingKeys.has(key)) {
+              skippedDuplicates++;
+            } else {
+              existingKeys.add(key);
+              tasks.push({ station, variable, window, key });
+            }
           });
         });
+
+        this.duplicate_notice = skippedDuplicates > 0;
+        this.duplicate_notice_message = skippedDuplicates > 0
+          ? `${skippedDuplicates} duplicate series skipped. Existing comparisons were kept unchanged.` : '';
+        if (!tasks.length) return;
+
         this.loading = true;
         this.request_error = false;
         const errors = [];
         try {
-          // Small batches prevent hundreds of simultaneous API connections.
+          // Retain the original five-request batches to protect the server.
           for (let i = 0; i < tasks.length; i += 5) {
             const batch = tasks.slice(i, i + 5);
             const results = await Promise.all(batch.map(task =>
-              this.getSummaries(snapshot, start, end, task.variable, task.station)
-                .catch(error => { errors.push(`${task.station.name} / ${task.variable.variable_name}: ${error.message}`); return null; })
+              this.fetchSeriesData(snapshot, start, end, task.variable, task.station, task.window, task.key)
+                .catch(error => {
+                  errors.push(`${task.station.name} / ${task.variable.variable_name}: ${error.message}`);
+                  return null;
+                })
             ));
-            results.filter(Boolean).forEach(item => this.tableItems.push(item));
+            // Assign color only AFTER this batch resolves. Each successful series
+            // is appended immediately, ensuring the next color differs even when
+            // the batch contained several concurrent API requests.
+            results.filter(Boolean).forEach(item => {
+              item.color = this.nextSeriesColor();
+              this.tableItems.push(item);
+            });
             this.rebuildReport();
           }
         } finally {
@@ -667,31 +858,70 @@
         }
         if (this.tableItems.length) this.activeTab = 0;
       },
-      async getSummaries(params, start, end, variable, station) {
-        const scale = params.timescale;
-        const query = `api/${encodeURIComponent(scale)}/?search_type=stationvariable` +
-          `&search_value=${encodeURIComponent(station.id)}` +
-          `&search_value2=${encodeURIComponent(variable.variable)}` +
-          `&search_date_start=${encodeURIComponent(this.formatDatetimeForRequest(start, scale))}` +
-          `&search_date_end=${encodeURIComponent(this.formatDatetimeForRequest(end, scale))}`;
-        const data = await this.getAll(query);
-        const records = data.map(observation => ({
-          date: this.formatReceivedData(observation.date, scale),
-          values: observation.value
-        })).filter(item => Number.isFinite(item.date)).sort((a, b) => a.date - b.date);
+      async fetchSeriesData(params, start, end, variable, station, window, requestKey) {
+        // This is the EXISTING /wx/product/compare/ URL. The same
+        // WxPermissionRequiredMixin protects this JSON and the HTML page.
+        const query = new URLSearchParams();
+        query.set('series_data', '1');
+        query.set('source', params.timescale);
+        query.set('station_id', String(station.id));
+        query.set('variable_id', String(variable.variable));
+        query.set('start', window.start);
+        query.set('end', window.end);
+        if (window.endExclusive) query.set('end_exclusive', '1');
+        const url = document.getElementById('sc-series-data-url').value + '?' + query.toString();
+        const response = await fetch(url, { credentials: 'same-origin' });
+        if (!response.ok) {
+          let detail = `Request failed (${response.status}).`;
+          try {
+            const body = await response.json();
+            detail = body.message || body.detail || detail;
+          } catch (ignored) {}
+          throw new Error(detail);
+        }
+        const body = await response.json();
+        const dailyManualRaw = window.dailyManualRaw;
+        const records = (body.records || []).map(observation => {
+          const actualDate = Number(observation.date);
+          if (!Number.isFinite(actualDate)) return null;
+          // Date-only raw records use the station's reporting date, not the
+          // storage instant. For cross-station plots, place that date at midnight
+          // in the shared SURFACE display timezone (display marker only).
+          const reportingDate = dailyManualRaw
+            ? moment.utc(actualDate).utcOffset(window.offset).format('YYYY-MM-DD') : null;
+          const displayDate = dailyManualRaw
+            ? moment.tz(reportingDate, 'YYYY-MM-DD', this.timezone).valueOf()
+            : this.formatReceivedData(actualDate, params.timescale);
+          return {
+            date: displayDate,
+            values: observation.value,
+            defaultValue: observation.value,
+            aggregationValues: observation.aggregation_values || null,
+            qualityFlag: observation.quality_flag || null,
+            flagColor: observation.flag_color || null,
+            reportingDate: reportingDate
+          };
+        }).filter(Boolean).sort((a,b) => a.date - b.date);
         const generatedId = String(++this.counter);
+        const defaultAggregation = body.default_aggregation || 'avg';
         return {
           generatedId,
-          timescale: scale,
-          timescale_desc: (this.timescales.find(t => t.value === scale) || {}).label || scale,
-          start_datetime_formated: start.format('YYYY-MM-DD HH:mm'),
-          end_datetime_formated: end.format('YYYY-MM-DD HH:mm'),
+          requestKey,
+          timescale: params.timescale,
+          timescale_desc: (this.timescales.find(t => t.value === params.timescale) || {}).label || params.timescale,
+          start_datetime_formated: dailyManualRaw ? params.begin_date : start.format('YYYY-MM-DD HH:mm'),
+          end_datetime_formated: dailyManualRaw ? params.end_date : end.format('YYYY-MM-DD HH:mm'),
           station: station.name,
+          stationId: station.id,
           variableName: variable.variable_name || '',
           symbol: variable.unit_symbol || '',
           variableId: variable.variable,
+          defaultAggregation,
+          aggregation: 'default',
+          dailyManualRaw,
           type: params.selectedDistributionType,
-          color: params.color,
+          // onAdd() assigns a distinct color when the result is appended.
+          color: null,
           records
         };
       },
@@ -703,6 +933,39 @@
         if (value === null || value === undefined || value === '') return null;
         const numeric = Number(value);
         return Number.isFinite(numeric) && numeric !== -99.9 ? numeric : null;
+      },
+      softQcBackground(color) {
+        const sourceColor = String(color || '').trim();
+        if (!sourceColor) return '';
+        const hex = sourceColor.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (hex) {
+          let digits = hex[1];
+          if (digits.length === 3) digits = digits.split('').map(x => x+x).join('');
+          const strength = 0.13;
+          const channels = [0,2,4].map(index => {
+            const channel = parseInt(digits.slice(index, index+2), 16);
+            return Math.round(255 + (channel - 255) * strength);
+          });
+          return `rgb(${channels.join(', ')})`;
+        }
+        // Additional valid CSS colors are accepted as configured by Django.
+        return `color-mix(in srgb, ${sourceColor} 13%, white)`;
+      },
+      getCompareFlagColor(row, series) {
+        if (series.timescale !== 'rawdata') return '';
+        const qc = row['qc_' + series.generatedId];
+        return qc && qc.flagColor || '';
+      },
+      getCompareCellStyle(row, series) {
+        const color = this.getCompareFlagColor(row, series);
+        return color ? {
+          backgroundColor: this.softQcBackground(color),
+          boxShadow: 'inset 4px 0 0 ' + color
+        } : {};
+      },
+      getCompareCellTitle(row, series) {
+        const qc = row['qc_' + series.generatedId];
+        return qc && qc.qualityFlag ? 'Quality control: ' + qc.qualityFlag : '';
       },
       formatTableValue(value) {
         if (value === undefined || value === null || value === '') return '—';
@@ -720,19 +983,35 @@
           const map = new Map();
           (item.records || []).forEach(record => {
             allDates.add(record.date);
-            map.set(record.date, record.values);
+            map.set(record.date, record);
           });
           return map;
         });
-        const dates = Array.from(allDates).sort((a, b) => a - b);
+        const dates = Array.from(allDates).sort((a,b) => a - b);
         this.tableData = dates.map(date => {
-          const row = {
-            date,
-            formatedDate: this.formatDatetimeForDataTable(date, this.tableItems[0] ? this.tableItems[0].timescale : '')
-          };
+          const row = { date };
+          // Only show time on a row if a timed series actually has a reading
+          // at this timestamp. Daily manual markers are calendar dates.
+          let hasTimedObservation = false;
           this.tableItems.forEach((series, index) => {
-            row[`col_${series.generatedId}`] = lookups[index].has(date) ? lookups[index].get(date) : null;
+            const record = lookups[index].get(date);
+            row[`col_${series.generatedId}`] = record ? record.values : null;
+            row[`qc_${series.generatedId}`] = record ? {
+              qualityFlag: record.qualityFlag, flagColor: record.flagColor
+            } : null;
+            if (record) {
+              if (series.dailyManualRaw || ['dailysummaries','monthlysummaries','yearlysummaries'].includes(series.timescale)) {
+                // Date marker: no implied observation time.
+              } else {
+                hasTimedObservation = true;
+              }
+            }
           });
+          const local = moment.utc(date).tz(this.timezone);
+          const allYear = this.tableItems.every(series => series.timescale === 'yearlysummaries');
+          const allMonth = this.tableItems.every(series => series.timescale === 'monthlysummaries');
+          row.formatedDate = hasTimedObservation ? local.format('YYYY-MM-DD HH:mm') :
+            (allYear ? local.format('YYYY') : (allMonth ? local.format('YYYY-MM') : local.format('YYYY-MM-DD')));
           return row;
         });
       },
@@ -790,12 +1069,14 @@
                 ? { lineWidth: 2, marker: { enabled: false } }
                 : {};
             return Object.assign({
-              name: `${item.station} - ${item.variableName} (${item.symbol}) (${item.timescale_desc})`,
+              name: `${item.station} - ${item.variableName} (${item.symbol}) (${item.timescale_desc})` +
+                (item.timescale === 'rawdata' ? '' : ` · ${this.seriesAggregationLabel(item)}`),
               type: plotType,
               data: item.records.map(record => [record.date, this.validNumber(record.values)]),
               yAxis: units.indexOf(item.symbol),
               color: item.color,
-              tooltip: { valueSuffix: ` ${item.symbol}`, valueDecimals: 2 },
+              tooltip: Object.assign({ valueSuffix: ` ${item.symbol}`, valueDecimals: 2 },
+                item.dailyManualRaw ? { xDateFormat: '%Y-%m-%d' } : {}),
               connectNulls: false
             }, extra);
           })
@@ -818,8 +1099,9 @@
       },
       exportAs(value) {
         if (value !== 'csv' || !this.tableItems.length) return;
-        const headers = ['Date / time'].concat(this.tableItems.map(item =>
-          `${item.station} - ${item.variableName} (${item.symbol}) - ${item.timescale_desc}`
+        const headers = [this.comparisonDateHeader].concat(this.tableItems.map(item =>
+          `${item.station} - ${item.variableName} (${item.symbol}) - ${item.timescale_desc}` +
+            (item.timescale === 'rawdata' ? '' : ` - ${this.seriesAggregationLabel(item)}`)
         ));
         const rows = this.tableData.map(row => [row.formatedDate].concat(
           this.tableItems.map(item => row[`col_${item.generatedId}`])
@@ -883,10 +1165,13 @@
   .sc-page .sc-multi-select .v-chip__content { overflow: hidden; text-overflow: ellipsis; }
   .sc-page .sc-selection-status { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; margin-top: 9px; color: #7a8794; font-size: 12px; }
   .sc-page .sc-request-preview { font-weight: 650; color: #366a8f; padding-left: 9px; border-left: 1px solid #dce2e7; }
-  .sc-page .sc-config-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0, .9fr); gap: 16px; }
-  .sc-page .sc-color-control { display: flex; align-items: flex-start; gap: 10px; }
-  .sc-page .sc-color-picker { cursor: pointer; flex: 0 0 42px; padding: 3px; width: 42px; height: 40px; background: #fff; border: 1px solid #d9dfe6; border-radius: 7px; }
-  .sc-page .sc-color-text { min-width: 0; }
+  .sc-page .sc-config-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+  .sc-page .sc-auto-color-note {
+    display: flex; align-items: flex-start; gap: 9px; margin-top: 12px;
+    padding: 10px 12px; border: 1px solid #e1ebe5; border-radius: 8px;
+    background: #f6faf7; color: #52665a; font-size: 12px; line-height: 1.5;
+  }
+  .sc-page .sc-auto-color-note .v-icon { flex: 0 0 auto; margin-top: 1px; }
   .sc-page .sc-period-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .sc-page .sc-period-card { border: 1px solid #e6e9ec; border-radius: 9px; background: #fcfcfd; padding: 15px 16px 17px; min-width: 0; }
   .sc-page .sc-period-caption { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; }
@@ -972,6 +1257,214 @@
     .sc-page .sc-period-caption > span:last-child { display: none; }
     .sc-page .sc-period-fields { grid-template-columns: 1fr; }
     .sc-page .sc-tabs .v-tab { min-width: auto; padding: 0 10px; }
+  }
+
+  /* ================================================================
+     SURFACE REPORT VISUAL HIERARCHY — styling-only alignment.
+     Station / Variable Report reference: neutral configuration,
+     teal charts, violet-gray observation tables, and a softly separated
+     results workspace. No inline data colors or chart logic are changed.
+     ================================================================ */
+
+  /* Subtle but visible panel boundaries against the white application. */
+  .sc-page .sc-panel {
+    border-color: #d9e0e5;
+    box-shadow: 0 3px 14px rgba(37, 48, 59, .045);
+  }
+
+  /* 1. Station filters and series builder: cool-neutral section headers. */
+  .sc-page .sc-filter-panel,
+  .sc-page .sc-builder-panel {
+    background: #fff;
+    border-color: #dce2e7;
+  }
+  .sc-page .sc-filter-panel > .sc-section-heading,
+  .sc-page .sc-builder-panel > .sc-section-heading {
+    margin: -21px -24px 21px;
+    padding: 17px 24px 16px;
+    background: #f3f5f7;
+    border-bottom: 1px solid #e1e6ea;
+    border-radius: 10px 10px 0 0;
+  }
+  .sc-page .sc-builder-panel > .sc-section-heading {
+    background: #f4f6f7;
+  }
+  .sc-page .sc-filter-panel .sc-heading-icon,
+  .sc-page .sc-builder-panel .sc-heading-icon {
+    background: #fff;
+    border-color: #dce3e8;
+  }
+  .sc-page .sc-filter-panel .sc-count-chip {
+    background: #fff;
+    border-color: #dce3e8;
+  }
+
+  /* Reporting period cards remain distinct without becoming colored boxes. */
+  .sc-page .sc-period-card {
+    border-color: #e2e7eb;
+    background: #fcfcfd;
+  }
+
+  /* 2. Report results: a neutral workspace surrounding the output tabs. */
+  .sc-page .sc-workspace {
+    padding: 20px 21px 24px;
+    background: #f6f7f9;
+    border: 1px solid #e4e8ed;
+    border-radius: 14px;
+  }
+  .sc-page .sc-workspace-header {
+    padding: 0 2px;
+    margin-bottom: 18px;
+  }
+  .sc-page .sc-workspace-panel {
+    background: #fff;
+    border-color: #dce2e7;
+    box-shadow: 0 1px 3px rgba(37, 48, 59, .025);
+  }
+  .sc-page .sc-tabs {
+    background: #fff !important;
+    border-bottom-color: #e1e6eb;
+    padding: 3px 9px 0;
+  }
+  .sc-page .sc-tabs .v-tab {
+    color: #687584;
+  }
+  .sc-page .sc-tab-items {
+    background: #fff !important;
+  }
+  .sc-page .sc-tab-body {
+    padding: 0;
+    background: #fff;
+    min-width: 0;
+  }
+
+  /* 3. Tab headers are distinct by purpose; their content stays white. */
+  .sc-page .sc-tab-body > .sc-toolbar {
+    padding: 18px 23px 16px;
+    margin: 0;
+    background: #f3f5f7;
+    border-bottom: 1px solid #e1e6ea;
+    border-radius: 0;
+  }
+  .sc-page .sc-chart-body > .sc-toolbar {
+    background: #f1f7f4;
+    border-bottom-color: #dceae4;
+  }
+  .sc-page .sc-table-body > .sc-toolbar {
+    background: #f7f5fa;
+    border-bottom-color: #e9e4ef;
+  }
+  .sc-page .sc-chart-body > .sc-toolbar h3 { color: #284b42; }
+  .sc-page .sc-table-body > .sc-toolbar h3 { color: #514760; }
+
+  /* The colored headings should frame the tools, not tint input widgets. */
+  .sc-page .sc-series-body > .sc-series-actions {
+    padding: 18px 23px 0;
+  }
+  .sc-page .sc-series-body > .sc-series-table {
+    margin: 0 23px 23px;
+    width: calc(100% - 46px);
+    border: 1px solid #e6eaf0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .sc-page .sc-options-body > .sc-option-fields {
+    padding: 23px;
+    max-width: none;
+  }
+  .sc-page .sc-chart-body > .sc-highcharts {
+    padding: 15px 19px 18px;
+    background: #fff;
+  }
+  .sc-page .sc-chart-body > .sc-workspace-empty,
+  .sc-page .sc-table-body > .sc-workspace-empty {
+    background: #fff;
+    padding: 50px 17px;
+  }
+  .sc-page .sc-table-body > .sc-table-wrap {
+    padding: 19px 21px 0;
+    background: #fff;
+  }
+  .sc-page .sc-table-body .sc-comparison-table {
+    border: 1px solid #e7e4ed;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .sc-page .sc-table-body .sc-comparison-table thead th {
+    background: #f7f5fa;
+    border-bottom: 1px solid #e9e4ef;
+  }
+  .sc-page .sc-comparison-table tbody tr:nth-child(even) {
+    background: #fbfcfd;
+  }
+  .sc-page .sc-comparison-table tbody tr:hover {
+    background: #f4f6f8 !important;
+  }
+  /* A missing sentinel is not a QC flag: do not invent a flag color here. */
+  .sc-page .sc-comparison-table .sc-missing-cell {
+    color: #788392 !important;
+    background: #f3f5f7;
+  }
+
+  /* Statistics are separate, but visually associated with the data table. */
+  .sc-page .sc-table-body > .sc-statistics {
+    margin: 20px 21px 23px;
+    border-color: #e0dce9;
+    background: #fff;
+  }
+  .sc-page .sc-statistics-header {
+    background: #f7f5fa;
+    border-bottom-color: #e9e4ef;
+  }
+  .sc-page .sc-stats-table thead th {
+    background: #faf8fc;
+  }
+
+  /* Preserve comfortable spacing when columns or tabs wrap on small screens. */
+  @media (max-width: 760px) {
+    .sc-page .sc-filter-panel > .sc-section-heading,
+    .sc-page .sc-builder-panel > .sc-section-heading {
+      margin: -17px -15px 18px;
+      padding: 15px 15px 13px;
+    }
+    .sc-page .sc-workspace { padding: 14px 12px 16px; }
+    .sc-page .sc-workspace-header { margin-bottom: 14px; }
+    .sc-page .sc-tabs { padding: 2px 0 0; }
+    .sc-page .sc-tab-body > .sc-toolbar { padding: 15px 13px 14px; }
+    .sc-page .sc-series-body > .sc-series-actions { padding: 15px 13px 0; }
+    .sc-page .sc-series-body > .sc-series-table {
+      margin: 0 13px 15px;
+      width: calc(100% - 26px);
+    }
+    .sc-page .sc-options-body > .sc-option-fields { padding: 15px 13px; }
+    .sc-page .sc-chart-body > .sc-highcharts { padding: 12px 7px 15px; }
+    .sc-page .sc-table-body > .sc-table-wrap { padding: 14px 11px 0; }
+    .sc-page .sc-table-body > .sc-statistics { margin: 15px 11px 17px; }
+  }
+
+
+  /* New Compare controls — follows the approved SURFACE report palette. */
+  .sc-page .sc-aggregation-select { width: 175px; min-width: 160px; }
+  .sc-page .sc-aggregation-select .v-input__slot { min-height: 35px !important; }
+  .sc-page .sc-raw-source-label { color: #75818e; font-size: 11.5px; white-space: nowrap; }
+  .sc-page .sc-manual-date-note { display:flex; align-items:flex-start; gap:8px; padding: 11px 13px;
+    margin-top: 17px; background:#f3f7f5; border:1px solid #e0ebe5; border-radius:8px;
+    font-size:12px; color:#4d685b; line-height:1.5; }
+  .sc-page .sc-manual-date-note .v-icon { margin-top:1px; }
+  .sc-page .sc-qc-legend { display:flex; align-items:center; gap:9px 17px; flex-wrap:wrap;
+    padding:13px 21px 0; color:#626e7b; font-size:11.5px; }
+  .sc-page .sc-qc-legend-label { font-weight:700; color:#465462; }
+  .sc-page .sc-qc-legend-item { display:inline-flex; align-items:center; gap:6px; }
+  .sc-page .sc-qc-legend-item i { display:inline-block; width:10px; height:10px; border-radius:3px;
+    border: 1px solid rgba(0,0,0,.1); }
+  .sc-page .sc-comparison-table tbody td.sc-number-cell { background-clip:padding-box; }
+  /* Missing with an actual backend QC color gets a backend-driven tint.
+     This neutral fallback only applies when there is NO QC color. */
+  .sc-page .sc-comparison-table tbody td.sc-missing-cell { background:#f3f5f7; color:#677584 !important; }
+  @media (max-width:760px) {
+    .sc-page .sc-aggregation-select { width: 150px; min-width: 130px; }
+    .sc-page .sc-manual-date-note { margin-top:12px; }
+    .sc-page .sc-qc-legend { padding:12px 13px 0; }
   }
 </style>
 {% endblock %}

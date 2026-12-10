@@ -41,7 +41,7 @@
 
               <!-- admin region -->
 
-              <v-col cols="12" sm="6" lg="3">
+              <v-col cols="12" sm="6" lg="4" style="margin-right: 50px;">
 
                 <v-autocomplete
 
@@ -66,84 +66,46 @@
 
               </v-col>
 
-              <!-- station watershed -->
-
+              <!-- Station status: same segmented toggle as SURFACE Station Report. -->
               <v-col cols="12" sm="6" lg="3">
-
-                <v-autocomplete
-
-                  v-model="filter.watershed"
-
-                  :items="stationWatershedList"
-
-                  item-text="name"
-
-                  item-value="name"
-
-                  label="Watershed"
-                  outlined dense hide-details="auto"
-
-                  clearable
-
-                  autocomplete="off"
-
-                  @change="onFilterChange"
-
-                ></v-autocomplete>
-
+                <div class="ct-mode-field">
+                  <label class="ct-mode-label" id="ct-station-status-label">Station status</label>
+                  <div class="ct-mode-switch" role="group" aria-labelledby="ct-station-status-label">
+                    <button
+                      type="button"
+                      :class="{ active: filter.isActive }"
+                      :aria-pressed="filter.isActive ? 'true' : 'false'"
+                      @click="setStationStatus(true)"
+                    >Active</button>
+                    <button
+                      type="button"
+                      :class="{ active: !filter.isActive }"
+                      :aria-pressed="!filter.isActive ? 'true' : 'false'"
+                      @click="setStationStatus(false)"
+                    >Inactive</button>
+                  </div>
+                </div>
               </v-col>
 
-              <!-- station profile -->
-
+              <!-- Station type: retain the existing isAutomatic filter value and behavior. -->
               <v-col cols="12" sm="6" lg="3">
-
-                <v-autocomplete
-
-                  v-model="filter.profile"
-
-                  :items="stationProfileList"
-
-                  item-text="name"
-
-                  item-value="id"
-
-                  label="Profile"
-                  outlined dense hide-details="auto"
-
-                  clearable
-
-                  autocomplete="off"
-
-                  @change="onFilterChange"
-
-                ></v-autocomplete>
-
-              </v-col>
-
-              <!-- active toggle -->
-
-              <v-col cols="6" sm="3" lg="1">
-
-                <v-switch 
-                  v-model="filter.isActive" 
-                  :label="filter.isActive === true ? 'Active' : 'Inactive'"
-                  inset 
-                  @change="onFilterChange"
-                ></v-switch>
-
-              </v-col>
-
-              <!-- automatic toggle -->
-
-              <v-col cols="6" sm="3" lg="2">
-
-                <v-switch 
-                  v-model="filter.isAutomatic" 
-                  :label="filter.isAutomatic === true ? 'Automatic' : 'Manual'"
-                  inset 
-                  @change="onFilterChange"
-                ></v-switch>
-
+                <div class="ct-mode-field">
+                  <label class="ct-mode-label" id="ct-station-type-label">Station type</label>
+                  <div class="ct-mode-switch" role="group" aria-labelledby="ct-station-type-label">
+                    <button
+                      type="button"
+                      :class="{ active: filter.isAutomatic }"
+                      :aria-pressed="filter.isAutomatic ? 'true' : 'false'"
+                      @click="setStationMode(true)"
+                    >Automatic</button>
+                    <button
+                      type="button"
+                      :class="{ active: !filter.isAutomatic }"
+                      :aria-pressed="!filter.isAutomatic ? 'true' : 'false'"
+                      @click="setStationMode(false)"
+                    >Manual</button>
+                  </div>
+                </div>
               </v-col>
 
             </v-row>
@@ -1614,7 +1576,7 @@
 
       return {
 
-        filter: { region: null, watershed: null, profile: null, isActive: true, isAutomatic: true },
+        filter: { region: null, isActive: true, isAutomatic: true },
 
         stationId: null,
 
@@ -1629,10 +1591,6 @@
             label: '{{ station.name|escapejs }} - {{ station.code|escapejs }}',
 
             region: '{{ station.region|default_if_none:""|escapejs }}',
-
-            watershed: '{{ station.watershed|default_if_none:""|escapejs }}',
-
-            profile: '{{ station.profile.id|default_if_none:"" }}',
 
             is_automatic: {{ station.is_automatic|yesno:"true,false" }},
 
@@ -1651,26 +1609,6 @@
           {% for station in reference_station_list %}
 
           { id: {{ station.id }}, label: '{{ station.name|escapejs }} - {{ station.code|escapejs }}' },
-
-          {% endfor %}
-
-        ],
-
-        stationProfileList: [
-
-          {% for profile in station_profile_list %}
-
-          { id: {{ profile.id }}, name: '{{ profile.name|escapejs }}' },
-
-          {% endfor %}
-
-        ],
-
-        stationWatershedList: [
-
-          {% for watershed in station_watershed_list %}
-
-          { id: {{ watershed.id }}, name: '{{ watershed.watershed|escapejs }}' },
 
           {% endfor %}
 
@@ -1767,10 +1705,6 @@
         return this.stations.filter(station =>
 
           (!this.filter.region || station.region === this.filter.region) &&
-
-          (!this.filter.watershed || station.watershed === this.filter.watershed) &&
-
-          (this.filter.profile == null || String(station.profile) === String(this.filter.profile)) &&
 
           station.is_active === this.filter.isActive &&
 
@@ -1877,6 +1811,55 @@
     },
 
     methods: {
+
+      // Match the Station Report segmented controls without changing the
+      // existing filter behavior: clear an incompatible station/threshold view.
+      setStationStatus(isActive) {
+        if (this.filter.isActive === isActive) return;
+        this.filter.isActive = isActive;
+        this.onFilterChange();
+      },
+
+      setStationMode(isAutomatic) {
+        if (this.filter.isAutomatic === isAutomatic) return;
+        this.filter.isAutomatic = isAutomatic;
+        this.onFilterChange();
+      },
+
+      async initializeStationFromUrl() {
+
+        // Retrieve the station ID from the URL query parameters.
+        const params = new URLSearchParams(window.location.search);
+        const stationId = params.get('station_id');
+
+        // Preserve the default page behaviour if no station ID was provided.
+        if (stationId === null) return;
+
+        // Find the requested station and exclude reference stations.
+        const station = this.stations.find(
+          station => station.id === Number(stationId) && !station.is_reference
+        );
+
+        if (!station) return;
+
+        // Adjust the filters so the requested station is available
+        // in the station autocomplete.
+        this.filter.isActive = station.is_active;
+        this.filter.isAutomatic = station.is_automatic;
+
+        // Preselect the station.
+        this.stationId = station.id;
+
+        // Load the variables assigned to the selected station.
+        await this.onStationChanged();
+
+        // Select all variables
+        this.selectAllVariables();
+
+        // load the variables
+        this.loadThresholds(false);
+
+      },
 
       onFilterChange() {
 
@@ -2477,12 +2460,14 @@
 
     },
 
-    mounted() {
+    async mounted() {
 
       axios.defaults.xsrfHeaderName = 'X-CSRFToken';
 
       axios.defaults.xsrfCookieName = 'csrftoken';
 
+      // Preselect a station when navigating from a station-specific page.
+      await this.initializeStationFromUrl();
     }
 
   });
@@ -2626,8 +2611,24 @@
     font-weight: 700; margin-bottom: 10px;
   }
   #customThresholdStyle .ct-filter-grid, #customThresholdStyle .ct-load-grid { margin-top: 0; }
-  #customThresholdStyle .ct-picker-panel .v-input--switch { margin-top: 2px; padding-top: 0; }
-  #customThresholdStyle .ct-picker-panel .v-input--switch .v-label { font-size: 13px; color: #586474; }
+  /* SURFACE's shared, soft-blue segmented filter style (Station Report / Data Export). */
+  #customThresholdStyle .ct-mode-field {
+    display: inline-flex; flex-direction: column; gap: 8px; max-width: 100%;
+  }
+  #customThresholdStyle .ct-mode-label { color: #485564; font-size: 12px; font-weight: 600; }
+  #customThresholdStyle .ct-mode-switch {
+    display: inline-flex; align-items: center; gap: 0; max-width: 100%;
+    border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff;
+  }
+  #customThresholdStyle .ct-mode-switch button {
+    appearance: none; padding: 7px 10px; border: 0; border-radius: 5px;
+    background: transparent; font-size: 12px; font-weight: 600;
+    color: #687585; cursor: pointer; white-space: nowrap;
+    transition: background .12s, color .12s;
+  }
+  #customThresholdStyle .ct-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  #customThresholdStyle .ct-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
+  #customThresholdStyle .ct-mode-switch button:disabled { cursor: not-allowed; opacity: .78; }
   #customThresholdStyle .ct-picker-panel .v-text-field--outlined .v-input__control > .v-input__slot { min-height: 40px; }
   #customThresholdStyle .ct-picker-panel .v-btn { margin: 0 6px 8px 0; text-transform: none; letter-spacing: 0; font-weight: 600; min-height: 39px; }
   #customThresholdStyle .ct-load-btn { box-shadow: none !important; }

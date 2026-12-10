@@ -47,6 +47,7 @@ from celery import shared_task, current_app
 from celery.utils.log import get_task_logger
 from django.core.cache import cache
 from django.db import connection, connections, OperationalError, InterfaceError
+from django.utils import timezone as django_timezone
 from django.utils.timezone import now
 from django.db.models import Count, Q
 from django.db import transaction
@@ -2014,27 +2015,22 @@ def describe_export_values(source):
     )
 
 
-def build_raw_export_query(export_mode, displayUTC, aqc_checks=False, mqc_checks=False):
-    """Fetch raw readings with each observation's effective QC symbol.
+def build_raw_export_query(export_mode, displayUTC, aqc_checks=False,
+                           mqc_checks=False, sparse_raw=False):
+    """Export actual observations, or the existing timed grid plus daily readings.
 
-    The symbol comes from wx_qualityflag; no flag is invented for a generated
-    gap, even when its exported value is the missing sentinel (-99.9).
+    An is_daily=True timestamp is a station-local midnight *date marker*, never
+    an observation time. It is always shown as a local reporting date, even
+    when the user requests UTC for timed observations.
     """
     export_mode = normalise_export_mode("raw_data", export_mode)
     quality_clause = ""
     if export_mode == "validated":
         quality_clause = "AND data.is_validated IS TRUE"
     elif export_mode == "qc_good":
-        # Use the validated flag when validation is complete.
-        # Otherwise, fall back to the automatic QC flag.
         quality_clause = """
-            AND (
-                CASE
-                    WHEN data.is_validated IS TRUE
-                        THEN data.validated_flag
-                    ELSE data.quality_flag
-                END
-            ) = 4
+            AND (CASE WHEN data.is_validated IS TRUE THEN data.validated_flag
+                      ELSE data.quality_flag END) = 4
         """
     elif export_mode == "legacy":
         if aqc_checks:
@@ -2043,30 +2039,28 @@ def build_raw_export_query(export_mode, displayUTC, aqc_checks=False, mqc_checks
             quality_clause += " AND data.manual_flag = 4"
 
     value_expression = """
-        CASE
-            WHEN var.variable_type ILIKE 'code' THEN data.code::text
-            WHEN data.is_validated IS TRUE
-                THEN COALESCE(data.consisted, data.measured)::text
-            ELSE data.measured::text
-        END
+        CASE WHEN var.variable_type ILIKE 'code' THEN data.code::text
+             WHEN data.is_validated IS TRUE
+                 THEN COALESCE(data.consisted, data.measured)::text
+             ELSE data.measured::text END
     """
-    # The effective QC flag must not use manual_flag.
     effective_qc_id = """
-        CASE WHEN data.is_validated IS TRUE
-             THEN data.validated_flag
-             ELSE data.quality_flag
-        END
+        CASE WHEN data.is_validated IS TRUE THEN data.validated_flag
+             ELSE data.quality_flag END
     """
     clock_shift = "" if displayUTC else " + %(utc_offset)s * INTERVAL '1 minute'"
+    local_daily_clock = "(data.datetime + %(utc_offset)s * INTERVAL '1 minute')"
+    actual_clock = (f"CASE WHEN data.is_daily IS TRUE THEN {local_daily_clock} "
+                    f"ELSE (data.datetime{clock_shift}) END")
 
-    if export_mode == "validated":
-        # Sparse result: only actual validated records are exported.
+    # Manual non-synoptic exports must show real stored observations, without
+    # manufacturing thousands of timestamp-grid rows. Validated is also sparse.
+    # Historical timed observations remain included after a station type change.
+    if sparse_raw or export_mode == "validated":
         return f"""
-            SELECT
-                (data.datetime{clock_shift}) AT TIME ZONE 'UTC' AS datetime,
-                var.id AS variable_id,
-                {value_expression} AS value,
-                qc.name AS qc_flag
+            SELECT ({actual_clock}) AT TIME ZONE 'UTC' AS datetime,
+                   var.id AS variable_id, {value_expression} AS value,
+                   qc.name AS qc_flag, COALESCE(data.is_daily, FALSE) AS is_daily
             FROM raw_data AS data
             JOIN wx_variable AS var ON var.id = data.variable_id
             LEFT JOIN wx_qualityflag AS qc ON qc.id = ({effective_qc_id})
@@ -2075,18 +2069,18 @@ def build_raw_export_query(export_mode, displayUTC, aqc_checks=False, mqc_checks
               AND data.datetime < %(end_datetime)s
               AND var.id IN %(variable_ids)s
               {quality_clause}
-            ORDER BY data.datetime, var.id
+            ORDER BY data.datetime, data.is_daily, var.id
         """
 
-    # All / AQC Good keep their timestamp grid, but an absent/filtered record
-    # receives a blank QC flag rather than an invented 'M'.
+    # Preserve the existing grid behavior for timed AWS/synoptic readings.
+    # Daily observations are UNIONed separately so they cannot be silently
+    # lost when station-local midnight falls outside the selected grid step.
+    # Also keep daily rows distinct from timed rows at the same clock value.
     return f"""
         WITH processed_data AS (
-            SELECT
-                data.datetime,
-                var.id AS variable_id,
-                COALESCE({value_expression}, %(missing_value)s) AS value,
-                qc.name AS qc_flag
+            SELECT data.datetime, var.id AS variable_id,
+                   COALESCE({value_expression}, %(missing_value)s) AS value,
+                   qc.name AS qc_flag, COALESCE(data.is_daily, FALSE) AS is_daily
             FROM raw_data AS data
             JOIN wx_variable AS var ON var.id = data.variable_id
             LEFT JOIN wx_qualityflag AS qc ON qc.id = ({effective_qc_id})
@@ -2096,25 +2090,28 @@ def build_raw_export_query(export_mode, displayUTC, aqc_checks=False, mqc_checks
               AND var.id IN %(variable_ids)s
               {quality_clause}
         )
-        SELECT
-            (times.generated_time{clock_shift}) AT TIME ZONE 'UTC' AS datetime,
-            variable.id AS variable_id,
-            COALESCE(processed_data.value, %(missing_value)s) AS value,
-            processed_data.qc_flag AS qc_flag
+        SELECT (times.generated_time{clock_shift}) AT TIME ZONE 'UTC' AS datetime,
+               variable.id AS variable_id,
+               COALESCE(p.value, %(missing_value)s) AS value,
+               p.qc_flag AS qc_flag, FALSE AS is_daily
         FROM generate_series(
-            %(start_datetime)s,
-            %(end_datetime)s,
-            %(data_interval)s * INTERVAL '1 second'
+             %(start_datetime)s, %(end_datetime)s,
+             %(data_interval)s * INTERVAL '1 second'
         ) AS times(generated_time)
         CROSS JOIN wx_variable AS variable
-        LEFT JOIN processed_data
-            ON processed_data.datetime = times.generated_time
-           AND processed_data.variable_id = variable.id
+        LEFT JOIN processed_data AS p
+          ON p.datetime = times.generated_time
+         AND p.variable_id = variable.id AND p.is_daily IS NOT TRUE
         WHERE variable.id IN %(variable_ids)s
           AND times.generated_time < %(end_datetime)s
-        ORDER BY times.generated_time, variable.id
+        UNION ALL
+        SELECT (p.datetime + %(utc_offset)s * INTERVAL '1 minute')
+                   AT TIME ZONE 'UTC' AS datetime,
+               p.variable_id, p.value, p.qc_flag, TRUE AS is_daily
+        FROM processed_data AS p
+        WHERE p.is_daily IS TRUE
+        ORDER BY datetime, is_daily, variable_id
     """
-
 
 
 def convert_to_utc(naive_dt, offset_minutes):
@@ -2132,22 +2129,23 @@ def convert_to_utc(naive_dt, offset_minutes):
     return utc_dt.replace(tzinfo=timezone.utc)
 
 
-
 # Calendar-based summaries use station-local calendar labels, not UTC instants.
 CALENDAR_EXPORT_SOURCES = frozenset({"daily_summary", "monthly_summary", "yearly_summary"})
 TIMESTAMP_EXPORT_SOURCES = frozenset({"raw_data", "hourly_summary"})
 
 
-def parse_export_date_range(source, start_date, end_date):
-    """Parse request boundaries into UTC datetimes or local calendar dates.
+def parse_export_date_range(source, start_date, end_date, *, date_only=False,
+                            inclusive_end=False, station_offset_minutes=None):
+    """Turn inclusive user dates into index-friendly half-open DB boundaries.
 
-    Input strings keep the existing 'YYYY-MM-DD HH:MM:SS' API contract.
-    Both outputs are *exclusive* at the end. No station offset is applied
-    to a calendar summary date: its stored `day`/`date` is already local.
+    Legacy callers can omit the new flags and retain their existing exclusive
+    end semantics. For a new date-only request, the selected end day/month/year
+    is included by advancing its boundary by one corresponding calendar unit.
+    For custom times, the UI chooses minutes: include the entire final minute.
+    Timestamp selections are interpreted in the *selected station's* timezone.
     """
     if source not in CALENDAR_EXPORT_SOURCES | TIMESTAMP_EXPORT_SOURCES:
         raise ValueError("Invalid export data source.")
-
     try:
         start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
         end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
@@ -2158,18 +2156,47 @@ def parse_export_date_range(source, start_date, end_date):
         if start.time() != datetime.min.time() or end.time() != datetime.min.time():
             raise ValueError("Summary dates must be calendar boundaries at 00:00.")
         if source in ("monthly_summary", "yearly_summary") and (start.day != 1 or end.day != 1):
-            raise ValueError("Monthly and yearly boundaries must be the first day of a month.")
+            raise ValueError("Monthly/yearly dates must begin on day 1.")
         if source == "yearly_summary" and (start.month != 1 or end.month != 1):
-            raise ValueError("Yearly boundaries must be January 1.")
+            raise ValueError("Yearly dates must begin January 1.")
         start_boundary, end_boundary = start.date(), end.date()
+        if date_only:
+            if source == "daily_summary":
+                end_boundary += timedelta(days=1)
+            elif source == "monthly_summary":
+                end_boundary = (end_boundary.replace(day=28) + timedelta(days=4)).replace(day=1)
+            else:
+                end_boundary = end_boundary.replace(year=end_boundary.year + 1)
     else:
-        # Input timestamps explicitly refer to the configured SURFACE default timezone.
-        start_boundary = convert_to_utc(start, settings.TIMEZONE_OFFSET)
-        end_boundary = convert_to_utc(end, settings.TIMEZONE_OFFSET)
+        offset = (settings.TIMEZONE_OFFSET if station_offset_minutes is None
+                  else int(station_offset_minutes))
+        if date_only:
+            start = datetime.combine(start.date(), datetime.min.time())
+            end = datetime.combine(end.date() + timedelta(days=1), datetime.min.time())
+        elif inclusive_end:
+            # End-minute inclusive, regardless of seconds within that minute.
+            end = end + timedelta(minutes=1)
+        start_boundary = convert_to_utc(start, offset)
+        end_boundary = convert_to_utc(end, offset)
 
     if start_boundary >= end_boundary:
-        raise ValueError("The start must be before the end (end is exclusive).")
+        raise ValueError("Start must not be after end; a time range must contain data.")
     return start_boundary, end_boundary
+
+
+def export_request_metadata(source, start_date, end_date):
+    """Keep the selected *display* boundaries as metadata, not shifted SQL ends.
+
+    Calendar boundaries are date labels. Timed boundaries use SURFACE's
+    configured offset for history metadata only; each worker uses the station
+    offset to perform the actual query.
+    """
+    start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
+    end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
+    if source in CALENDAR_EXPORT_SOURCES:
+        return export_metadata_datetime(start.date()), export_metadata_datetime(end.date())
+    return (convert_to_utc(start, settings.TIMEZONE_OFFSET),
+            convert_to_utc(end, settings.TIMEZONE_OFFSET))
 
 
 def export_metadata_datetime(boundary):
@@ -2226,14 +2253,17 @@ def build_summary_export_query(source, displayUTC):
         record_time = f"data.{date_column}"
         clock = ("grid.generated_time AT TIME ZONE 'UTC'" if displayUTC else
                  "(grid.generated_time + %(utc_offset)s * INTERVAL '1 minute') AT TIME ZONE 'UTC'")
-        # The hourly grid uses UTC instants.
+        # UTC-hour grid must be aligned to whole hours, independent of the
+        # user-selected minute or station UTC offset (including half-hours).
         start_expr = "%(start_datetime)s"
+        grid_start_expr = "date_trunc('hour', %(start_datetime)s::timestamptz)"
         end_expr = "%(end_datetime)s"
     else:
         record_time = f"data.{date_column}::date"
         clock = "grid.generated_time::date"
         # Explicit timestamp casts avoid a session-timezone-dependent grid.
         start_expr = "%(start_datetime)s::date::timestamp"
+        grid_start_expr = start_expr
         end_expr = "%(end_datetime)s::date::timestamp"
 
     return f"""
@@ -2259,7 +2289,7 @@ def build_summary_export_query(source, displayUTC):
                variable.id AS variable_id,
                COALESCE(processed_data.value, %(missing_value)s) AS value
         FROM generate_series(
-            {start_expr},
+            {grid_start_expr},
             {end_expr},
             INTERVAL '{grid_interval}'
         ) AS grid(generated_time)
@@ -2268,6 +2298,7 @@ def build_summary_export_query(source, displayUTC):
           ON processed_data.record_time = {('grid.generated_time' if source == 'hourly_summary' else 'grid.generated_time::date')}
          AND processed_data.variable_id = variable.id
         WHERE variable.id IN %(variable_ids)s
+          AND grid.generated_time >= {start_expr}
           AND grid.generated_time < {end_expr}
         ORDER BY grid.generated_time, variable.id
     """
@@ -2275,10 +2306,11 @@ def build_summary_export_query(source, displayUTC):
 
 def fetch_export_rows(source, station_id, variable_ids, agg, displayUTC,
                       start, end, data_interval_seconds, utc_offset_minutes,
-                      export_mode, aqc_checks, mqc_checks):
-    """Execute the exact same date and QC query in both export formats."""
+                      export_mode, aqc_checks, mqc_checks, sparse_raw=False):
+    """Execute the same source/QC query for CSV and combined XLSX."""
     if source == "raw_data":
-        query = build_raw_export_query(export_mode, displayUTC, aqc_checks, mqc_checks)
+        query = build_raw_export_query(export_mode, displayUTC, aqc_checks,
+                                       mqc_checks, sparse_raw=sparse_raw)
     else:
         query = build_summary_export_query(source, displayUTC)
 
@@ -2302,72 +2334,69 @@ def fetch_export_rows(source, station_id, variable_ids, agg, displayUTC,
     return rows
 
 
-def build_export_dataframe(query_result, variable_dict, precision_dict, type_dict, source):
-    """Pivot observations into export columns; raw data includes per-variable QC.
-
-    Raw-data columns alternate between each variable's reading and its
-    effective QC symbol. Summary exports keep their original value-only shape.
-    """
+def build_export_dataframe(query_result, variable_dict, precision_dict, type_dict, source, raw_daily_friendly=False):
+    """Pivot readings, retaining is_daily on raw rows and all variable QC fields."""
     variable_ids = sorted(variable_dict)
-
     if source == "raw_data":
-        # Raw SQL supplies (datetime, variable_id, value, effective_qc_symbol).
-        paired_columns = [
-            column
-            for variable_id in variable_ids
-            for column in (variable_dict[variable_id], f"{variable_dict[variable_id]} QC")
-        ]
+        paired_columns = [column for variable_id in variable_ids for column in
+                          (variable_dict[variable_id], f"{variable_dict[variable_id]} QC")]
         if query_result:
             observations = pandas.DataFrame(
-                query_result, columns=["datetime", "variable_id", "value", "qc_flag"]
+                query_result, columns=["datetime", "variable_id", "value", "qc_flag", "is_daily"]
             )
+            # A daily marker and a true timed reading can share 00:00.
+            observations["is_daily"] = observations["is_daily"].fillna(False).astype(bool)
+            has_daily = observations["is_daily"].any()
+            has_timed = (~observations["is_daily"]).any()
             df = observations.pivot(
-                index="datetime", columns="variable_id", values=["value", "qc_flag"]
+                index=["datetime", "is_daily"], columns="variable_id",
+                values=["value", "qc_flag"]
             )
-            # Keep every requested variable even in sparse validated exports.
-            selected = [
-                (kind, variable_id)
-                for variable_id in variable_ids
-                for kind in ("value", "qc_flag")
-            ]
+            selected = [(kind, variable_id) for variable_id in variable_ids
+                        for kind in ("value", "qc_flag")]
             df = df.reindex(columns=pandas.MultiIndex.from_tuples(selected))
             df.columns = paired_columns
-            df.index = pandas.DatetimeIndex(df.index)
+            datetime_index = pandas.DatetimeIndex(df.index.get_level_values("datetime"))
+            daily_index = df.index.get_level_values("is_daily")
         else:
-            df = pandas.DataFrame(columns=paired_columns, index=pandas.DatetimeIndex([]))
+            has_daily = False
+            # Empty daily-only exports still have date-only column headings.
+            has_timed = not raw_daily_friendly
+            df = pandas.DataFrame(columns=paired_columns)
+            datetime_index = pandas.DatetimeIndex([])
+            daily_index = []
     else:
-        # Summary SQL returns only (datetime, variable_id, value).
         if query_result:
-            df = pandas.DataFrame(
-                query_result, columns=["datetime", "variable_id", "value"]
-            )
+            df = pandas.DataFrame(query_result, columns=["datetime", "variable_id", "value"])
             df = df.pivot(index="datetime", columns="variable_id", values="value")
             df = df.reindex(columns=variable_ids)
-            df.index = pandas.DatetimeIndex(df.index)
+            datetime_index = pandas.DatetimeIndex(df.index)
             df.rename(columns=variable_dict, inplace=True)
         else:
-            df = pandas.DataFrame(
-                columns=[variable_dict[variable_id] for variable_id in variable_ids],
-                index=pandas.DatetimeIndex([]),
-            )
+            df = pandas.DataFrame(columns=[variable_dict[i] for i in variable_ids])
+            datetime_index = pandas.DatetimeIndex([])
 
+    value_columns = list(df.columns)
     date_formats = [("Year", "%Y")]
     if source != "yearly_summary":
         date_formats.append(("Month", "%m"))
     if source not in ("monthly_summary", "yearly_summary"):
         date_formats.append(("Day", "%d"))
-    if source in ("raw_data", "hourly_summary"):
+    if source == "hourly_summary" or (source == "raw_data" and has_timed):
         date_formats.append(("Time", "%H:%M:%S"))
-
-    value_columns = list(df.columns)
     for name, fmt in date_formats:
-        df[name] = df.index.strftime(fmt)
+        values = list(datetime_index.strftime(fmt))
+        if source == "raw_data" and name == "Time":
+            values = ["" if daily else time for daily, time in zip(daily_index, values)]
+        df[name] = values
+    if source == "raw_data" and has_daily and has_timed:
+        df["Observation Type"] = ["Daily" if d else "Timed" for d in daily_index]
+        date_formats.append(("Observation Type", None))
     date_columns = [name for name, _ in date_formats]
-    df = df[date_columns + value_columns]
-    if source in ("daily_summary", "monthly_summary", "yearly_summary"):
+    df = df[date_columns + value_columns].reset_index(drop=True)
+    if source in CALENDAR_EXPORT_SOURCES:
         df = df.drop_duplicates(subset=date_columns, keep="first")
 
-    # Precision applies to numeric value columns, never to QC symbols.
     for symbol, precision in precision_dict.items():
         if symbol in df.columns and str(type_dict.get(symbol, "")).lower() != "code":
             df[symbol] = df[symbol].map(
@@ -2422,16 +2451,19 @@ def format_export_value_by_precision(value, precision):
 
 
 @shared_task
-def export_data(station_id, source, start_date, end_date, variable_ids, file_id, agg, aqc_checks, mqc_checks, displayUTC, export_mode=None):
+def export_data(station_id, source, start_date, end_date, variable_ids, file_id, agg, aqc_checks, mqc_checks, displayUTC, export_mode=None, date_only=False, inclusive_end=False, sparse_raw=False):
     current_datafile = DataFile.objects.get(pk=file_id)
     try:
         export_mode = normalise_export_mode(source, export_mode or current_datafile.export_mode)
         logger.info(f'Exporting data (file "{file_id}")')
 
-        start_boundary, end_boundary = parse_export_date_range(source, start_date, end_date)
-
         station = Station.objects.get(pk=station_id)
         station_timezone_offset_min = station.utc_offset_minutes
+        start_boundary, end_boundary = parse_export_date_range(
+            source, start_date, end_date, date_only=date_only,
+            inclusive_end=inclusive_end,
+            station_offset_minutes=station_timezone_offset_min,
+        )
         variable_ids = tuple(variable_ids)
         data_source_description = {
             "raw_data": "Raw data",
@@ -2486,6 +2518,7 @@ def export_data(station_id, source, start_date, end_date, variable_ids, file_id,
             data_interval_seconds=current_datafile.interval_in_seconds,
             utc_offset_minutes=station_timezone_offset_min,
             export_mode=export_mode, aqc_checks=aqc_checks, mqc_checks=mqc_checks,
+            sparse_raw=sparse_raw,
         )
 
         filepath = f'{settings.EXPORTED_DATA_CELERY_PATH}{file_id}.csv'
@@ -2493,19 +2526,13 @@ def export_data(station_id, source, start_date, end_date, variable_ids, file_id,
 
         with open(filepath, 'w') as f: 
 
-            # The saved period is [start, end); summary labels are station-local dates.
-            if source in TIMESTAMP_EXPORT_SOURCES:
-                date_basis = "UTC"
-                start_date_header = start_boundary.strftime("%Y-%m-%d %H:%M:%S")
-                end_date_header = end_boundary.strftime("%Y-%m-%d %H:%M:%S")
-            else:
-                date_basis = "station-local calendar"
-                output_format = {"daily_summary": "%Y-%m-%d",
-                                 "monthly_summary": "%Y-%m",
-                                 "yearly_summary": "%Y"}[source]
-                start_date_header = start_boundary.strftime(output_format)
-                end_date_header = end_boundary.strftime(output_format)
-
+            # User-facing selected boundaries are both inclusive. The SQL end
+            # is shifted to an exclusive boundary internally to avoid overlap.
+            source_fmt = {"daily_summary": "%Y-%m-%d", "monthly_summary": "%Y-%m",
+                          "yearly_summary": "%Y"}
+            original_start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
+            original_end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
+            header_fmt = source_fmt.get(source, "%Y-%m-%d" if date_only else "%Y-%m-%d %H:%M")
             f.write(f'Station:{station.code} - {station.name}\n')
             f.write(f'Data source:{data_source_description}\n')
             f.write(f'Description:{variable_names_string}\n')
@@ -2516,13 +2543,16 @@ def export_data(station_id, source, start_date, end_date, variable_ids, file_id,
             f.write(f'Value selection:{describe_export_values(source)}\n')
             f.write(f'Date of completion (UTC):{date_of_completion.strftime("%Y-%m-%d %H:%M:%S")}\n')
             f.write(f'Prepared by:{current_datafile.prepared_by}\n')
-            f.write(f'Start ({date_basis}, inclusive):{start_date_header}, End ({date_basis}, exclusive):{end_date_header}\n\n')
+            f.write(f'Start (inclusive):{original_start.strftime(header_fmt)}, End (inclusive):{original_end.strftime(header_fmt)}\n\n')
             if source in CALENDAR_EXPORT_SOURCES:
-                f.write('Dates below are station-local calendar periods.\n\n')
-            elif displayUTC:
-                f.write('Dates below are displayed in UTC\n\n')
+                f.write('Dates below are station-local summary reporting periods.\n\n')
+            elif source == 'raw_data':
+                f.write('is_daily observations represent station-local reporting DATES; placeholder midnight is not a measurement time.\n')
+                f.write(('Timed readings displayed in UTC.\n\n' if displayUTC else
+                         f'Timed readings displayed in station-local time ({convert_offset_min_to_hrs(station_timezone_offset_min)}).\n\n'))
             else:
-                f.write(f'Dates below are displayed in stations local time {convert_offset_min_to_hrs(station_timezone_offset_min)}\n\n')
+                f.write(('Hourly timestamps displayed in UTC.\n\n' if displayUTC else
+                         f'Hourly timestamps displayed in station-local time ({convert_offset_min_to_hrs(station_timezone_offset_min)}).\n\n'))
 
             # Check the value of the agg to inform aggregation
             if agg == "min":
@@ -2545,7 +2575,7 @@ def export_data(station_id, source, start_date, end_date, variable_ids, file_id,
         # Empty exports still have headings and can be converted to XLSX.
         df = build_export_dataframe(
             query_result, variable_dict, variable_precision_dict,
-            variable_type_dict, source
+            variable_type_dict, source, raw_daily_friendly=sparse_raw
         )
         df.to_csv(filepath, index=False, mode="a", header=True)
         lines = len(df.index)
@@ -2575,7 +2605,10 @@ def convert_csv_xlsx(file_path, file_station, file_id):
 
     wb = Workbook()
     ws = wb.active
-    ws.title = str(file_station)
+    # Excel sheet names must be <=31 characters and contain no / : * ? [ ] \.
+    import re
+    safe_sheet_name = re.sub(r'[\[\]:*?/\\]', '', str(file_station)).strip()
+    ws.title = (safe_sheet_name or 'Station')[:31]
     table_started = False
 
     with open(file_path, "r", newline="") as file:
@@ -2595,7 +2628,7 @@ def convert_csv_xlsx(file_path, file_station, file_id):
 
 # combine .xlsx files into a single .xlsx file
 @shared_task
-def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_ids, aggregation, displayUTC, data_interval_seconds, prepared_by, data_source_description, aqc_checks, mqc_checks, entry_id, export_mode=None):
+def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_ids, aggregation, displayUTC, data_interval_seconds, prepared_by, data_source_description, aqc_checks, mqc_checks, entry_id, export_mode=None, date_only=False, inclusive_end=False, sparse_raw=False):
     # grab the current combine xlsx data file entry
     current_datafile = CombineDataFile.objects.get(pk=entry_id)
 
@@ -2616,16 +2649,16 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
             if aggregation:
                 for agg in aggregation:
 
-                    export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=export_mode))
+                    export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=export_mode, date_only=date_only, inclusive_end=inclusive_end, sparse_raw=sparse_raw))
             else:
-                export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, aggregation, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=export_mode))
+                export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, aggregation, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=export_mode, date_only=date_only, inclusive_end=inclusive_end, sparse_raw=sparse_raw))
 
-            # Getting the columns in common between dataframs pertaining to a specific station
-            if data_source in ['raw_data', 'hourly_summary']:
-                # selecting the year, month, day, time columns which all dataframe will have in common given the data source
+            # Raw exports contain no aggregation: keep the generated dataframe
+            # intact so variable QC, Daily/Timed and optional Time are preserved.
+            if data_source == 'raw_data':
+                station_df = export_data_df[0]
+            elif data_source == 'hourly_summary':
                 station_df = export_data_df[0].iloc[:, :4]
-
-                # loop through the output dataframes and concat the columns containing data to the station dataframe
                 for df in export_data_df:
                     station_df = pandas.concat([station_df, df.iloc[:, 4:]], axis=1)
 
@@ -2764,24 +2797,31 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
             cell = sheet.cell(row=8, column=1, value=f'Date of completion (UTC):{date_of_completion.strftime("%Y-%m-%d %H:%M:%S")}')
             cell = sheet.cell(row=9, column=1, value=f'Prepared by:{prepared_by}')
 
-            # The request's end is excluded. Calendar sources use local labels.
-            start_boundary, end_boundary = parse_export_date_range(data_source, start_date, end_date)
+            # Selected labels are inclusive; internal query end is exclusive.
+            start_boundary, end_boundary = parse_export_date_range(
+                data_source, start_date, end_date, date_only=date_only,
+                inclusive_end=inclusive_end,
+                station_offset_minutes=station_timezone_offset_min,
+            )
+            fmt = {"daily_summary": "%Y-%m-%d", "monthly_summary": "%Y-%m",
+                   "yearly_summary": "%Y"}.get(
+                       data_source, "%Y-%m-%d" if date_only else "%Y-%m-%d %H:%M")
+            shown_start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
+            shown_end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
+            sheet.cell(row=11, column=1, value=(
+                f'Start (inclusive):{shown_start.strftime(fmt)}, '
+                f'End (inclusive):{shown_end.strftime(fmt)}'
+            ))
             if data_source in CALENDAR_EXPORT_SOURCES:
-                period_format = {"daily_summary": "%Y-%m-%d",
-                                 "monthly_summary": "%Y-%m",
-                                 "yearly_summary": "%Y"}[data_source]
-                sheet.cell(row=11, column=1, value=(
-                    f'Start (station-local calendar, inclusive):{start_boundary.strftime(period_format)}, '
-                    f'End (station-local calendar, exclusive):{end_boundary.strftime(period_format)}'
-                ))
-                sheet.cell(row=12, column=1, value='Dates below are station-local calendar periods.')
+                note = 'Dates below are station-local summary reporting periods.'
+            elif data_source == 'raw_data':
+                note = ('Daily observations are dates (not timed). Timed values use '
+                        + ('UTC.' if displayUTC else
+                           f'station local time {convert_offset_min_to_hrs(station_timezone_offset_min)}.'))
             else:
-                sheet.cell(row=11, column=1, value=(
-                    f'Start (UTC, inclusive):{start_date}, End (UTC, exclusive):{end_date}'
-                ))
-                label = ('UTC' if displayUTC else
-                         f'station local time {convert_offset_min_to_hrs(station_timezone_offset_min)}')
-                sheet.cell(row=12, column=1, value=f'Dates below are displayed in {label}.')
+                note = ('Hourly timestamps displayed in UTC.' if displayUTC else
+                        f'Hourly timestamps displayed in station local time {convert_offset_min_to_hrs(station_timezone_offset_min)}.')
+            sheet.cell(row=12, column=1, value=note)
 
         # Save the workbook
         combined_workbook.save(output_file)
@@ -2802,12 +2842,15 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
 
 
 # returns the data frame for each query ran in order to facilitate combining the files later
-def export_data_xlsx(station_id, source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=None):
+def export_data_xlsx(station_id, source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=None, date_only=False, inclusive_end=False, sparse_raw=False):
     export_mode = normalise_export_mode(source, export_mode)
 
-    start_boundary, end_boundary = parse_export_date_range(source, start_date, end_date)
     station = Station.objects.get(pk=station_id)
     station_timezone_offset_min = station.utc_offset_minutes
+    start_boundary, end_boundary = parse_export_date_range(
+        source, start_date, end_date, date_only=date_only,
+        inclusive_end=inclusive_end, station_offset_minutes=station_timezone_offset_min,
+    )
     variable_ids = tuple(variable_ids)
 
     try:
@@ -2855,11 +2898,12 @@ def export_data_xlsx(station_id, source, start_date, end_date, variable_ids, agg
             data_interval_seconds=data_interval_seconds,
             utc_offset_minutes=station_timezone_offset_min,
             export_mode=export_mode, aqc_checks=aqc_checks, mqc_checks=mqc_checks,
+            sparse_raw=sparse_raw,
         )
 
         return build_export_dataframe(
             query_result, variable_dict, variable_precision_dict,
-            variable_type_dict, source
+            variable_type_dict, source, raw_daily_friendly=sparse_raw
         )
 
     except Exception as e:
@@ -2868,7 +2912,6 @@ def export_data_xlsx(station_id, source, start_date, end_date, variable_ids, agg
 
 
 ############################################################
-
 
 
 @shared_task
@@ -3696,8 +3739,7 @@ def process_single_staged_raw_data_task(staged_task_id):
 
 ############################################################
 
-
-# modify manual station data file object with the Month and Station_List
+# Replace ingest_manual_station_files with the function below.
 @shared_task
 def ingest_manual_station_files(data_file_id_list, selected_decoder="default"):
     """Extract metadata and process each uploaded file once."""
@@ -3706,10 +3748,7 @@ def ingest_manual_station_files(data_file_id_list, selected_decoder="default"):
         try:
             manual_file = ManualStationDataFile.objects.get(id=entry_id)
 
-            logger.info(
-                "Processing Manual Datafile: %s",
-                manual_file.filepath,
-            )
+            logger.info("Processing Manual Datafile: %s", manual_file.filepath)
 
             if selected_decoder == "default":
                 # Reuse this workbook during decoding instead of reopening it.
@@ -3725,19 +3764,14 @@ def ingest_manual_station_files(data_file_id_list, selected_decoder="default"):
 
                     for value in header_block.to_numpy().ravel():
                         if isinstance(value, str):
-                            match = re.search(
-                                r"MONTH:\s*([A-Za-z]+)",
-                                value,
-                            )
+                            match = re.search(r"MONTH:\s*([A-Za-z]+)", value)
                             if match:
                                 sheet_month = match.group(1)
                                 break
 
-                    manual_file.stations_list = "       ".join(
-                        source.sheet_names
-                    )
+                    manual_file.stations_list = "       ".join(source.sheet_names)
                     manual_file.month = sheet_month
-                    manual_file.save()
+                    manual_file.save(update_fields=["stations_list", "month"])
 
                     process_manual_station_data_files(
                         [entry_id],
@@ -3745,11 +3779,10 @@ def ingest_manual_station_files(data_file_id_list, selected_decoder="default"):
                         manual_file,
                         excel_source=source,
                     )
-
             else:
                 manual_file.stations_list = "---"
                 manual_file.month = "---"
-                manual_file.save()
+                manual_file.save(update_fields=["stations_list", "month"])
 
                 process_manual_station_data_files(
                     [entry_id],
@@ -3758,66 +3791,61 @@ def ingest_manual_station_files(data_file_id_list, selected_decoder="default"):
                 )
 
         except Exception as err:
-            # One failed file should not stop the remaining uploads.
-            ManualStationDataFile.objects.filter(
-                id=entry_id,
-            ).update(
+            # Parsing may fail *before* the inner processor sets its status.
+            # Mark the file terminal here too; do not leave Processing forever.
+            ManualStationDataFile.objects.filter(id=entry_id).update(
                 status_id=4,
                 observation=str(err),
+                finished_at=django_timezone.now(),
             )
 
-            logger.exception(
-                "Failed processing manual file id=%s",
-                entry_id,
-            )
+            logger.exception("Failed processing manual file id=%s", entry_id)
             db_logger.error(
-                "Failed processing manual file id=%s: %r",
-                entry_id,
-                err,
+                "Failed processing manual file id=%s: %r", entry_id, err
             )
 
 
-# process manual station data files
+# Replace process_manual_station_data_files with the function below.
 def process_manual_station_data_files(
     data_file_id_list,
     selected_decoder="default",
     manual_station_data_file=None,
     excel_source=None,
 ):
-    """
-    Process manual station data files
-
-    Parameters: 
-        data_file_id_list: list containing the id of the station data files to process
-    """
+    """Process manual station files and record their actual completion time."""
 
     match_decoder = {
-        'default': 'BELIZE MANUAL DAILY DATA',
-        'davis': 'DAVIS',
-        'f2000': 'F2000',
-        'r_format': 'RFormat',
+        "default": "BELIZE MANUAL DAILY DATA",
+        "davis": "DAVIS",
+        "f2000": "F2000",
+        "r_format": "RFormat",
     }
 
     available_decoders = {
-        'BELIZE MANUAL DAILY DATA': read_file_manual_data,
-        'DAVIS': read_file_davis,
-        'F2000': read_file_f2000,
-        'RFormat': read_file_rformat,
+        "BELIZE MANUAL DAILY DATA": read_file_manual_data,
+        "DAVIS": read_file_davis,
+        "F2000": read_file_f2000,
+        "RFormat": read_file_rformat,
     }
 
-    # Get ManualStationDataFile to process
-    # Filter status id to process only StationDataFiles with code 1 (Not processed) or 6 (Reprocess)
-    station_data_file_list = ManualStationDataFile.objects.filter(id__in=data_file_id_list)
+    station_data_file_list = ManualStationDataFile.objects.filter(
+        id__in=data_file_id_list
+    )
 
-    # Mark all files as Being processed
     for station_data_file in station_data_file_list:
-        # Update status id to 2 (Being processed)
+        # Clear a previous completion timestamp if a file is reprocessed.
         station_data_file.status_id = 2
-        station_data_file.save()
+        station_data_file.finished_at = None
+        station_data_file.save(update_fields=["status", "finished_at"])
 
+        current_decoder = None
         try:
-            current_decoder = available_decoders[match_decoder[selected_decoder]] # match the correct decoder based on the selected_decoder
-            logger.info('Processing file "{0}" with "{1}" decoder.'.format(station_data_file.filepath, current_decoder))
+            current_decoder = available_decoders[match_decoder[selected_decoder]]
+            logger.info(
+                'Processing file "%s" with "%s" decoder.',
+                station_data_file.filepath,
+                current_decoder,
+            )
 
             if selected_decoder == "default":
                 current_decoder(
@@ -3826,39 +3854,52 @@ def process_manual_station_data_files(
                     is_manually_reviewed=station_data_file.is_manually_reviewed,
                     excel_source=excel_source,
                 )
-                
             elif selected_decoder == "davis":
-                current_decoder(filename=station_data_file.filepath
-                                , override_data_on_conflict=station_data_file.override_data_on_conflict
-                                , origin_file_name=manual_station_data_file.file_name)
-                
+                current_decoder(
+                    filename=station_data_file.filepath,
+                    override_data_on_conflict=station_data_file.override_data_on_conflict,
+                    origin_file_name=manual_station_data_file.file_name,
+                )
             else:
-                current_decoder(filename=station_data_file.filepath
-                                , override_data_on_conflict=station_data_file.override_data_on_conflict)
+                current_decoder(
+                    filename=station_data_file.filepath,
+                    override_data_on_conflict=station_data_file.override_data_on_conflict,
+                )
 
         except Exception as err:
-            # Update status id to 4 (Error)
             station_data_file.status_id = 4
-            station_data_file.observation = (err)
-            station_data_file.save()
+            station_data_file.observation = str(err)
+            station_data_file.finished_at = django_timezone.now()
+            station_data_file.save(update_fields=["status", "observation", "finished_at"])
 
-            logger.error('Error Processing file "{0}" with "{1}" decoder. '
-                         .format(station_data_file.filepath, current_decoder) + repr(err))
-            db_logger.error('Error Processing file "{0}" with "{1}" decoder. '
-                            .format(station_data_file.filepath, current_decoder) + repr(err))
+            logger.error(
+                'Error Processing file "%s" with "%s" decoder. %r',
+                station_data_file.filepath,
+                current_decoder,
+                err,
+            )
+            db_logger.error(
+                'Error Processing file "%s" with "%s" decoder. %r',
+                station_data_file.filepath,
+                current_decoder,
+                err,
+            )
         else:
-            # Update status id to 3 (Processed)
             station_data_file.status_id = 3
-            station_data_file.save()
+            station_data_file.finished_at = django_timezone.now()
+            station_data_file.save(update_fields=["status", "finished_at"])
 
         try:
-            # attempting to delete already process manual station data file regardless of status
             os.remove(station_data_file.filepath)
-            logger.info(f'Manual station data file deleted after processing. File path: {station_data_file.filepath}')
-        except Exception as e:
-            logger.error('An error occured whill attempting to delete manual station data file.')
-            logger.error(f'Error - {repr(e)}')
+            logger.info(
+                "Manual station data file deleted after processing. File path: %s",
+                station_data_file.filepath,
+            )
+        except Exception as err:
+            logger.error("Unable to delete processed manual station file.")
+            logger.error("Error - %r", err)
 
+############################################################
 
 
 def insert_summay(date, station_id, summary_type):

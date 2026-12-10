@@ -122,9 +122,27 @@
 
                 <div class="sa-section-heading"><span>INTERPOLATION SETUP</span></div>
                 <div class="sa-fields">
-                  <v-autocomplete v-model="aggregation" :items="aggregations" item-text="text" item-value="value" return-object
-                    label="Aggregation method"
-                    :rules="[v => !!v || 'Aggregation is required']" outlined dense hide-details="auto"></v-autocomplete>
+                  <!-- The backend still receives agg=instant/max/min/mean/median/sum.
+                       Only the user-facing labels and explanation change. -->
+                  <div class="sa-field-block">
+                    <v-autocomplete v-model="aggregation" :items="aggregations" item-text="text" item-value="value" return-object
+                      label="Temporal aggregation"
+                      :rules="[v => !!v || 'Temporal aggregation is required']" outlined dense hide-details="auto"></v-autocomplete>
+
+                    <div class="sa-temporal-note" role="note">
+                      <v-icon size="16" class="sa-temporal-note-icon">mdi-information-outline</v-icon>
+                      <div class="sa-temporal-note-content">
+                        <p>[[ temporalAggregationDescription ]]</p>
+                        <p v-if="variable" class="sa-temporal-sampling">
+                          <strong>Configured sampling operation: [[ configuredSamplingOperationLabel ]]</strong>
+                          <span>[[ samplingOperationDescription ]]</span>
+                        </p>
+                        <p v-else class="sa-temporal-sampling">
+                          Select a variable to see its configured sampling operation.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
 
                   <v-autocomplete v-model="interpolation_parameters.cmap" :items="cmaps" item-text="text" item-value="value" return-object
                     label="Color map" prepend-inner-icon="mdi-palette-outline" outlined dense hide-details="auto"></v-autocomplete>
@@ -141,7 +159,7 @@
                 <div class="sa-section-heading"><span>TIME PERIOD</span></div>
                 <div class="sa-period-card">
                   <div class="sa-period-card-title"><span class="sa-period-dot sa-period-dot-start"></span>
-                    [[ aggregation && aggregation.value === 'instant' ? 'Observation date' : 'From' ]]
+                    [[ aggregation && aggregation.value === 'instant' ? singlePeriodFieldLabel : 'From' ]]
                   </div>
                   <div class="sa-period-fields" :class="{'sa-period-single': !(source && ['raw_data', 'hourly'].includes(source.value))}">
                     <v-menu ref="date_menu" v-model="date_menu" :close-on-content-click="false" transition="scale-transition" offset-y min-width="290px" max-width="290px">
@@ -605,9 +623,11 @@
         {text: "Monthly summary", value: "monthly"},
         {text: "Yearly summary", value: "yearly"},
       ],
-      aggregation: {text: "Instant", value: "instant"},
+      // Exact observation is the raw-data name for the backend's `instant` mode.
+      // The label changes with the source; the transmitted value never changes.
+      aggregation: {text: "Exact observation", value: "instant"},
       aggregations: [
-        {text: "Instant", value: "instant"},
+        {text: "Exact observation", value: "instant"},
         {text: "Maximum", value: "max"},
         {text: "Minimum", value: "min"},
         {text: "Average", value: "mean"},
@@ -1182,8 +1202,20 @@
         return parameters
       },
 
+      // Reflect the granularity selected by the user without changing agg=instant.
+      // Keep the selected object in sync with Vuetify's return-object option.
+      syncSinglePeriodAggregationLabel() {
+        const option = this.aggregations.find(item => item.value === 'instant');
+        if (!option) return;
+        option.text = this.singlePeriodAggregationLabel;
+        if (this.aggregation && this.aggregation.value === 'instant') {
+          this.aggregation = option;
+        }
+      },
+
       changeSource(){
         if (!this.source || !this.source.value) return;
+        this.syncSinglePeriodAggregationLabel();
         const now = moment(saTodayInTimeZone(this.timezone), 'YYYY-MM-DD', true);
         if (this.source.value === 'monthly') {
           this.start_date = now.format('YYYY-MM');
@@ -1587,20 +1619,15 @@
 
       selectVariable(variable) {
         if (!variable || typeof variable !== 'object') return;
-        switch (variable.sampling_operation) {
-          case 3:
-            this.aggregation = {value: 'min', text: "Minimum"};
-            break;
-          case 4:
-            this.aggregation = {value: 'max', text: "Maximum"};
-            break;
-          case 6:
-          case 7:
-            this.aggregation = {value: 'sum', text: "Sum"};
-            break;
-          default:
-            this.aggregation = {value: 'mean', text: "Average"};
-        }
+
+        // The configured sampling operation presets the temporal method, as
+        // before. It also selects the stored summary column in the backend.
+        // Normalize IDs because serializers may provide numbers or strings.
+        const operation = Number(variable.sampling_operation);
+        const method = operation === 3 ? 'min' :
+          operation === 4 ? 'max' :
+          [6, 7].includes(operation) ? 'sum' : 'mean';
+        this.aggregation = this.aggregations.find(item => item.value === method);
       },
 
       startProgress() {
@@ -1678,6 +1705,58 @@
       });
     },
     computed: {
+      singlePeriodAggregationLabel() {
+        const labels = {
+          raw_data: 'Exact observation',
+          hourly: 'Selected hour',
+          daily: 'Selected day',
+          monthly: 'Selected month',
+          yearly: 'Selected year'
+        };
+        return (this.source && labels[this.source.value]) || 'Selected period';
+      },
+
+      singlePeriodFieldLabel() {
+        return this.source && this.source.value === 'raw_data'
+          ? 'Observation date and time' : this.singlePeriodAggregationLabel;
+      },
+
+      configuredSamplingOperationLabel() {
+        if (!this.variable) return 'Not selected';
+        const operation = Number(this.variable.sampling_operation);
+        if (operation === 3) return 'Minimum';
+        if (operation === 4) return 'Maximum';
+        if (operation === 6 || operation === 7) return 'Sum';
+        return 'Average';
+      },
+
+      temporalAggregationDescription() {
+        if (!this.source || !this.aggregation) {
+          return 'Choose a data source and temporal aggregation.';
+        }
+        if (this.aggregation.value === 'instant') {
+          if (this.source.value === 'raw_data') {
+            return 'Uses observations at the exact selected date and time; no nearest-time fallback.';
+          }
+          return 'Uses one stored summary period (' + this.singlePeriodAggregationLabel.toLowerCase() +
+            '), without combining values across multiple periods.';
+        }
+        return 'Combines available values at each station over the From/To period using ' +
+          this.aggregation.text.toLowerCase() + '.';
+      },
+
+      samplingOperationDescription() {
+        if (!this.variable || !this.source) return '';
+        if (this.source.value === 'raw_data') {
+          return ' This presets the temporal method when you choose the variable; Raw Data uses the effective observed measurement.';
+        }
+        // For summaries, the sampling operation is a separate, prior choice:
+        // it selects sum_value/min_value/max_value/avg_value per stored period.
+        // Temporal aggregation then combines those values across periods.
+        return ' SURFACE reads the stored ' + this.configuredSamplingOperationLabel.toLowerCase() +
+          ' value for each summary period first. The temporal method above then combines those values if a date range is selected.';
+      },
+
       dateRangeError() {
         if (!this.source || !this.aggregation) return null;
         const source = this.source.value;
@@ -2243,6 +2322,33 @@
     letter-spacing: .45px;
   }
   .sa-page .sa-inline-caption small { color: #98a1aa; font-size: 10.5px; font-weight: 400; letter-spacing: 0; }
+  /* Explanation is deliberately quiet: important behavior without an alert box. */
+  .sa-page .sa-temporal-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 11px;
+    border: 1px solid #e5e9ed;
+    border-radius: 7px;
+    background: #fafbfc;
+    color: #64717d;
+    font-size: 11.5px;
+    line-height: 1.55;
+  }
+  .sa-page .sa-temporal-note-icon { color: #7f8c98 !important; flex: none; margin-top: 1px; }
+  .sa-page .sa-temporal-note-content { min-width: 0; }
+  .sa-page .sa-temporal-note p { margin: 0; }
+  .sa-page .sa-temporal-note .sa-temporal-sampling {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #e8edf0;
+  }
+  .sa-page .sa-temporal-note .sa-temporal-sampling strong {
+    display: block;
+    font-weight: 700;
+    color: #44515d;
+  }
+  .sa-page .sa-temporal-note .sa-temporal-sampling span { display: block; }
   .sa-page .sa-chips-input .v-select__selections {
     min-height: 42px;
     max-height: 140px;

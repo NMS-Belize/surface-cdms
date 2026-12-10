@@ -172,7 +172,7 @@
                             <v-btn small value="Pick a range" class="text-none">Pick a range</v-btn>
                           </template>
                         </v-btn-toggle>
-                        <v-menu v-if="time_type === 'Pick a day'" v-model="date_menu" :close-on-content-click="false"
+                        <v-menu v-if="time_type === 'Pick a day'" v-model="date_menu" :close-on-content-click="false" :nudge-right="100"
                           transition="scale-transition" offset-y min-width="290px" attach="body" :z-index="2300" content-class="sm-date-picker-menu">
                           <template v-slot:activator="{ on }">
                             <v-text-field v-model="date" v-on="on" label="Reporting date"
@@ -313,8 +313,8 @@
               <div class="sm-station-name">[[ selected.station.name ]]</div>
               <div class="sm-station-meta">
                 <span class="sm-station-code">[[ selected.station.code ]]</span>
-                <span v-if="selected.station.offset_hr_string">[[ selected.station.offset_hr_string ]]</span>
-                <span v-if="selected.station.lastupdate">Updated [[ selected.station.lastupdate ]] UTC</span>
+                <span v-if="selected.station.offset_hr_string">Station local: [[ selected.station.offset_hr_string ]]</span>
+                <span v-if="selected.station.lastupdate">Updated [[ selected.station.lastupdate ]]</span>
               </div>
             </div>
             <span class="sm-station-status-dot" :style="{ backgroundColor: selected.station.color || '#9ca3af' }" title="Station status"></span>
@@ -350,9 +350,20 @@
             <div class="sm-reporting-card" v-if="!isMaintenance(data_type)">
               <div class="sm-reporting-header"><v-icon size="17" color="primary">mdi-calendar-clock-outline</v-icon><strong>Reporting period</strong></div>
               <div class="sm-reporting-period">[[ reportingPeriodFull ]]</div>
-              <div class="sm-reporting-zone">[[ station_type === 'manual'
-                ? 'Station-local calendar days (' + (selected.station.offset_hr_string || surface_offset_hrs) + ')'
-                : (time_type === 'Last 24h' ? 'UTC-based rolling window' : timezone + ' (' + surface_offset_hrs + ')') ]]</div>
+              <div class="sm-reporting-zone">
+                [[ time_type === 'Last 24h'
+                  ? 'Rolling 24-hour period · displayed in station local time (' + selected.station.offset_hr_string + ')'
+                  : 'Station reporting days (' + selected.station.offset_hr_string + ') · start midnight excluded, next midnight included' ]]
+              </div>
+              <div v-if="stationTimezoneDiffers" class="sm-timezone-notice" role="note">
+                <v-icon size="17" style="color: red !important;">mdi-information-outline</v-icon>
+                <span>Timezone difference: the map and date selectors use SURFACE time
+                  ([[ timezone ]], [[ surfaceOffsetLabel ]]), while this station's tables and charts
+                  use [[ selected.station.offset_hr_string ]].
+                  <template v-if="time_type === 'Last 24h'">The rolling window covers the same instant range; displayed times differ.</template>
+                  <template v-else>The selected date labels remain unchanged, but their UTC boundaries differ.</template>
+                </span>
+              </div>
               <!-- Station-wide average determines the Communication marker color.
                    The per-variable counts below remain visible for diagnosis. -->
               <div v-if="data_type === 'Communication' && selected.station.communication_average !== null && selected.station.communication_average !== undefined"
@@ -407,7 +418,7 @@
 
                       <span style="color: orange;">Station Offset, [[ selected.station.offset_hr_string ]]</span><br/>
 
-                      Last updated (UTC): [[selected.station.lastupdate]]
+                      Last updated (station local): [[selected.station.lastupdate]]
                     </span>
 
                   </v-layout> -->
@@ -465,7 +476,7 @@
 
                       <span style="color: orange;">Station Offset, [[ selected.station.offset_hr_string ]]</span><br/>
 
-                      Last updated (UTC): [[selected.station.lastupdate]]
+                      Last updated (station local): [[selected.station.lastupdate]]
                     </span>
                   </v-layout>   -->
 
@@ -524,7 +535,7 @@
 
                       <span style="color: orange;">Station Offset, [[ selected.station.offset_hr_string ]]</span><br/>
 
-                      Last updated (UTC): [[selected.station.lastupdate]]
+                      Last updated (station local): [[selected.station.lastupdate]]
                     </span>
                   </v-layout> -->
 
@@ -801,6 +812,7 @@
         validationColors: { validated: '#00C853', unvalidated: '#ADB5BD' },
         timezone: "{{ TIMEZONE_NAME|escapejs }}",
         surface_offset_hrs: "{{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }}",
+        surface_offset_min: null, // Updated from the API for the selected reporting day.
         date: null,
         // Current SURFACE day is separate from Automatic's picked historical day.
         // Manual Last 31 days must never inherit an Automatic date selection.
@@ -883,6 +895,19 @@
     },
 
     computed: {
+      surfaceOffsetLabel() {
+        return this.surface_offset_min === null
+          ? this.surface_offset_hrs
+          : this.formatUtcOffset(this.surface_offset_min);
+      },
+
+      stationTimezoneDiffers() {
+        return this.selected.station.id !== null &&
+          Number.isFinite(Number(this.selected.station.offset_min)) &&
+          this.surface_offset_min !== null &&
+          Number(this.selected.station.offset_min) !== this.surface_offset_min;
+      },
+
       stationTypeLabel() {
         return this.station_type === 'manual' ? 'Manual' : 'Automatic';
       },
@@ -912,7 +937,7 @@
       reportingPeriodShort() {
         if (this.station_type === 'automatic') {
           return this.time_type === 'Last 24h'
-            ? 'Last 24 hours' : this.date + ' · ' + this.surface_offset_hrs;
+            ? 'Last 24 hours' : this.date + ' · ' + this.surfaceOffsetLabel;
         }
         if (this.time_type === 'Last 31 days') return 'Last 31 days';
         return this.applied_manual_start_date + ' to ' + this.applied_manual_end_date;
@@ -991,6 +1016,17 @@
     },
 
     methods: {
+      // Format an offset supplied by Django; never hardcode a country or zone.
+      formatUtcOffset(minutes) {
+        if (minutes === null || minutes === undefined) return 'Offset unavailable';
+        const n = Number(minutes);
+        if (!Number.isFinite(n)) return 'Offset unavailable';
+        const sign = n >= 0 ? '+' : '-';
+        const absolute = Math.abs(n);
+        return 'UTC' + sign + String(Math.floor(absolute / 60)).padStart(2, '0') +
+          ':' + String(absolute % 60).padStart(2, '0');
+      },
+
       // Use UTC calendar arithmetic to avoid browser-local timezone/DST shifts.
       addCalendarDays(dateString, offset) {
         const [year, month, day] = dateString.split('-').map(Number);
@@ -1076,28 +1112,6 @@
         }                
       },
 
-      // Convert a calendar day's midnight in SURFACE's configured timezone into UTC.
-      // Intl avoids depending on the optional moment-timezone plugin.
-      localMidnightUtc(dateString) {
-        const [year, month, day] = dateString.split('-').map(Number);
-        const desired = Date.UTC(year, month - 1, day);
-        const formatter = new Intl.DateTimeFormat('en-US', {
-          timeZone: this.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
-        });
-        let guess = desired;
-        for (let i = 0; i < 4; i++) {
-          const parts = {};
-          formatter.formatToParts(new Date(guess)).forEach(part => {
-            if (part.type !== 'literal') parts[part.type] = Number(part.value);
-          });
-          const actual = Date.UTC(parts.year, parts.month - 1, parts.day,
-                                  parts.hour, parts.minute, parts.second);
-          guess += desired - actual;
-        }
-        return new Date(guess);
-      },
-
       goToDataValidation(selected_station_id = null, item_var_id = null, utc_offset_min = null) {
         const stationOffset = Number.isFinite(Number(utc_offset_min)) ? Number(utc_offset_min) : 0;
         let initial_datetime;
@@ -1117,15 +1131,12 @@
           final_datetime = moment.utc().utcOffset(stationOffset);
           initial_datetime = final_datetime.clone().subtract(24, 'hours');
         } else {
-          // Pick-a-day is a calendar day in the configured SURFACE timezone.
-          // Calculate each midnight separately to handle DST correctly.
-          const startUtc = this.localMidnightUtc(this.date);
-          const [year, month, day] = this.date.split('-').map(Number);
-          const nextDate = new Date(Date.UTC(year, month - 1, day + 1))
-            .toISOString().slice(0, 10);
-          const endUtc = this.localMidnightUtc(nextDate);
-          initial_datetime = moment.utc(startUtc).utcOffset(stationOffset);
-          final_datetime = moment.utc(endUtc).utcOffset(stationOffset);
+          // The selected date label stays the same, but the station's local
+          // midnight boundaries define its reporting day (start, next midnight].
+          initial_datetime = moment.utc(this.date + 'T00:00:00Z')
+            .utcOffset(stationOffset, true);
+          final_datetime = moment.utc(this.addCalendarDays(this.date, 1) + 'T00:00:00Z')
+            .utcOffset(stationOffset, true);
         }
 
         const url = `/wx/quality_control/validation?` +
@@ -1156,15 +1167,12 @@
           final_datetime = moment.utc().utcOffset(stationOffset);
           initial_datetime = final_datetime.clone().subtract(24, 'hours');
         } else {
-          // Pick-a-day is a calendar day in the configured SURFACE timezone.
-          // Calculate each midnight separately to handle DST correctly.
-          const startUtc = this.localMidnightUtc(this.date);
-          const [year, month, day] = this.date.split('-').map(Number);
-          const nextDate = new Date(Date.UTC(year, month - 1, day + 1))
-            .toISOString().slice(0, 10);
-          const endUtc = this.localMidnightUtc(nextDate);
-          initial_datetime = moment.utc(startUtc).utcOffset(stationOffset);
-          final_datetime = moment.utc(endUtc).utcOffset(stationOffset);
+          // The selected date label stays the same, but the station's local
+          // midnight boundaries define its reporting day (start, next midnight].
+          initial_datetime = moment.utc(this.date + 'T00:00:00Z')
+            .utcOffset(stationOffset, true);
+          final_datetime = moment.utc(this.addCalendarDays(this.date, 1) + 'T00:00:00Z')
+            .utcOffset(stationOffset, true);
         }
 
         const url = `/wx/data/inventory?` +
@@ -1293,8 +1301,15 @@
           : Number(value).toFixed(2) + '%';
       },
       
-      formatDatetime(datetime){
-        return datetime ? moment.utc(datetime).format('YYYY-MM-DD HH:mm:ss'): 'Not available'
+      formatDatetime(datetime, stationOffsetMinutes) {
+        if (!datetime) return 'Not available';
+        const parsed = moment.parseZone(datetime);
+        if (!parsed.isValid() || !Number.isFinite(Number(stationOffsetMinutes))) {
+          return 'Not available';
+        }
+        // Backend returns an unambiguous UTC instant: convert it once.
+        return parsed.utcOffset(Number(stationOffsetMinutes)).format('YYYY-MM-DD HH:mm:ss') +
+          ' (' + this.formatUtcOffset(stationOffsetMinutes) + ')';
       },
 
 
@@ -1331,6 +1346,9 @@
         })
         .then(response => {
           if (requestId !== this.map_request_id) return;
+          if (Number.isFinite(Number(response.data.surface_offset_minutes))) {
+            this.surface_offset_min = Number(response.data.surface_offset_minutes);
+          }
           this.station_list = isValidationMode
             ? response.data.stations.map(station => Object.assign({}, station, {
                 color: '#1976D2',
@@ -1390,9 +1408,14 @@
         })
         .then(response => {
           if (requestId !== this.station_request_id) return;
-          this.selected.station.lastupdate = this.formatDatetime(response.data.lastupdate);
           this.selected.station.offset_hr_string = response.data.station_hr_offset_str;
           this.selected.station.offset_min = response.data.station_min_offset;
+          this.selected.station.lastupdate = this.formatDatetime(
+            response.data.lastupdate, response.data.station_min_offset
+          );
+          if (Number.isFinite(Number(response.data.surface_offset_minutes))) {
+            this.surface_offset_min = Number(response.data.surface_offset_minutes);
+          }
           this.selected.data = response.data.station_data;
           this.selected.color = this.selected.station.color;
         })
@@ -1618,7 +1641,7 @@
   #app.sm-root .sm-map-tool .v-icon { font-size: 23px !important; }
   #app.sm-root .sm-map-tool:hover { background: #f4f5f7 !important; }
 
-  #app.sm-root .sm-mode-control { width: 255px; max-width: calc(100vw - 40px); font-family: inherit; }
+  #app.sm-root .sm-mode-control { width: 300px; max-width: calc(100vw - 40px); font-family: inherit; }
   #app.sm-root .sm-mode-trigger.v-btn {
     width: 100%; height: auto !important; min-height: 59px;
     padding: 10px 12px !important; border-radius: 7px;
@@ -1752,6 +1775,12 @@
   #app.sm-root .sm-reporting-header strong { font-weight: 750; }
   #app.sm-root .sm-reporting-period { margin-top: 5px; font-size: 14px; font-weight: 700; color: #2c3c4c; }
   #app.sm-root .sm-reporting-zone { margin-top: 3px; color: #7c8996; font-size: 11px; }
+  #app.sm-root .sm-timezone-notice { display: flex; align-items: flex-start; gap: 8px;
+    margin-top: 11px; padding: 9px 11px; border: 1px solid #e1e5e9;
+    border-radius: 6px; background: #fafafa; color: red;
+    font-size: 11px; line-height: 1.6; }
+  #app.sm-root .sm-timezone-notice .v-icon { flex: none; color: #74818d !important;
+    margin-top: 1px; }
   #app.sm-root .sm-reporting-card p { color: #657587; font-size: 11px; line-height: 1.55; margin: 8px 0 0; }
   #app.sm-root .sm-average-block { border-top: 1px solid #e5eaef; padding-top: 9px; margin-top: 9px; }
   #app.sm-root .sm-average-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 11px; color: #647285; }

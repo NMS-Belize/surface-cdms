@@ -316,8 +316,7 @@ def get_monthly_or_yearly(search_type, station, variable, search_date_start, sea
 
 
 
-
-def get_raw_data(search_type, search_value, search_value2, search_date_start, search_date_end, source='raw_data'):
+def get_raw_data(search_type, search_value, search_value2, search_date_start, search_date_end, source='raw_data', max_points=None):
     response = {'results': {}, 'messages': []}
 
     valid_sources = {
@@ -332,7 +331,7 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
         response['messages'].append('Invalid search type.')
         return response
 
-    # Keep the request formats expected by the existing report pages.
+    # Preserve the formats expected by Station Report and Variable Report.
     date_formats = (
         ('%Y-%m-%d',) if source in ('daily_summary', 'monthly_summary', 'yearly_summary')
         else ('%Y-%m-%dT%H:%M:%SZ', '%Y-%m-%dT%H:%MZ')
@@ -364,8 +363,8 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
     }.get(source, 'datetime')
 
     if source == 'raw_data':
-        # A validated reading must use consisted, even if it is null.
-        # Do not fall back to measured and do not use manual_flag.
+        # Raw data deliberately ignores sampling_operation_id.
+        # Effective measurement and QC precedence MUST stay unchanged.
         value_columns = sql.SQL(
             'CASE WHEN a.is_validated IS TRUE THEN a.consisted ELSE a.measured END'
         )
@@ -378,7 +377,8 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
               END
         ''')
     else:
-        # Preserve the original column order used by the reporting views.
+        # All four values are already read from each stored summary record.
+        # New: expose all four to the frontend while preserving the old value.
         value_columns = sql.SQL(', ').join(
             sql.SQL('a.{}').format(sql.Identifier(column))
             for column in ('min_value', 'max_value', 'avg_value', 'sum_value')
@@ -419,6 +419,7 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
           AND a.{date_column} >= %s
           AND a.{date_column} <= %s
         ORDER BY a.{date_column}
+        {point_limit_clause}
     ''').format(
         date_column=sql.Identifier(date_column),
         quality_columns=quality_columns,
@@ -426,12 +427,30 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
         table=sql.Identifier(source),
         quality_join=quality_join,
         condition=condition,
+        # Only Station Report opts into the monthly/yearly result ceiling;
+        # the default remains unchanged for any other callers of this helper.
+        point_limit_clause=(sql.SQL('LIMIT %s') if max_points is not None and
+                            source in ('monthly_summary', 'yearly_summary') else sql.SQL('')),
     )
     params.extend([search_date_start, search_date_end])
+    if max_points is not None and source in ('monthly_summary', 'yearly_summary'):
+        # Request one extra row so exceeding the limit is distinguishable
+        # from a report containing exactly max_points observations.
+        params.append(max_points + 1)
 
     with connection.cursor() as cursor:
         cursor.execute(query, params)
         rows = cursor.fetchall()
+
+    if max_points is not None and source in ('monthly_summary', 'yearly_summary') and len(rows) > max_points:
+        response['messages'].append(
+            'This report contains more than {:,} data points. Select a shorter period.'.format(max_points)
+        )
+        return response
+
+    # Preserve SURFACE's established sampling-operation mapping for defaults.
+    # Any operation other than 3, 4, 6, or 7 falls back to Average.
+    default_aggregations = {3: 'min', 4: 'max', 6: 'sum', 7: 'sum'}
 
     for row in rows:
         group_name = row[7]     # Measurement variable
@@ -441,12 +460,17 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
             response['results'][group_name] = {}
 
         if series_name not in response['results'][group_name]:
-            response['results'][group_name][series_name] = {
+            series = {
                 'color': row[8],
                 'default_representation': row[9],
                 'data': [],
                 'unit': row[5],
             }
+            # Only Station Report requires the extra metadata; the Variable
+            # Report uses this helper too and should keep its prior payload.
+            if source != 'raw_data' and search_type == 'station':
+                series['default_aggregation'] = default_aggregations.get(row[10], 'avg')
+            response['results'][group_name][series_name] = series
 
         obj = {
             'station': row[0],
@@ -456,16 +480,29 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
         }
 
         if source == 'raw_data':
-            # row[13] is the CASE-selected consisted/measured value.
+            # Raw-only CASE result occupies index 13; no aggregation metadata.
             value = row[13]
             obj['value'] = round(value, 2) if value is not None else None
-            obj['quality_flag'] = row[11]  # Effective QC name
-            obj['flag_color'] = row[12]    # Effective QC color
+            obj['quality_flag'] = row[11]
+            obj['flag_color'] = row[12]
         else:
-            # Summary columns: MIN[11], MAX[12], AVG[13], SUM[14].
-            value_index = {3: 11, 4: 12, 6: 14, 7: 14}.get(row[10], 13)
+            # Summary SELECT positions: 11=MIN, 12=MAX, 13=AVG, 14=SUM.
+            selected_aggregation = default_aggregations.get(row[10], 'avg')
+            value_index = {'min': 11, 'max': 12, 'avg': 13, 'sum': 14}[selected_aggregation]
             value = row[value_index]
             obj['value'] = round(value, 2) if value is not None else None
+
+            if search_type == 'station':
+                # Only Station Report needs all four alternatives for the
+                # interactive selector; other report query paths retain their
+                # existing single-value performance and response shape.
+                # Null remains null, never a misleading zero.
+                obj['aggregation_values'] = {
+                    'min': round(row[11], 2) if row[11] is not None else None,
+                    'max': round(row[12], 2) if row[12] is not None else None,
+                    'avg': round(row[13], 2) if row[13] is not None else None,
+                    'sum': round(row[14], 2) if row[14] is not None else None,
+                }
 
         response['results'][group_name][series_name]['data'].append(obj)
 
@@ -473,7 +510,8 @@ def get_raw_data(search_type, search_value, search_value2, search_date_start, se
 
 
 def get_station_raw_data(search_type, search_values, search_value2, search_date_start,
-                         search_date_end, search_filter, source='raw_data'):
+                         search_date_end, search_filter, source='raw_data',
+                         report_start_date=None, report_end_date=None):
     response = {'results': {}, 'messages': []}
 
     valid_sources = {
@@ -483,8 +521,6 @@ def get_station_raw_data(search_type, search_values, search_value2, search_date_
     if source not in valid_sources:
         response['messages'].append('Invalid report source.')
         return response
-
-    # This function is the multi-station variable-report query.
     if search_type != 'variable':
         response['messages'].append('Invalid search type.')
         return response
@@ -501,9 +537,9 @@ def get_station_raw_data(search_type, search_values, search_value2, search_date_
     )
 
     def parse_date(value):
-        for date_format in date_formats:
+        for fmt in date_formats:
             try:
-                return datetime.datetime.strptime(value, date_format)
+                return datetime.datetime.strptime(value, fmt)
             except (TypeError, ValueError):
                 pass
         raise ValueError('Unsupported date format: {}'.format(value))
@@ -519,20 +555,68 @@ def get_station_raw_data(search_type, search_values, search_value2, search_date_
         response['messages'].append('End date cannot precede start date.')
         return response
 
-    max_days = {
-        'raw_data': 9,
-        'hourly_summary': 33,
-        'daily_summary': 370,
-        'monthly_summary': None,
-        'yearly_summary': None,
-    }[source]
-    if max_days is not None and (end_date - start_date) > datetime.timedelta(days=max_days):
-        response['messages'].append(
-            'The maximum number of days for a {} report is {}.'.format(
-                source.replace('_', ' '), max_days
+    # Enforce limits in Python too; browser-side checks alone are bypassable.
+    # Raw limits depend on the *actual* station types in the database, not
+    # station metadata or a declared mode supplied by the browser.
+    if source == 'raw_data':
+        with connection.cursor() as cursor:
+            cursor.execute(
+                'SELECT id, is_automatic, is_synoptic FROM wx_station WHERE id IN %s',
+                (station_ids,),
             )
-        )
+            station_types = cursor.fetchall()
+
+        if len({row[0] for row in station_types}) != len(set(station_ids)):
+            response['messages'].append('One or more selected stations do not exist.')
+            return response
+
+        any_automatic = any(row[1] for row in station_types)
+        any_manual_synoptic = any((not row[1]) and row[2] for row in station_types)
+        any_non_synoptic = any((not row[1]) and (not row[2]) for row in station_types)
+        max_days = 15 if any_automatic else (32 if any_manual_synoptic else 366)
+
+        if any_non_synoptic:
+            # For non-synoptic stations, the reporting day is inclusive.
+            # The UTC SQL window can be slightly wider because one request
+            # encompasses several stations with different UTC offsets.
+            if not report_start_date or not report_end_date:
+                response['messages'].append('Reporting start and end dates are required for non-synoptic Raw Data.')
+                return response
+            try:
+                logical_start = datetime.datetime.strptime(report_start_date, '%Y-%m-%d')
+                logical_end = datetime.datetime.strptime(report_end_date, '%Y-%m-%d')
+            except (TypeError, ValueError):
+                response['messages'].append('Invalid Raw Data reporting dates.')
+                return response
+            inclusive_days = (logical_end - logical_start).days + 1
+            if inclusive_days < 1 or inclusive_days > max_days:
+                response['messages'].append(
+                    'Raw Data for the selected station types supports at most {} reporting dates (inclusive).'.format(max_days)
+                )
+                return response
+
+            # Defend the backend against arbitrarily wide raw SQL requests.
+            # The additional two days cover the end-day inclusion and offsets
+            # between multiple stations; individual records are constrained
+            # to their requested date/timed ranges on the client.
+            if end_date - start_date > datetime.timedelta(days=max_days + 2):
+                response['messages'].append('The Raw Data query window exceeds its permitted station-date range.')
+                return response
+        elif end_date - start_date > datetime.timedelta(days=max_days):
+            response['messages'].append(
+                'Raw Data for the selected station types supports at most {} days.'.format(max_days)
+            )
+            return response
+    elif source == 'hourly_summary' and end_date - start_date > datetime.timedelta(days=33):
+        response['messages'].append('Hourly Summary supports at most 33 days.')
         return response
+    elif source == 'daily_summary':
+        # Up to 366 *inclusive* calendar dates, including leap-year windows.
+        if (end_date - start_date).days + 1 > 366:
+            response['messages'].append('Daily Summary supports at most 366 reporting dates (inclusive).')
+            return response
+    # Monthly and Yearly Summary have no date-span cap. A point cap below
+    # prevents unbounded result sets without introducing a time restriction.
 
     date_column = {
         'daily_summary': 'day',
@@ -541,6 +625,8 @@ def get_station_raw_data(search_type, search_values, search_value2, search_date_
     }.get(source, 'datetime')
 
     if source == 'raw_data':
+        # The effective observation always follows validated consisted/measured.
+        # Sampling operation and manual_flag NEVER affect raw values or QC.
         value_columns = sql.SQL(
             'CASE WHEN a.is_validated IS TRUE THEN a.consisted ELSE a.measured END'
         )
@@ -553,6 +639,7 @@ def get_station_raw_data(search_type, search_values, search_value2, search_date_
               END
         ''')
     else:
+        # Already stored per period: no SQL aggregation, no extra queries.
         value_columns = sql.SQL(', ').join(
             sql.SQL('a.{}').format(sql.Identifier(column))
             for column in ('min_value', 'max_value', 'avg_value', 'sum_value')
@@ -586,50 +673,77 @@ def get_station_raw_data(search_type, search_values, search_value2, search_date_
           AND a.{date_column} <= %s
           AND a.station_id IN %s
         ORDER BY a.{date_column}
+        {point_limit_clause}
     ''').format(
         date_column=sql.Identifier(date_column),
         quality_columns=quality_columns,
         value_columns=value_columns,
         table=sql.Identifier(source),
         quality_join=quality_join,
+        point_limit_clause=sql.SQL('LIMIT %s') if source in ('monthly_summary', 'yearly_summary') else sql.SQL(''),
     )
 
+    # Fetch one point beyond the cap to distinguish "exactly at limit" from
+    # "too many" without building oversized response JSON. The cap is only
+    # used for monthly/yearly, which have unlimited calendar history.
+    point_limit = 100000
+    parameters = [variable_ids, search_date_start, search_date_end, station_ids]
+    if source in ('monthly_summary', 'yearly_summary'):
+        parameters.append(point_limit + 1)
+
     with connection.cursor() as cursor:
-        cursor.execute(query, (variable_ids, search_date_start, search_date_end, station_ids))
+        cursor.execute(query, tuple(parameters))
         rows = cursor.fetchall()
+    if source in ('monthly_summary', 'yearly_summary') and len(rows) > point_limit:
+        response['messages'].append(
+            'This report contains more than {:,} data points. Select fewer stations or variables, or a shorter period.'.format(point_limit)
+        )
+        return response
+
+    # Preserve SURFACE's exact sampling-operation mapping.
+    default_aggregations = {3: 'min', 4: 'max', 6: 'sum', 7: 'sum'}
+    summary_positions = {'min': 11, 'max': 12, 'avg': 13, 'sum': 14}
 
     for row in rows:
-        group_name = row[7]   # Variable name
-        series_name = row[2]  # Station name
-
+        group_name = row[7]     # Variable (tab)
+        series_name = row[2]    # Station (series within the tab)
         if group_name not in response['results']:
             response['results'][group_name] = {}
-
         if series_name not in response['results'][group_name]:
-            response['results'][group_name][series_name] = {
+            series = {
                 'color': row[8],
                 'default_representation': row[9],
-                'data': [],
                 'unit': row[5],
+                'station_id': row[0],
+                'data': [],
             }
+            if source != 'raw_data':
+                series['default_aggregation'] = default_aggregations.get(row[10], 'avg')
+            response['results'][group_name][series_name] = series
 
-        obj = {
+        record = {
             'station': row[0],
             'date': row[6] * 1000,
             'variable': series_name,
             'measurementvariable': group_name,
         }
-
         if source == 'raw_data':
-            value = row[13]  # CASE-selected consisted/measured value
-            obj['value'] = round(value, 2) if value is not None else None
-            obj['quality_flag'] = row[11]
-            obj['flag_color'] = row[12]
+            # Index 13 is the CASE-selected raw measurement, not avg_value.
+            value = row[13]
+            record['value'] = round(value, 2) if value is not None else None
+            record['quality_flag'] = row[11]
+            record['flag_color'] = row[12]
         else:
-            value_index = {3: 11, 4: 12, 6: 14, 7: 14}.get(row[10], 13)
-            value = row[value_index]
-            obj['value'] = round(value, 2) if value is not None else None
+            operation = default_aggregations.get(row[10], 'avg')
+            value = row[summary_positions[operation]]
+            record['value'] = round(value, 2) if value is not None else None
+            # Null values remain null. This is used ONLY by Variable Report's
+            # in-browser dropdown, which updates all station series per tab.
+            record['aggregation_values'] = {
+                operation: round(row[index], 2) if row[index] is not None else None
+                for operation, index in summary_positions.items()
+            }
 
-        response['results'][group_name][series_name]['data'].append(obj)
+        response['results'][group_name][series_name]['data'].append(record)
 
     return response

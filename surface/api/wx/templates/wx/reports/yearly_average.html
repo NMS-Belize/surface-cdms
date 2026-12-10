@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Yearly Average · SURFACE{% endblock %}
+{% block title %}SURFACE - Yearly Average{% endblock %}
 {% block content %}
 
 <!--
@@ -24,18 +24,17 @@
             </div>
           </header>
 
-          <!--
-            Match Data Export's compact section layout. This report only has one
-            parameter section; avoid adding unnecessary subsections or decoration.
-          -->
+          <!-- Keep the existing compact layout, but align its section headings
+               with Station Report, Variable Report, and Extremes and Means. -->
           <section class="ya-section ya-parameters" aria-labelledby="ya-filter-heading">
             <div class="ya-section-head">
-              <span class="ya-section-step">01</span>
+              <span class="ya-section-icon" aria-hidden="true">
+                <v-icon size="20">mdi-tune-variant</v-icon>
+              </span>
               <div class="ya-section-title">
                 <h2 id="ya-filter-heading">Report parameters</h2>
                 <p>Select a station, variable, and range of years to generate the report.</p>
               </div>
-              <i class="material-icons-outlined ya-section-symbol" aria-hidden="true">tune</i>
             </div>
 
             <div class="ya-section-body">
@@ -242,8 +241,8 @@
                Changing a filter clears stale results to avoid a misleading heading. -->
           <section v-if="hasSearched || loadingReport" class="ya-section ya-results" aria-labelledby="ya-results-heading">
             <div class="ya-section-head ya-results-header">
-              <span class="ya-section-step ya-results-symbol" aria-hidden="true">
-                <i class="material-icons-outlined">table_chart</i>
+              <span class="ya-section-icon ya-results-icon" aria-hidden="true">
+                <v-icon size="20">mdi-table-large</v-icon>
               </span>
               <div class="ya-section-title">
                 <h2 id="ya-results-heading">Monthly averages</h2>
@@ -324,10 +323,27 @@
               <p>There are no monthly averages for this station, variable, and date range.</p>
             </div>
 
-            <p v-if="reportRows.length && !loadingReport" class="ya-table-caption">
-              — indicates no available data. A displayed 0.00 is a valid observation, not a missing value.
-              Annual and monthly averages are arithmetic means of available monthly entries.
-            </p>
+            <!-- The complete methodology stays available, but doesn't need to
+                 occupy report space on every generated result. Native details
+                 needs no extra Vue state and is keyboard accessible. -->
+            <details v-if="reportRows.length && !loadingReport" class="ya-calculation-details">
+              <summary class="ya-calculation-summary">
+                <span class="ya-calculation-summary-label">
+                  <v-icon size="18">mdi-calculator-variant-outline</v-icon>
+                  How calculations work
+                </span>
+                <v-icon class="ya-calculation-chevron" size="19">mdi-chevron-down</v-icon>
+              </summary>
+              <div class="ya-calculation-body">
+                <p class="ya-table-caption">
+                  A dash indicates unavailable data; 0.00 is a valid observation.
+                  Each annual average is the arithmetic mean of available monthly entries for that year.
+                  The Monthly avg. row averages each calendar month's available entries across years.
+                  The bottom-right overall average includes all available year-month entries with equal weight.
+                  Missing months are excluded; these figures are not weighted by the number of days in a month.
+                </p>
+              </div>
+            </details>
           </section>
 
           <section v-else-if="!reportError" class="ya-section ya-placeholder">
@@ -769,19 +785,12 @@
     display: flex; align-items: center; gap: 13px; padding: 17px 20px;
     border-bottom: 1px solid #eee; min-height: 74px;
   }
-  .ya-page .ya-section-step {
-    width: 35px; height: 35px; flex: none; display: flex; align-items: center;
-    justify-content: center; background: #f2f2f2; border: 1px solid #e7e7e7;
-    color: #555; border-radius: 9px; font-size: 12px;
-    font-weight: 750; letter-spacing: .025em;
-  }
   .ya-page .ya-section-title { flex: 1; min-width: 0; }
   .ya-page .ya-section-title h2 {
     color: #242424; margin: 0; font-size: 16px;
     line-height: 1.4; font-weight: 700;
   }
   .ya-page .ya-section-title p { margin: 3px 0 0; color: #777; font-size: 12px; line-height: 1.5; }
-  .ya-page .ya-section-symbol { color: #9a9a9a; font-size: 23px; }
   .ya-page .ya-section-body { padding: 19px 21px 17px; }
 
   /* Same segmented Automatic / Manual control as Maintenance Reports. */
@@ -860,8 +869,6 @@
 
   /* Results section uses Data Export's neutral table, without blue-tinted cells. */
   .ya-page .ya-results-header { flex-wrap: wrap; }
-  .ya-page .ya-results-symbol { background: #f2f2f2; border-color: #e7e7e7; color: #666; }
-  .ya-page .ya-results-symbol i { font-size: 19px; }
   .ya-page .ya-results-subtitle { margin: 3px 0 0; color: #777; font-size: 12px; }
   .ya-page .ya-subtitle-separator { padding: 0 3px; }
   .ya-page .ya-results-tools { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
@@ -912,8 +919,7 @@
   .ya-page .ya-report-table tfoot .ya-average-cell,
   .ya-page .ya-report-table tfoot .ya-year-cell { background: #f6f6f6; }
   .ya-page .ya-table-caption {
-    padding: 12px 20px 16px; margin: 0;
-    color: rgb(245, 104, 104); font-size: 11px; line-height: 1.6;
+    margin: 0; color: #687584; font-size: 11.5px; line-height: 1.7;
   }
 
   /* Use the same quiet empty/loading treatment as Data Export's empty history. */
@@ -991,7 +997,6 @@
     .ya-page .ya-page-heading { padding: 14px 0 10px; }
     .ya-page .ya-section-head { padding: 14px; gap: 10px; }
     .ya-page .ya-section-body { padding: 15px 13px; }
-    .ya-page .ya-section-symbol { display: none; }
     .ya-page .ya-filter-footer { padding: 14px 13px; }
     .ya-page .ya-results-tools { width: 100%; justify-content: space-between; }
     .ya-page .ya-table-wrap { padding: 11px 13px 0; }
@@ -1000,6 +1005,162 @@
     .ya-page .ya-filter-grid { grid-template-columns: 1fr; gap: 12px; }
     .ya-page .ya-filter-footer { flex-direction: column; align-items: stretch; }
     .ya-page .ya-generate-button { width: 100%; }
+  }
+
+  /* ================================================================
+     SURFACE report alignment (Station / Variable / Extremes & Means)
+     ================================================================
+     Styling only: no alterations to year range logic, mean calculations,
+     API calls, CSV values, variable selection, or existing permissions.
+     Section headers have no decorative top bars, per user preference.
+  */
+  .ya-page .ya-page-heading .srf-display-1 { color: #252c34; }
+  .ya-page .ya-page-heading p { color: #6b7280; font-size: 14px; }
+  .ya-page .ya-section {
+    border-color: #dce2e7;
+    box-shadow: 0 2px 10px rgba(20,29,38,.025);
+  }
+  .ya-page .ya-section-title h2 { color: #252e38; font-size: 17px; }
+  .ya-page .ya-section-title p { color: #77818e; font-size: 12.5px; }
+  .ya-page .ya-section-icon {
+    width: 37px; height: 37px; flex: 0 0 37px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid #dce3e8; background: #fff;
+    border-radius: 9px; color: #5d6b79;
+  }
+  .ya-page .ya-section-icon .v-icon { color: inherit !important; }
+
+  /* Slate heading makes form configuration distinct from results. */
+  .ya-page .ya-parameters > .ya-section-head {
+    background: #f3f5f7;
+    border-bottom-color: #e1e6ea;
+  }
+  .ya-page .ya-parameters > .ya-section-body {
+    background: #fff;
+    padding: 21px 23px 20px;
+  }
+
+  /* Gentle teal action footer, instead of a second undifferentiated white row. */
+  .ya-page .ya-parameters > .ya-filter-footer {
+    background: #f1f7f4;
+    border-top-color: #dceae4;
+    padding: 16px 23px;
+  }
+  .ya-page .ya-filter-hint { color: #64776e; }
+  .ya-page .ya-filter-hint .v-icon { color: #5c8776; }
+
+  /* Lavender-gray results heading; light-neutral workspace and white table. */
+  .ya-page .ya-results {
+    border-color: #e0dce9;
+    background: #f6f7f9;
+  }
+  .ya-page .ya-results > .ya-results-header {
+    background: #f7f5fa;
+    border-bottom-color: #e9e4ef;
+  }
+  .ya-page .ya-results-icon {
+    color: #786f92;
+    border-color: #e5deec;
+  }
+  .ya-page .ya-count {
+    border-color: #e4e1eb;
+    background: #fff;
+    border-radius: 7px;
+    color: #667180;
+  }
+  .ya-page .ya-table-wrap {
+    background: #f6f7f9;
+    padding: 20px 22px 0;
+  }
+  .ya-page .ya-report-table {
+    background: #fff;
+    border-color: #dfe4e9;
+    box-shadow: 0 1px 3px rgba(20,29,38,.025);
+  }
+  .ya-page .ya-report-table thead th {
+    background: #f1f3f6;
+    color: #485563;
+  }
+  .ya-page .ya-report-table thead .ya-year-cell {
+    background: #f1f3f6;
+  }
+  .ya-page .ya-report-table tbody tr:nth-child(even) td,
+  .ya-page .ya-report-table tbody tr:nth-child(even) th.ya-year-cell {
+    background: #fcfdfd;
+  }
+  .ya-page .ya-report-table .ya-average-cell {
+    background: #f2f8f5;
+    color: #326b57;
+    font-weight: 700;
+  }
+  .ya-page .ya-report-table thead .ya-average-cell {
+    background: #eaf5ef;
+    color: #326b57;
+  }
+  .ya-page .ya-report-table tbody tr:nth-child(even) .ya-average-cell {
+    background: #eef6f2;
+  }
+  .ya-page .ya-report-table tbody tr:hover td,
+  .ya-page .ya-report-table tbody tr:hover th.ya-year-cell {
+    background: #f3f6f8;
+  }
+  .ya-page .ya-report-table tbody tr:hover .ya-average-cell {
+    background: #e6f2eb;
+  }
+  .ya-page .ya-report-table tfoot th,
+  .ya-page .ya-report-table tfoot td,
+  .ya-page .ya-report-table tfoot .ya-average-cell,
+  .ya-page .ya-report-table tfoot .ya-year-cell {
+    background: #eeedf2;
+    color: #3c4654;
+  }
+  .ya-page .ya-report-table tfoot .ya-average-cell {
+    background: #e7e5ef;
+    color: #594d76;
+  }
+  .ya-page .ya-results-state { background: #fff; }
+  .ya-page .ya-placeholder { border-style: dashed; border-color: #dce2e7; }
+
+  /* Collapse calculation details by default, as in Extremes & Means. */
+  .ya-page .ya-calculation-details {
+    margin: 13px 22px 21px;
+    border: 1px solid #e2e7eb;
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+  }
+  .ya-page .ya-calculation-summary {
+    list-style: none; cursor: pointer; user-select: none;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 14px;
+    color: #44515f; font-size: 12px; font-weight: 700;
+  }
+  .ya-page .ya-calculation-summary::-webkit-details-marker { display: none; }
+  .ya-page .ya-calculation-summary::marker { content: ''; }
+  .ya-page .ya-calculation-summary:hover { background: #fafbfc; }
+  .ya-page .ya-calculation-summary:focus-visible {
+    outline: 2px solid #1f60a7; outline-offset: -3px;
+  }
+  .ya-page .ya-calculation-summary-label {
+    display: inline-flex; align-items: center; gap: 9px;
+  }
+  .ya-page .ya-calculation-summary-label .v-icon { color: #60707e !important; }
+  .ya-page .ya-calculation-chevron {
+    color: #7c8894 !important; transition: transform .15s;
+  }
+  .ya-page .ya-calculation-details[open] .ya-calculation-chevron {
+    transform: rotate(180deg);
+  }
+  .ya-page .ya-calculation-body {
+    border-top: 1px solid #edf0f3;
+    padding: 13px 15px 15px;
+  }
+
+  @media (max-width: 760px) {
+    .ya-page .ya-parameters > .ya-section-body { padding: 15px 13px; }
+    .ya-page .ya-parameters > .ya-filter-footer { padding: 14px 13px; }
+    .ya-page .ya-table-wrap { padding: 13px 12px 0; }
+    .ya-page .ya-calculation-details { margin: 12px 12px 16px; }
   }
 </style>
 

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
+{% block title %}SURFACE - Extremes and Means{% endblock %}
 {% block content %}
 
 <!--
@@ -18,14 +19,14 @@
     <v-app>
       <main class="em-workspace">
         <!-- Report parameters: keep the same compact card hierarchy as Data Export. -->
-        <section class="em-section" aria-labelledby="em-parameters-heading">
+        <section class="em-section em-parameters-section" aria-labelledby="em-parameters-heading">
           <div class="em-section-head">
-            <span class="em-section-step" aria-hidden="true">01</span>
+            <!-- Match the icon-led headers used by Station and Variable Report. -->
+            <span class="em-section-icon" aria-hidden="true"><v-icon size="20">mdi-tune-variant</v-icon></span>
             <div class="em-section-title">
               <h2 id="em-parameters-heading">Report parameters</h2>
               <p>Choose a station, calendar month, variables, and optional year range.</p>
             </div>
-            <i class="material-icons-outlined em-section-symbol" aria-hidden="true">tune</i>
           </div>
 
           <div class="em-section-body">
@@ -102,8 +103,9 @@
                 ></v-switch>
               </v-col>
 
-              <!-- The backend takes inclusive begin_year/end_year values.
-                   Dates are shown as January month pickers to select whole years. -->
+              <!-- Vuetify 2 has no built-in year-only picker. Match our Yearly
+                   Average page with a 12-year grid. Keep YYYY-01 internally so
+                   /api/daily_means/ still receives the exact same years. -->
               <template v-if="!requestObject.filter_interval">
                 <v-col cols="12" sm="6" md="4">
                   <v-menu
@@ -111,24 +113,47 @@
                     :close-on-content-click="false"
                     transition="scale-transition"
                     offset-y
-                    min-width="290px"
+                    min-width="290px" max-width="290px"
+                    content-class="em-year-menu"
                   >
                     <template v-slot:activator="{ on, attrs }">
                       <v-text-field
-                        v-model="requestObject.begin_date"
+                        :value="requestObject.begin_date.slice(0, 4)"
                         label="Start year"
-                        prepend-inner-icon="mdi-calendar"
-                        outlined dense readonly
-                        hide-details="auto"
+                        prepend-inner-icon="mdi-calendar-range"
+                        outlined dense readonly hide-details="auto"
                         v-bind="attrs" v-on="on"
                       ></v-text-field>
                     </template>
-                    <v-date-picker
-                      v-model="requestObject.begin_date"
-                      type="month"
-                      :allowed-dates="allowedDates"
-                      @input="begin_date_menu = false"
-                    ></v-date-picker>
+                    <div class="em-year-picker" role="group" aria-label="Select start year">
+                      <div class="em-year-picker-header">
+                        <button type="button" class="em-year-nav"
+                                aria-label="Previous twelve years"
+                                :disabled="!canShiftYearPage('start', -1)"
+                                @click="shiftYearPage('start', -1)">
+                          <v-icon size="19">mdi-chevron-left</v-icon>
+                        </button>
+                        <strong>[[ startYearPage ]]–[[ startYearPage + 11 ]]</strong>
+                        <button type="button" class="em-year-nav"
+                                aria-label="Next twelve years"
+                                :disabled="!canShiftYearPage('start', 1)"
+                                @click="shiftYearPage('start', 1)">
+                          <v-icon size="19">mdi-chevron-right</v-icon>
+                        </button>
+                      </div>
+                      <div class="em-year-picker-grid">
+                        <button
+                          v-for="year in yearChoices('start')"
+                          :key="'start-' + year"
+                          type="button"
+                          class="em-year-option"
+                          :class="{ 'is-selected': String(year) === requestObject.begin_date.slice(0, 4) }"
+                          :disabled="year > Number(requestObject.end_date.slice(0, 4)) || year < 1000 || year > 9999"
+                          :aria-pressed="String(year) === requestObject.begin_date.slice(0, 4) ? 'true' : 'false'"
+                          @click="selectYear('start', year)"
+                        >[[ year ]]</button>
+                      </div>
+                    </div>
                   </v-menu>
                 </v-col>
                 <v-col cols="12" sm="6" md="4">
@@ -137,24 +162,47 @@
                     :close-on-content-click="false"
                     transition="scale-transition"
                     offset-y
-                    min-width="290px"
+                    min-width="290px" max-width="290px"
+                    content-class="em-year-menu"
                   >
                     <template v-slot:activator="{ on, attrs }">
                       <v-text-field
-                        v-model="requestObject.end_date"
+                        :value="requestObject.end_date.slice(0, 4)"
                         label="End year"
-                        prepend-inner-icon="mdi-calendar"
-                        outlined dense readonly
-                        hide-details="auto"
+                        prepend-inner-icon="mdi-calendar-range"
+                        outlined dense readonly hide-details="auto"
                         v-bind="attrs" v-on="on"
                       ></v-text-field>
                     </template>
-                    <v-date-picker
-                      v-model="requestObject.end_date"
-                      type="month"
-                      :allowed-dates="allowedDates"
-                      @input="end_date_menu = false"
-                    ></v-date-picker>
+                    <div class="em-year-picker" role="group" aria-label="Select end year">
+                      <div class="em-year-picker-header">
+                        <button type="button" class="em-year-nav"
+                                aria-label="Previous twelve years"
+                                :disabled="!canShiftYearPage('end', -1)"
+                                @click="shiftYearPage('end', -1)">
+                          <v-icon size="19">mdi-chevron-left</v-icon>
+                        </button>
+                        <strong>[[ endYearPage ]]–[[ endYearPage + 11 ]]</strong>
+                        <button type="button" class="em-year-nav"
+                                aria-label="Next twelve years"
+                                :disabled="!canShiftYearPage('end', 1)"
+                                @click="shiftYearPage('end', 1)">
+                          <v-icon size="19">mdi-chevron-right</v-icon>
+                        </button>
+                      </div>
+                      <div class="em-year-picker-grid">
+                        <button
+                          v-for="year in yearChoices('end')"
+                          :key="'end-' + year"
+                          type="button"
+                          class="em-year-option"
+                          :class="{ 'is-selected': String(year) === requestObject.end_date.slice(0, 4) }"
+                          :disabled="year < Number(requestObject.begin_date.slice(0, 4)) || year < 1000 || year > 9999"
+                          :aria-pressed="String(year) === requestObject.end_date.slice(0, 4) ? 'true' : 'false'"
+                          @click="selectYear('end', year)"
+                        >[[ year ]]</button>
+                      </div>
+                    </div>
                   </v-menu>
                 </v-col>
               </template>
@@ -217,7 +265,7 @@
              without expanding the whole SURFACE page beyond the browser width. -->
         <section class="em-section em-results-section" aria-labelledby="em-results-heading">
           <div class="em-section-head">
-            <span class="em-section-step" aria-hidden="true">02</span>
+            <span class="em-section-icon" aria-hidden="true"><v-icon size="20">mdi-table-large</v-icon></span>
             <div class="em-section-title">
               <h2 id="em-results-heading">Daily means and extremes</h2>
               <p>Highs and lows show their year(s); monthly statistics summarize the selected station-days.</p>
@@ -283,6 +331,7 @@
                 <span class="em-stat-pill em-stat-pill-mean"><span class="em-stat-dot"></span> Daily averages</span>
                 <span class="em-stat-pill em-stat-pill-high"><span class="em-stat-dot"></span> Highs</span>
                 <span class="em-stat-pill em-stat-pill-low"><span class="em-stat-dot"></span> Lows</span>
+                <span class="em-stat-pill em-stat-pill-total"><span class="em-stat-dot"></span> Accumulation totals</span>
                 <span class="em-stat-help">Hover over Year(s) or Years values to see the actual reporting year(s).</span>
               </div>
 
@@ -377,14 +426,27 @@
                   </tfoot>
                 </table>
               </div>
-              <p class="em-table-note">
-                <b>Calculation:</b> Mean = mean of daily avg_value; highest/lowest avg = extremes of daily avg_value.
-                Highest max and lowest min use daily max_value and min_value. Accumulation totals use sum_value.
-                Each valid station-day contributes equally. Years = number of contributing years (daily average, or daily total for accumulations).
-                <b>Monthly</b> summarizes all valid station-days in the requested month; it is not an average of the 28–31 displayed rows.
-                Zero is a valid observation; a dash indicates unavailable data. Only years with valid data in the selected month contribute.
-                Scroll horizontally for more variables, or vertically to browse days while keeping the headings in view.
-              </p>
+              <!-- Disclosure keeps the full methodology accessible without a
+                   large explanation permanently occupying the results panel. -->
+              <details class="em-calculation-details">
+                <summary class="em-calculation-summary">
+                  <span class="em-calculation-summary-label">
+                    <v-icon size="18">mdi-calculator-variant-outline</v-icon>
+                    How calculations work
+                  </span>
+                  <v-icon class="em-calculation-chevron" size="19">mdi-chevron-down</v-icon>
+                </summary>
+                <div class="em-calculation-body">
+                  <p class="em-table-note">
+                    <b>Calculation:</b> Mean = mean of daily avg_value; highest/lowest avg = extremes of daily avg_value.
+                    Highest max and lowest min use daily max_value and min_value. Accumulation totals use sum_value.
+                    Each valid station-day contributes equally. Years = number of contributing years (daily average, or daily total for accumulations).
+                    <b>Monthly</b> summarizes all valid station-days in the requested month; it is not an average of the 28–31 displayed rows.
+                    Zero is a valid observation; a dash indicates unavailable data. Only years with valid data in the selected month contribute.
+                    Scroll horizontally for more variables, or vertically to browse days while keeping the headings in view.
+                  </p>
+                </div>
+              </details>
             </template>
             <div v-else class="em-results-state">
               <v-icon size="34" color="grey lighten-1">mdi-table-large</v-icon>
@@ -462,6 +524,10 @@
       },
       begin_date_menu: false,
       end_date_menu: false,
+      // Each year-only selector displays twelve years at a time. The internal
+      // requestObject values remain YYYY-01 for compatibility with the API.
+      startYearPage: Math.floor((emCurrentYear - 30) / 12) * 12,
+      endYearPage: Math.floor(emCurrentYear / 12) * 12,
       loading: false,
       loadingStations: false,
       loadingVariables: false,
@@ -540,9 +606,47 @@
       // handler competing with the model update.
       'requestObject.stationId'(stationId) {
         this.onChangeStation(stationId);
+      },
+      // Opening either menu starts on the page containing its selected year.
+      begin_date_menu(open) {
+        if (open) this.startYearPage = Math.floor(Number(this.requestObject.begin_date.slice(0, 4)) / 12) * 12;
+      },
+      end_date_menu(open) {
+        if (open) this.endYearPage = Math.floor(Number(this.requestObject.end_date.slice(0, 4)) / 12) * 12;
       }
     },
     methods: {
+      yearChoices(which) {
+        const first = which === 'start' ? this.startYearPage : this.endYearPage;
+        return Array.from({ length: 12 }, (_, index) => first + index);
+      },
+      canShiftYearPage(which, direction) {
+        const current = which === 'start' ? this.startYearPage : this.endYearPage;
+        const next = current + direction * 12;
+        return next >= 996 && next <= 9996;
+      },
+      shiftYearPage(which, direction) {
+        if (!this.canShiftYearPage(which, direction)) return;
+        const property = which === 'start' ? 'startYearPage' : 'endYearPage';
+        this[property] += direction * 12;
+      },
+      selectYear(which, year) {
+        const firstYear = Number(this.requestObject.begin_date.slice(0, 4));
+        const lastYear = Number(this.requestObject.end_date.slice(0, 4));
+        if (!Number.isInteger(year) || year < 1000 || year > 9999 ||
+            (which === 'start' && year > lastYear) ||
+            (which === 'end' && year < firstYear)) return;
+
+        // Store January only as an API-compatible year marker; the user selects
+        // a calendar year, not a particular month or observation timestamp.
+        if (which === 'start') {
+          this.requestObject.begin_date = String(year) + '-01';
+          this.begin_date_menu = false;
+        } else if (which === 'end') {
+          this.requestObject.end_date = String(year) + '-01';
+          this.end_date_menu = false;
+        }
+      },
       parseStationAutomatic(value) {
         if (typeof value === 'boolean') return value;
         if (typeof value === 'string') {
@@ -579,7 +683,8 @@
         if (column === 'years') return 'em-col-count';
         if (column && column.indexOf('high_') === 0) return 'em-col-high';
         if (column && column.indexOf('low_') === 0) return 'em-col-low';
-        if (column === 'agg_value') return 'em-col-high';
+        // Accumulation totals have their own lavender treatment, separate from highs.
+        if (column === 'agg_value') return 'em-col-total';
         return 'em-col-mean';
       },
       // Extremes have *_ties lists; the plain Years counter uses years_list.
@@ -717,10 +822,6 @@
         link.click();
         document.body.removeChild(link);
         setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      },
-      // Only January is selectable because these month pickers represent years.
-      allowedDates(value) {
-        return String(value).split('-')[1] === '01';
       },
       async getStations() {
         this.loadingStations = true;
@@ -1090,5 +1191,225 @@
     .em-page .em-generate-btn { width: 100%; }
     .em-page .em-export-btn { margin-left: 48px; }
   }
+
+
+  /* ================================================================
+     SURFACE report visual hierarchy — same conventions as Station
+     Report, Variable Report and Station Compare.
+
+     These styles are deliberately scoped to Extremes & Means. They
+     do not change requests, table values, sticky offsets, tooltips,
+     CSV export or existing high/low/average semantics.
+     ================================================================ */
+
+  /* White app background; only the results workspace is lightly tinted. */
+  .em-page .em-page-heading .srf-display-1 { color: #252c34; }
+  .em-page .em-page-heading p { color: #6b7280; font-size: 14px; }
+  .em-page .em-section {
+    border-color: #dce2e7;
+    box-shadow: 0 2px 10px rgba(20,29,38,.025);
+  }
+  .em-page .em-section-title h2 { color: #252e38; font-size: 17px; }
+  .em-page .em-section-title p { color: #77818e; font-size: 12.5px; }
+  .em-page .em-section-icon {
+    width: 37px;
+    height: 37px;
+    flex: 0 0 37px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #dce3e8;
+    background: #fff;
+    color: #5d6b79;
+    border-radius: 9px;
+  }
+  .em-page .em-section-icon .v-icon { color: inherit !important; }
+
+  /* 1. Parameters use the same slate-gray header as other reports. */
+  .em-page .em-parameters-section .em-section-head {
+    background: #f3f5f7;
+    border-bottom: 1px solid #e1e6ea;
+  }
+  .em-page .em-parameters-section .em-section-body {
+    background: #fff;
+    padding: 21px 23px 20px;
+  }
+  .em-page .em-small-label { color: #74808c; font-size: 11px; }
+  .em-page .em-subsection-divider { border-color: #e9edf1; }
+
+  /* 2. Generate report is an action area, not a third white data card. */
+  .em-page .em-actions-panel {
+    background: #f1f7f4;
+    border-color: #dceae4;
+    padding: 19px 22px;
+  }
+  .em-page .em-actions-intro h2 { color: #294438; }
+  .em-page .em-actions-intro p { color: #6b7b74; }
+
+  /* 3. The table/results area is visually separate from the filters. */
+  .em-page .em-results-section {
+    background: #f6f7f9;
+    border-color: #e0dce9;
+  }
+  .em-page .em-results-section > .em-section-head {
+    background: #f7f5fa;
+    border-bottom: 1px solid #e9e4ef;
+  }
+  .em-page .em-results-section > .em-section-head .em-section-icon {
+    border-color: #e5deec;
+    color: #786f92;
+  }
+  .em-page .em-results-section .em-results-body {
+    background: #f6f7f9;
+    padding: 21px 22px 23px;
+  }
+  .em-page .em-report-metadata {
+    background: #fff;
+    border: 1px solid #e3e7ec;
+    border-radius: 9px;
+    margin: 0 0 17px;
+    padding: 17px 18px 15px;
+  }
+  .em-page .em-report-main-info {
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .em-page .em-info-field {
+    background: #f8fafb;
+    border: 1px solid #ecf0f3;
+    border-radius: 7px;
+    padding: 10px 13px;
+    min-width: min(190px, 100%);
+    flex: 1 1 150px;
+  }
+  .em-page .em-info-field > span { color: #768392; }
+  .em-page .em-info-field > strong { color: #2b3541; }
+  .em-page .em-report-secondary-info { border-top: 1px solid #f0f1f3; padding-top: 13px; }
+  .em-page .em-variable-label { background: #fafbfc; border-color: #e3e7ec; }
+
+  /* The table already communicates averages, highs and lows through
+     its multi-row headings: retain those semantic colors rather than
+     overlaying a new global color palette. */
+  .em-page .em-stat-legend {
+    margin: 0 0 13px;
+    padding: 12px 14px;
+    border: 1px solid #e6e9ed;
+    border-radius: 8px;
+    background: #fff;
+  }
+  .em-page .em-table-scroll {
+    border-color: #dfe4e9;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(20,29,38,.025);
+  }
+  .em-page .em-data-table .em-variable-group {
+    background: #f1f3f6;
+    color: #344252;
+  }
+  .em-page .em-data-table tbody tr:nth-child(even) > td:not(.em-col-high):not(.em-col-low) {
+    background: #fcfdfd;
+  }
+  .em-page .em-data-table tbody td.em-col-high { background: #fffaf7; }
+  .em-page .em-data-table tbody td.em-col-low { background: #f8fbff; }
+  .em-page .em-data-table tbody tr:hover td.em-col-high { background: #fff3e9; }
+  .em-page .em-data-table tbody tr:hover td.em-col-low { background: #eff5fc; }
+  .em-page .em-data-table tbody tr:hover td:not(.em-col-high):not(.em-col-low) { background: #f3f8f5; }
+  .em-page .em-data-table tfoot > tr > * { background: #eeeef2; }
+  .em-page .em-data-table tfoot .em-day-column { background: #eeeef2; }
+  .em-page .em-results-state { background: #fff; border: 1px dashed #dce2e7; border-radius: 9px; }
+
+  /* Keep the user's existing emphasized calculation note as provided.
+     The sticky headings and scrolling container retain their offsets. */
+  @media (max-width: 760px) {
+    .em-page .em-parameters-section .em-section-body { padding: 15px 13px; }
+    .em-page .em-results-section .em-results-body { padding: 14px 12px; }
+    .em-page .em-actions-panel { padding: 16px; }
+    .em-page .em-report-metadata { padding: 13px 12px; }
+    .em-page .em-info-field { flex-basis: 130px; }
+    .em-page .em-stat-legend { padding: 10px; }
+    .em-page .em-export-btn { margin-left: auto; }
+  }
+
+
+  /* Year-only menus mirror the existing Yearly Average picker. The menu can
+     be detached by Vuetify, so the uniquely prefixed classes are not nested
+     under .em-page. Keyboard buttons and disabled years remain accessible. */
+  .em-year-menu { z-index: 2100 !important; }
+  .em-year-picker {
+    width: 290px; padding: 12px; background: #fff;
+    border: 1px solid #e2e6ea; border-radius: 8px;
+    box-shadow: 0 8px 22px rgba(20, 29, 38, .08);
+  }
+  .em-year-picker-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; font-size: 13px; color: #303b48;
+  }
+  .em-year-nav {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border: 0; border-radius: 6px;
+    cursor: pointer; background: transparent;
+  }
+  .em-year-nav:hover:not(:disabled) { background: #f2f4f7; }
+  .em-year-nav:disabled { cursor: not-allowed; opacity: .3; }
+  .em-year-picker-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .em-year-option {
+    border: 0; border-radius: 6px; padding: 9px 2px;
+    color: #374151; background: #fff; font-size: 12px;
+    font-weight: 600; cursor: pointer;
+  }
+  .em-year-option:hover:not(:disabled) { background: #f1f4f7; }
+  .em-year-option.is-selected { background: #eaf2ff; color: #1f60a7; }
+  .em-year-option:disabled { opacity: .32; cursor: not-allowed; }
+  .em-year-option:focus-visible, .em-year-nav:focus-visible {
+    outline: 2px solid #1f60a7; outline-offset: 2px;
+  }
+
+  /* A dedicated color for accumulation totals: purple, distinct from the
+     existing green averages, orange highs and muted-blue lows. */
+  .em-page .em-stat-pill-total {
+    background: #f3effb; color: #7050a2; border-color: #e7dcf5;
+  }
+  .em-page .em-data-table thead tr:last-child th.em-col-total {
+    background: #f5f1fc; color: #6d5098;
+  }
+  .em-page .em-data-table tbody td.em-col-total {
+    background: #faf8fe; color: #704f99;
+  }
+  .em-page .em-data-table tbody tr:nth-child(even) > td.em-col-total {
+    background: #f8f5fd;
+  }
+  .em-page .em-data-table tbody tr:hover td.em-col-total {
+    background: #eee7fa;
+  }
+  .em-page .em-data-table tfoot td.em-col-total {
+    background: #ece5f6; color: #65458c;
+  }
+
+  /* Collapsible explanation preserves the original methodological note and
+     only expands when someone needs the calculation details. */
+  .em-page .em-calculation-details {
+    margin-top: 12px; border: 1px solid #e1e5eb;
+    border-radius: 8px; background: #fff; overflow: hidden;
+  }
+  .em-page .em-calculation-summary {
+    list-style: none; display: flex; justify-content: space-between;
+    align-items: center; gap: 12px; padding: 12px 15px;
+    color: #394658; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; user-select: none;
+  }
+  .em-page .em-calculation-summary::-webkit-details-marker { display: none; }
+  .em-page .em-calculation-summary::marker { content: ''; }
+  .em-page .em-calculation-summary:hover { background: #fafbfc; }
+  .em-page .em-calculation-summary:focus-visible {
+    outline: 2px solid #1f60a7; outline-offset: -3px;
+  }
+  .em-page .em-calculation-summary-label {
+    display: inline-flex; align-items: center; gap: 9px;
+  }
+  .em-page .em-calculation-summary-label .v-icon { color: #60707e !important; }
+  .em-page .em-calculation-chevron { color: #7c8894 !important; transition: transform .15s; }
+  .em-page .em-calculation-details[open] .em-calculation-chevron { transform: rotate(180deg); }
+  .em-page .em-calculation-body { padding: 0 15px 14px; border-top: 1px solid #edf0f3; }
+  .em-page .em-calculation-body .em-table-note { margin: 12px 0 0; }
 </style>
 {% endblock %}

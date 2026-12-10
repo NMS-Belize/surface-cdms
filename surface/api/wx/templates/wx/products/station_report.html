@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load wx_filters %}
-{% block title %}Surface - Station Report{% endblock %}
+{% block title %}SURFACE - Station Report{% endblock %}
 
 {% block content %}
 <div class="srf-container sr-page">
@@ -78,7 +78,7 @@
                   <h3>From</h3>
                   <span>Start of reporting period</span>
                 </div>
-                <div class="sr-period-fields" :class="{ 'sr-one-field': source !== 0 && source !== 1 }">
+                <div class="sr-period-fields" :class="{ 'sr-one-field': (source !== 0 && source !== 1) || isDailyManualRaw }">
                   <v-menu
                     v-model="initial_date_menu"
                     :close-on-content-click="false"
@@ -112,7 +112,7 @@
                     outlined dense required hide-details="auto"
                   ></v-select>
                   <v-menu
-                    v-if="source === 0"
+                    v-if="source === 0 && !isDailyManualRaw"
                     v-model="initial_time_menu"
                     :close-on-content-click="false"
                     transition="scale-transition"
@@ -139,7 +139,7 @@
                   <h3>To</h3>
                   <span>End of reporting period</span>
                 </div>
-                <div class="sr-period-fields" :class="{ 'sr-one-field': source !== 0 && source !== 1 }">
+                <div class="sr-period-fields" :class="{ 'sr-one-field': (source !== 0 && source !== 1) || isDailyManualRaw }">
                   <v-menu
                     v-model="final_date_menu"
                     :close-on-content-click="false"
@@ -173,7 +173,7 @@
                     outlined dense required hide-details="auto"
                   ></v-select>
                   <v-menu
-                    v-if="source === 0"
+                    v-if="source === 0 && !isDailyManualRaw"
                     v-model="final_time_menu"
                     :close-on-content-click="false"
                     transition="scale-transition"
@@ -195,10 +195,17 @@
               </div>
             </div>
 
+            <!-- A manual non-synoptic record represents a local reporting day;
+                 its stored midnight is a date marker, not an observation time. -->
+            <div v-if="isDailyManualRaw" class="sr-daily-raw-note" role="note">
+              <v-icon size="16">mdi-calendar-check-outline</v-icon>
+              <span>Non-synoptic manual raw observations are shown by reporting date only. Both selected dates are included; stored midnight is not a measurement time.</span>
+            </div>
+
             <div class="sr-form-footer">
               <div class="sr-form-hint">
                 <v-icon color="primary" size="17">mdi-information-outline</v-icon>
-                <span>Maximum date ranges depend on the station type and selected data source.</span>
+                <span>Raw Data: 15 days Automatic, 32 days Manual Synoptic, or 366 reporting dates Manual Non-synoptic. Hourly: 33 days. Daily: 366 dates. Monthly/Yearly: available history, up to 100,000 points.</span>
               </div>
               <v-btn
                 color="primary" depressed
@@ -286,12 +293,39 @@
               <div class="sr-report-stack">
                 <!-- Highcharts mounts onto this original chart ID. -->
                 <div class="sr-panel sr-chart-panel">
-                  <div class="sr-section-heading">
+                  <div class="sr-section-heading sr-chart-heading">
                     <div>
                       <h3>[[ i ]]</h3>
                       <p>Interactive measurement chart</p>
                     </div>
-                    <span class="sr-section-kind"><v-icon size="15">mdi-chart-line</v-icon> Chart</span>
+                    <!-- One selector per measurement-variable tab. Each series keeps its
+                         own sampling-operation default until a tab-wide override is chosen. -->
+                    <div v-if="currentSource !== 0" class="sr-aggregation-control">
+                      <label :for="'sr-aggregation-' + i">Display aggregation</label>
+                      <v-select
+                        :id="'sr-aggregation-' + i"
+                        :value="tabAggregations[i] || 'default'"
+                        :items="aggregationOptions"
+                        @change="changeTabAggregation(i, $event)"
+                        outlined dense hide-details="auto"
+                        class="sr-aggregation-select"
+                      ></v-select>
+                    </div>
+                    <span v-else class="sr-section-kind"><v-icon size="15">mdi-chart-line</v-icon> Chart</span>
+                  </div>
+                  <!-- Expose the effective operation for every series, especially when
+                       'Configured defaults' uses different operations within a tab. -->
+                  <div v-if="currentSource !== 0" class="sr-aggregation-legend">
+                    <span v-for="series in (data[i] && data[i].series) || []"
+                          :key="series.name" class="sr-aggregation-legend-item">
+                      <strong>[[ series.name ]]</strong>
+                      <span>[[ aggregationLabel(effectiveAggregation(series, i)) ]]</span>
+                    </span>
+                    <span class="sr-aggregation-help">
+                      [[ (tabAggregations[i] || 'default') === 'default'
+                          ? 'Using each variable’s configured sampling operation.'
+                          : 'Using the selected aggregation for every variable in this tab.' ]]
+                    </span>
                   </div>
                   <div class="sr-chart-body">
                     <div :id='i + "-chart"' style="width:100%; height:400px;"></div>
@@ -302,8 +336,8 @@
                 <div class="sr-panel sr-table-panel">
                   <div class="sr-section-heading sr-table-heading">
                     <div>
-                      <h3>Observation data</h3>
-                      <p>Sortable observations with SUM, AVG, MIN, MAX, STDDEV, and COUNT.</p>
+                      <h3>[[ currentSource === 0 ? 'Observation data' : 'Summary values' ]]</h3>
+                      <p>Sortable values with SUM, AVG, MIN, MAX, STDDEV, and COUNT.</p>
                     </div>
 
                     <!-- dowload csv btn -->
@@ -358,13 +392,15 @@
                         <small class="sr-timezone-label">[[ timezone ]]</small>
                       </template>
 
-                      <!-- Dynamic variable columns, with original QC cell background colors. -->
+                      <!-- Dynamic variable columns: subtle QC cell tints and original flag-color edge markers. -->
                       <template v-slot:item="{ item }">
                         <tr>
                           <td
                             v-for="header in (tableHeadersList[i] || [])"
                             :key="header.value"
+                            :class="{ 'sr-qc-cell': currentSource === 0 && header.value !== 'datetime' && item.__cells[header.value] && item.__cells[header.value].color }"
                             :style="getReportCellStyle(item.__cells[header.value], header.value)"
+                            :title="getReportCellTitle(item.__cells[header.value], header.value)"
                           >
                             <div
                               :class="[
@@ -379,8 +415,15 @@
                         </tr>
                       </template>
 
-                      <!-- Statistics follow the current Highcharts zoom, not only this page. -->
+                      <!-- Footer statistics summarize the selected values within the
+                           chart zoom, NOT all raw readings used to compute summaries. -->
                       <template v-slot:body.append>
+                        <tr v-if="currentSource !== 0" class="sr-summary-heading-row">
+                          <td :colspan="(tableHeadersList[i] || []).length">
+                            Statistics of selected summary values
+                            <span>· current chart range</span>
+                          </td>
+                        </tr>
                         <tr v-for="metric in summaryMetrics" :key="'summary-' + metric" class="sr-summary-row">
                           <td class="sr-summary-label">[[ metric ]]</td>
                           <td
@@ -400,8 +443,12 @@
                         </tr>
                       </template>
                     </v-data-table>
-                    <p class="sr-statistics-note">
+                    <p class="sr-statistics-note" v-if="currentSource === 0">
                       Statistics are calculated for all observations in the current chart range, not just the visible page.
+                    </p>
+                    <p class="sr-statistics-note" v-else>
+                      These statistics are calculated from the selected summary values in the current chart range,
+                      not from every underlying raw observation. For example, MAX of daily averages means the highest daily average.
                     </p>
                   </div>
                 </div>
@@ -439,6 +486,21 @@
     data: {
 
       currentSource: null,
+      // Snapshot the formatting used by the currently generated report.
+      // Changing the station selector does not relabel an already loaded chart.
+      currentReportDailyManualRaw: false,
+      currentReportOffsetMinutes: null,
+
+      // Each measurement-variable tab defaults to the variable's configured
+      // sampling operation; explicit choices override every series in that tab.
+      tabAggregations: {},
+      aggregationOptions: [
+        { text: 'Configured defaults', value: 'default' },
+        { text: 'Minimum', value: 'min' },
+        { text: 'Maximum', value: 'max' },
+        { text: 'Average', value: 'avg' },
+        { text: 'Sum', value: 'sum' },
+      ],
 
       allData: [],
 
@@ -471,6 +533,9 @@
           is_automatic: "{{ station.is_automatic | safe }}",
 
           is_synoptic: "{{ station.is_synoptic | safe }}",
+          // Raw daily timestamps are stored in UTC; use the station's
+          // configured offset when interpreting the reporting-date marker.
+          utc_offset_minutes: "{{ station.utc_offset_minutes|default_if_none:''|escapejs }}",
 
         },
 
@@ -501,35 +566,14 @@
 
       ],
 
-      day_limits: [
-
-        15,
-
-        30,
-
-        365,
-
-      ],
-
-      manual_stations_day_limits: [
-
-        365,
-
-        365,
-
-        365,
-
-      ],
-
-      synop_manual_stations_day_limits: [
-
-        30,
-
-        30,
-
-        365,
-
-      ],
+      // Match Variable Report's agreed date policy. These are unconditional
+      // baseline limits; optional 93-day Hourly/3-year Daily extensions remain
+      // disabled until a rule for smaller requests is defined.
+      rawAutomaticDays: 15,
+      rawManualSynopticDays: 32,
+      rawManualNonSynopticDays: 366,
+      hourlySummaryDays: 33,
+      dailySummaryDays: 366,
 
       initial_date_menu: false,
 
@@ -585,16 +629,27 @@
         return this.stations.filter(station => this.parseBool(station.is_automatic) === this.isAutomaticMode);
       },
 
-      // Manual stations support summaries only; keep original source values/indices
-      // so the existing request format, date fields, and range limits still work.
+      // Raw observations are now available for all stations, including manual.
+      // Keep original source indices and date-limit rules unchanged.
       availableSources() {
-        return this.isAutomaticMode
-          ? this.sources
-          : this.sources.filter(item => item.value !== 0);
+        return this.sources;
+      },
+
+      // Only Manual, Non-synoptic Raw Data is date-only. Synoptic manual raw
+      // observations still have genuine measurement timestamps.
+      isDailyManualRaw() {
+        return this.source === 0 && !!this.station &&
+          !this.parseBool(this.station.is_automatic) &&
+          !this.parseBool(this.station.is_synoptic);
       }
     },
 
     mounted() {
+      // Keep direct, non-reactive references to the currently rendered charts.
+      // Searching Highcharts.charts by a repeated DOM id can find an older chart
+      // after the user generates a second report.
+      this._srReportCharts = Object.create(null);
+
       window.addEventListener("load", () => {
         this.setStationAndRunQuery();
       });
@@ -603,9 +658,22 @@
       this.station = this.filteredStations[0] || null;
     },
 
+    beforeDestroy() {
+      this.destroyReportCharts();
+    },
+
     methods: {
 
-
+      // Dispose of the existing chart instances BEFORE Vue replaces their DOM.
+      // This avoids stale charts with the same id and prevents memory leaks.
+      destroyReportCharts() {
+        if (!this._srReportCharts) return;
+        Object.keys(this._srReportCharts).forEach(tab => {
+          const chart = this._srReportCharts[tab];
+          if (chart && typeof chart.destroy === 'function') chart.destroy();
+        });
+        this._srReportCharts = Object.create(null);
+      },
 
       parseBool(str) {
 
@@ -627,16 +695,19 @@
         this.isAutomaticMode = isAutomatic;
         this.station = null;
 
-        // Raw Data is not available for Manual stations. Switch to Hourly Summary
-        // and let the existing handler keep reporting dates consistent.
-        this.ensureAllowedSource();
+        // All station types can select Raw Data. The computed isDailyManualRaw
+        // flag controls whether the time fields should be hidden.
       },
 
-      ensureAllowedSource() {
-        if (!this.isAutomaticMode && this.source === 0) {
-          this.source = 1;
-          this.changeSource();
+      // Station offsets are fixed for each station in SURFACE. If the offset
+      // is unavailable, fall back to the configured SURFACE timezone.
+      stationOffsetMinutes() {
+        const rawOffset = this.station && this.station.utc_offset_minutes;
+        if (rawOffset !== null && rawOffset !== undefined && rawOffset !== '' &&
+            Number.isFinite(Number(rawOffset))) {
+          return Number(rawOffset);
         }
+        return moment.tz(this.initial_date, 'YYYY-MM-DD', this.timezone).utcOffset();
       },
 
       setStationAndRunQuery(stationId) {
@@ -664,8 +735,7 @@
         if (linkedStation) {
           this.isAutomaticMode = this.parseBool(linkedStation.is_automatic);
           this.station = linkedStation;
-          // Deep links may open a Manual station while Raw Data is still the default.
-          this.ensureAllowedSource();
+          // Deep links can now open Raw Data for either manual station type.
         } else if (station_id) {
           // Invalid station IDs must not trigger a report request with no station.
           this.station = null;
@@ -701,10 +771,27 @@
       getParams() {
 
         let params = '?';
+        let initial_datetime;
+        let final_datetime;
 
-        let initial_datetime = this.formatDatetimeForRequest(moment(`${this.initial_date} ${this.initial_time}`).tz(this.timezone, true));
-
-        let final_datetime = this.formatDatetimeForRequest(moment(`${this.final_date} ${this.final_time}`).tz(this.timezone, true));
+        if (this.isDailyManualRaw) {
+          // The date selector represents station-local reporting days. Convert
+          // their midnight boundaries to UTC for the existing raw_data query.
+          // The utility currently uses <= for its end boundary, so the last
+          // second of the selected end day is used to exclude the next day.
+          const offset = this.stationOffsetMinutes();
+          initial_datetime = moment.utc(this.initial_date + 'T00:00:00Z')
+            .subtract(offset, 'minutes').format('YYYY-MM-DDTHH:mm:ss[Z]');
+          final_datetime = moment.utc(this.final_date + 'T00:00:00Z')
+            .add(1, 'day').subtract(offset, 'minutes')
+            .subtract(1, 'second').format('YYYY-MM-DDTHH:mm:ss[Z]');
+        } else {
+          // Preserve all existing timed raw/hourly and summary request behavior.
+          initial_datetime = this.formatDatetimeForRequest(
+            moment(`${this.initial_date} ${this.initial_time}`).tz(this.timezone, true));
+          final_datetime = this.formatDatetimeForRequest(
+            moment(`${this.final_date} ${this.final_time}`).tz(this.timezone, true));
+        }
 
         params += 'station=' +  this.station['value'];
 
@@ -713,6 +800,14 @@
         params += '&final_datetime=' + final_datetime;
 
         params += '&source=' + this.source;
+
+        if (this.isDailyManualRaw) {
+          // The SQL window is converted to UTC using the station offset.
+          // Pass the original local reporting dates as well so Django can
+          // validate the 366-day inclusive limit independently of the UI.
+          params += '&report_start_date=' + encodeURIComponent(this.initial_date);
+          params += '&report_end_date=' + encodeURIComponent(this.final_date);
+        }
 
         return params;
 
@@ -751,119 +846,78 @@
 
 
       fetchData() {
+        if (!this.station || this.loading || this.rendering) return;
 
-        // Validate the selected station too, not just the visible source list.
-        // This prevents a programmatic/stale Raw Data selection for Manual stations.
-        if (!this.station) return;
-        if (!this.parseBool(this.station.is_automatic) && this.source === 0) {
-          this.ensureAllowedSource();
+        // Validate the selected period before destroying the existing charts.
+        // UTC calendar parsing avoids timezone/DST changes to reporting-day counts.
+        const calendarFormat = this.source === 3 || this.source === 4
+          ? 'YYYY-MM' : 'YYYY-MM-DD';
+        const from = moment.utc(this.initial_date, calendarFormat, true);
+        const to = moment.utc(this.final_date, calendarFormat, true);
+        if (!from.isValid() || !to.isValid() || to.isBefore(from)) {
+          this.error_message = 'Please select a valid reporting period with the end date on or after the start date.';
+          this.error = true;
+          return;
         }
 
-        this.loading = true;
+        const inclusiveDates = to.diff(from, 'days') + 1;
+        const automatic = this.parseBool(this.station.is_automatic);
+        const synoptic = this.parseBool(this.station.is_synoptic);
 
+        if (this.source === 0 || this.source === 1) {
+          // Timed sources preserve the original SURFACE timezone conversion.
+          // Compute the duration from the SAME request boundaries getParams()
+          // sends to Django, rather than subtracting date strings alone.
+          const requestParams = new URLSearchParams(this.getParams().slice(1));
+          const start = moment.utc(requestParams.get('initial_datetime'));
+          const end = moment.utc(requestParams.get('final_datetime'));
+          const elapsedDays = end.diff(start, 'milliseconds') / 86400000;
+          if (!start.isValid() || !end.isValid() || end.isBefore(start)) {
+            this.error_message = 'End reporting date/time cannot precede the start.';
+            this.error = true;
+            return;
+          }
+
+          if (this.source === 0) {
+            const maxDays = automatic ? this.rawAutomaticDays :
+              (synoptic ? this.rawManualSynopticDays : this.rawManualNonSynopticDays);
+            // Manual non-synoptic data is recorded by reporting DATE, not time;
+            // both selected days count. Other raw observations use elapsed time.
+            const requestedDays = this.isDailyManualRaw ? inclusiveDates : elapsedDays;
+            if (requestedDays > maxDays) {
+              const kind = automatic ? 'Automatic' :
+                (synoptic ? 'Manual Synoptic' : 'Manual Non-synoptic');
+              this.error_message = `Raw Data for ${kind} stations supports at most ${maxDays} ` +
+                (this.isDailyManualRaw ? 'reporting dates (inclusive).' : 'days.');
+              this.error = true;
+              return;
+            }
+          } else if (elapsedDays > this.hourlySummaryDays) {
+            this.error_message = `Hourly Summary supports at most ${this.hourlySummaryDays} days.`;
+            this.error = true;
+            return;
+          }
+        } else if (this.source === 2 && inclusiveDates > this.dailySummaryDays) {
+          this.error_message = `Daily Summary supports at most ${this.dailySummaryDays} reporting dates (inclusive).`;
+          this.error = true;
+          return;
+        }
+        // Monthly and Yearly have no date restriction; Django applies the
+        // 100,000-point limit and displays any rejection below the form.
+
+        this.error = false;
+        this.loading = true;
         this.no_data = false;
 
+        // A new report replaces the previous tab charts. Destroy them only
+        // after validation succeeds and before Vue clears the old tab DOM.
+        this.destroyReportCharts();
         this.tabs = [];
 
-
-
-        const startDate = new Date(this.initial_date);
-
-        const endDate   = new Date(this.final_date);
-
-        const days = (endDate.getTime() - startDate.getTime()) / (1000*60*60*24);
-
-
-
-        const station_is_automatic = this.parseBool(this.station.is_automatic)
-
-        const station_is_synoptic = this.parseBool(this.station.is_synoptic)
-
-
-
-        // checks if the station is manual and synoptic and the source is raw_data, hourly sum or daily sum
-
-        if (
-
-          !station_is_automatic && 
-
-          station_is_synoptic && 
-
-          [0, 1, 2].includes(this.sources[this.source].value) &&
-
-          days > this.synop_manual_stations_day_limits[this.source]
-
-        ) {
-
-
-
-          this.error_message = `
-
-                                The maximum number of days for a ${this.sources[this.source].text.toLowerCase()} report
-
-                                is ${this.synop_manual_stations_day_limits[this.source]} 
-
-                                for a Manual Synoptic station.
-
-                              `;
-
-          this.loading = false;
-
-          this.error = true;
-
-
-
-        }
-
-        // checks if the station is just manual and the source is raw_data, hourly sum or daily sum
-
-        else if (
-
-          !station_is_automatic && 
-
-          [0, 1, 2].includes(this.sources[this.source].value) &&
-
-          days > this.manual_stations_day_limits[this.source]
-
-        ) {
-
-
-
-          this.error_message = `
-
-                                The maximum number of days for a ${this.sources[this.source].text.toLowerCase()} report
-
-                                is ${this.manual_stations_day_limits[this.source]} 
-
-                                for a Manual station.
-
-                              `;
-
-          this.loading = false;
-
-          this.error = true;
-
-
-
-        }
-
-        // These checks are only done on Raw Data, Daily & Hourly Summary. Monthly & Yearly Summary default to the else statement
-
-        else if (station_is_automatic &&  days > this.day_limits[this.source]) {
-
-          this.error_message = 'The maximum number of days for ' + this.sources[this.source].text.toLowerCase() + ' report is ' + this.day_limits[this.source];
-
-          this.loading = false;
-
-          this.error = true;
-
-        } 
-
-        else {
-
-          this.error = false;
-
-
+          // Capture the reporting-date rules for this request, rather than
+          // depending on station/filter changes while it is in flight.
+          const reportDailyManualRaw = this.isDailyManualRaw;
+          const reportOffsetMinutes = reportDailyManualRaw ? this.stationOffsetMinutes() : null;
 
           axios.get( document.getElementById('data-url').value + this.getParams()).then(data => {
 
@@ -872,6 +926,11 @@
             this.rendering = true;
 
             this.currentSource = this.source;
+            this.currentReportDailyManualRaw = reportDailyManualRaw;
+            this.currentReportOffsetMinutes = reportOffsetMinutes;
+            // An entirely new report always starts with configured defaults.
+            // Previous tab overrides must not leak to another station or period.
+            this.tabAggregations = {};
 
             this.data = Object.assign({}, data.data);
 
@@ -881,7 +940,7 @@
 
             if (this.tabs.length > 0) {
 
-              if(this.source === 2 || this.source === 3 || this.source === 4) // Daily, Monthly and Yearly dates comes as with a calculated timezone
+              if(this.currentReportDailyManualRaw || this.source === 2 || this.source === 3 || this.source === 4) // UTC date labels for daily-only raw and summaries
 
                 Highcharts.setOptions({
 
@@ -909,27 +968,36 @@
 
                 this.data[tab].series.forEach(el => {
 
-                  if (this.source === 4)
-
+                  if (this.source === 4) {
                     el.tooltip = {
-
                       headerFormat: '<span style="font-size: 10px">{point.x:%Y}</span><br/>',
-
-                    }
+                    };
+                  } else if (this.currentReportDailyManualRaw) {
+                    // No time of day should appear in tooltips: midnight is
+                    // only the storage marker for the station's reporting date.
+                    el.tooltip = Object.assign({}, el.tooltip || {}, {
+                      xDateFormat: '%Y-%m-%d',
+                      headerFormat: '<span style="font-size: 10px">{point.x:%Y-%m-%d}</span><br/>',
+                    });
+                  }
 
                   el.turboThreshold = 0;
 
                   el.data.forEach(i => {
-
-                    if(this.source === 2 || this.source === 3 || this.source === 4) // Daily, Monthly and Yearly dates comes as with a calculated timezone
-
-                      i.xFormated = this.formatDatetimeForDataTable(moment.utc(i.x).tz(this.timezone, true))
-
-                    else
-
-                      i.xFormated = this.formatDatetimeForDataTable(moment.utc(i.x).tz(this.timezone))
-
-                  })
+                    if (this.currentReportDailyManualRaw) {
+                      // Interpret the stored instant using the selected station's
+                      // offset, then use UTC midnight as a *display-only* marker.
+                      // Highcharts now plots/report-exports by calendar date.
+                      const day = moment.utc(i.x)
+                        .utcOffset(this.currentReportOffsetMinutes).format('YYYY-MM-DD');
+                      i.x = moment.utc(day, 'YYYY-MM-DD', true).valueOf();
+                      i.xFormated = day;
+                    } else if (this.source === 2 || this.source === 3 || this.source === 4) {
+                      i.xFormated = this.formatDatetimeForDataTable(moment.utc(i.x).tz(this.timezone, true));
+                    } else {
+                      i.xFormated = this.formatDatetimeForDataTable(moment.utc(i.x).tz(this.timezone));
+                    }
+                  });
 
                 });
 
@@ -956,59 +1024,36 @@
                   // The v-data-table reacts automatically to createTable(tab).
 
                   const xAxis = Object.assign({}, this.data[tab].xAxis, {
-
-                    events:{
-
+                    events: {
                       afterSetExtremes: (evt) => {
-
-                        this.filteredData = JSON.parse(JSON.stringify(this.allData));
-
-                        // this.filteredData = JSON.parse(sessionStorage.getItem('stationReport:originalData'));
-
-                        let auxData = Object.assign({}, this.data);
-
-                        if (evt.userMin && evt.userMax) {
-
-                          const series = auxData[tab].series.map(values => {
-
-                            const content = Object.assign({}, values);
-
-                            content.data = values.data.filter(item => {
-
-                              return item.x >= evt.userMin && item.x <= evt.userMax;
-
-                            });
-
-                            // content.turboThreshold = 1;
-
-                            return content;
-
-                          });
-
-                          this.filteredData[tab].series = series;
-
-                        }
-
-                        // Updates the reactive Vuetify rows and their summary metrics.
-                        this.createTable(tab);
-
-                      }
-
-                    }
-
+                        // Always filter the CURRENTLY selected aggregation, not
+                        // allData (which holds configured defaults only).
+                        this.refreshTabTableForZoom(tab, evt.userMin, evt.userMax);
+                      },
+                    },
                   });
 
-                  if(this.source === 4)
+                  if (this.source === 4) {
+                    xAxis.labels = Object.assign({}, xAxis.labels, {format: '{value:%Y}'});
+                  } else if (this.currentReportDailyManualRaw) {
+                    // Show reporting DATE only, not the meaningless stored 00:00.
+                    xAxis.labels = Object.assign({}, xAxis.labels, {format: '{value:%Y-%m-%d}'});
+                    xAxis.title = { text: 'Reporting date' };
+                  }
+                  xAxis.type = 'datetime';
 
-                    xAxis.labels.format = "{value:%Y}"
-
-
-
-                  this.data[tab].xAxis = xAxis;
-
-                  this.data[tab].xAxis.type = 'datetime';
-
-                  Highcharts.chart(tab+'-chart', this.data[tab]);
+                  const chartOptions = Object.assign({}, this.data[tab], {
+                    xAxis: xAxis,
+                    // Only Highcharts' visible labels are decorated. Preserve
+                    // the raw series.name for tabular data and CSV lookups.
+                    series: this.data[tab].series.map(series => Object.assign({}, series, {
+                      name: this.chartSeriesLabel(series, tab),
+                    })),
+                  });
+                  // Store the precise instance attached to this report's tab.
+                  // Do not rediscover charts by id in Highcharts.charts: that
+                  // array may contain historical charts with the same id.
+                  this._srReportCharts[tab] = Highcharts.chart(tab + '-chart', chartOptions);
 
                 });
 
@@ -1028,9 +1073,16 @@
 
             this.rendering = false;
 
-          })
-
-        }
+          }).catch(err => {
+            // Show backend validation (including monthly/yearly point limits)
+            // rather than leaving the loading indicator active on HTTP 400.
+            this.loading = false;
+            this.rendering = false;
+            this.error = true;
+            this.error_message = (err.response && err.response.data &&
+              (err.response.data.message || err.response.data.detail)) ||
+              err.message || 'Unable to generate this report.';
+          });
 
       },
 
@@ -1050,11 +1102,100 @@
 
           this.final_date = moment().add(1, 'year').format('YYYY-01')
 
+        } else {
+          // Daily, Hourly, and Raw sources need day-formatted dates. Keep a
+          // user's valid existing day choices; expand month/year selections
+          // to the first day of that month instead of leaving YYYY-MM fields.
+          const normalizeDay = value => {
+            if (moment(value, 'YYYY-MM-DD', true).isValid()) return value;
+            if (moment(value, 'YYYY-MM', true).isValid())
+              return moment(value, 'YYYY-MM', true).format('YYYY-MM-DD');
+            return moment().format('YYYY-MM-DD');
+          };
+          this.initial_date = normalizeDay(this.initial_date);
+          this.final_date = normalizeDay(this.final_date);
         }
 
       },
 
 
+
+      aggregationLabel(aggregation) {
+        return ({ min: 'Minimum', max: 'Maximum', avg: 'Average', sum: 'Sum' })[aggregation] || 'Average';
+      },
+
+      effectiveAggregation(series, tab) {
+        const selection = this.tabAggregations[tab] || 'default';
+        if (selection !== 'default') return selection;
+        // The backend uses sampling_operation_id: 3→MIN, 4→MAX,
+        // 6/7→SUM, everything else→AVG. This metadata is summary-only.
+        return (series.custom && series.custom.defaultAggregation) || 'avg';
+      },
+
+      chartSeriesLabel(series, tab) {
+        if (this.currentSource === 0) return series.name;
+        return series.name + ' · ' + this.aggregationLabel(this.effectiveAggregation(series, tab));
+      },
+
+      refreshTabTableForZoom(tab, userMin, userMax) {
+        if (!this.data[tab]) return;
+        const data = JSON.parse(JSON.stringify(this.data[tab]));
+        // Use null checks rather than truthiness: an axis boundary can be zero.
+        if (userMin != null && userMax != null) {
+          data.series.forEach(series => {
+            series.data = series.data.filter(point => point.x >= userMin && point.x <= userMax);
+          });
+        }
+        this.$set(this.filteredData, tab, data);
+        this.createTable(tab);
+      },
+
+      changeTabAggregation(tab, selection) {
+        if (this.currentSource === 0 || !this.data[tab] || !this.allData[tab]) return;
+        if (!['default', 'min', 'max', 'avg', 'sum'].includes(selection)) return;
+        this.$set(this.tabAggregations, tab, selection);
+
+        // Rebuild the selected Y values from the untouched API response.
+        // Never recompute min/max/avg/sum from the displayed default series.
+        this.data[tab].series.forEach((series, index) => {
+          const original = this.allData[tab].series[index];
+          const aggregation = this.effectiveAggregation(original, tab);
+          series.data = original.data.map(point => {
+            const result = Object.assign({}, point);
+            if (selection === 'default') {
+              result.y = point.y;  // Restore exactly what the server chose.
+            } else {
+              const values = point.custom && point.custom.aggregationValues;
+              const value = values ? values[aggregation] : null;
+              // Don't turn a missing summary statistic into a misleading zero.
+              result.y = value == null || value === '' || !Number.isFinite(Number(value))
+                ? null : Number(value);
+            }
+            return result;
+          });
+        });
+
+        // Update the existing Highcharts chart in place. Zoom and the current
+        // visible time range are preserved; no HTTP or PostgreSQL query occurs.
+        const chart = this._srReportCharts && this._srReportCharts[tab];
+        if (chart) {
+          chart.series.forEach((chartSeries, index) => {
+            const series = this.data[tab].series[index];
+            if (!series) return;
+            chartSeries.update({ name: this.chartSeriesLabel(series, tab) }, false);
+            chartSeries.setData(series.data, false, false, false);
+          });
+          // Redraw once after all series have received the new Y values.
+          chart.redraw(false);
+        }
+
+        // The table, footer metrics, and subsequent CSV export all consume
+        // the selected values. Retain the current chart zoom while rebuilding.
+        const extremes = chart && chart.xAxis[0] && chart.xAxis[0].getExtremes();
+        this.refreshTabTableForZoom(tab,
+          extremes ? extremes.userMin : null,
+          extremes ? extremes.userMax : null);
+      },
 
       createTables: function() {        
 
@@ -1073,7 +1214,7 @@
         const rowByDatetime = new Map();
         const headers = [{
           value: 'datetime',
-          text: this.source === 3 || this.source === 4 ? 'REFERENCE' : 'DATE',
+          text: this.currentSource === 3 || this.currentSource === 4 ? 'REFERENCE' : 'DATE',
           sortable: true,
         }];
 
@@ -1083,11 +1224,15 @@
           this.$set(this.summaries, variableName, {});
           headers.push({
             value: variableName,
-            text: variableName + ' (' + series.unit + ')',
+            text: variableName + (this.currentSource === 0
+              ? '' : ' — ' + this.aggregationLabel(this.effectiveAggregation(series, key))) +
+              ' (' + series.unit + ')',
             sortable: true,
           });
 
           // Reuse the existing nested values/flag colors for CSV and QC display.
+          // Preserve the flag name too: color indicates QC, but a tooltip must
+          // identify the status in words for accessibility and clarity.
           series.data.forEach(point => {
             const datetime = point.xFormated;
             let row = rowByDatetime.get(datetime);
@@ -1097,8 +1242,9 @@
               rows.push(row);
             }
             row[variableName] = { value: point.y };
-            if (this.source === 0) {
+            if (this.currentSource === 0) {
               row[variableName].color = point.flag_color;
+              row[variableName].qualityFlag = point.quality_flag || null;
             }
           });
         });
@@ -1128,18 +1274,62 @@
         this.$set(this.displayTableItemsList, key, displayRows);
       },
 
-      // Raw observations can carry the QC flag color in each cell.
-      getReportCellStyle(cell, column) {
-        if (this.currentSource === 0 && column !== 'datetime' && cell && cell.color) {
-          return { backgroundColor: cell.color };
+      // Derive the gentle Raw Data cell tint from the SAME QualityFlag.color
+      // supplied by Django for its QC indicator. Never hardcode status palettes:
+      // for example, Missing may be purple depending on the site's QC settings.
+      // Using a 13% blend with white keeps values readable across all QC flags.
+      softQcBackground(color) {
+        const sourceColor = String(color || '').trim();
+        if (!sourceColor) return '';
+
+        // Most configured QC colors are hex. Calculate a solid RGB tint for
+        // broad browser support without changing the original backend color.
+        let hex = sourceColor.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (hex) {
+          let digits = hex[1];
+          if (digits.length === 3) {
+            digits = digits.split('').map(char => char + char).join('');
+          }
+          const strength = 0.13;
+          const channels = [0, 2, 4].map(index => {
+            const channel = parseInt(digits.slice(index, index + 2), 16);
+            return Math.round(255 + (channel - 255) * strength);
+          });
+          return `rgb(${channels.join(', ')})`;
         }
-        return {};
+
+        // Also support other valid CSS colors (such as rgb() or named colors)
+        // without assuming a fixed color for any particular QC status.
+        return `color-mix(in srgb, ${sourceColor} 13%, white)`;
+      },
+
+      getReportCellStyle(cell, column) {
+        if (this.currentSource !== 0 || column === 'datetime' || !cell || !cell.color) {
+          return {};
+        }
+
+        return {
+          backgroundColor: this.softQcBackground(cell.color),
+          // Keep the edge indicator at the exact color configured in Django.
+          boxShadow: 'inset 4px 0 0 ' + cell.color,
+        };
+      },
+
+      // The exact QC label is available on hover; never rely on color alone.
+      getReportCellTitle(cell, column) {
+        if (this.currentSource !== 0 || column === 'datetime' || !cell) return '';
+        return cell.qualityFlag ? 'Quality control: ' + cell.qualityFlag : '';
       },
 
       // Match the original MIN/MAX highlighting; exclude blank observations.
       reportValueClass(variableName, cell) {
         if (variableName === 'datetime' || !cell || cell.value == null ||
             cell.value === '' || !Number.isFinite(Number(cell.value))) return '';
+        // A raw missing-data sentinel must never be hidden with white text.
+        // It also must not be emphasized as a valid minimum or maximum.
+        if (this.currentSource === 0 && Number(cell.value) === -99.9) {
+          return 'sr-missing-value';
+        }
         const stats = this.summaries[variableName];
         if (!stats) return '';
         if (stats.MAX && stats.MAX.value != null && Number(cell.value) === Number(stats.MAX.value)) {
@@ -1147,10 +1337,6 @@
         }
         if (stats.MIN && stats.MIN.value != null && Number(cell.value) === Number(stats.MIN.value)) {
           return 'min-value';
-        }
-        if(cell.value == -99.9) {
-          console.log(cell);
-          return 'white_text';
         }
         return '';
       },
@@ -1253,7 +1439,11 @@
           return /[",\r\n]/.test(str) ? '"' + str.replace(/"/g, '""') + '"' : str;
         };
 
-        const lines = [keys.map(escapeCell).join(',')];
+        // Summary CSV headers must identify which statistic the user selected.
+        // Keep historical Raw Data CSV headers unchanged.
+        const labels = (headers || []).map(header => this.currentSource === 0
+          ? header.value : (header.text || header.value));
+        const lines = [labels.map(escapeCell).join(',')];
         array.forEach(row => {
           lines.push(keys.map(key => {
             const cell = row[key];
@@ -1360,6 +1550,8 @@
   .sr-page .sr-period-fields.sr-one-field { grid-template-columns: 1fr; }
   .sr-page .sr-period-fields > * { min-width: 0; }
   .sr-page .sr-period-fields .v-input { min-width: 0; }
+  .sr-page .sr-daily-raw-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; color: #626f7a; border: 1px solid #e5e8eb; border-radius: 7px; background: #fafbfc; font-size: 12px; line-height: 1.5; }
+  .sr-page .sr-daily-raw-note .v-icon { color: #687585; flex: 0 0 auto; margin-top: 1px; }
   .sr-page .sr-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-top: 1px solid #edf0f2; margin-top: 20px; padding-top: 18px; }
   .sr-page .sr-form-hint { display: flex; align-items: center; gap: 8px; color: #77818d; font-size: 12px; max-width: 560px; }
   .sr-page .sr-run-btn { min-height: 39px; padding: 0 18px !important; letter-spacing: 0 !important; font-weight: 600; }
@@ -1387,6 +1579,17 @@
   .sr-page .sr-section-heading h3 { font-size: 16px; color: #27313c; font-weight: 700; margin: 0; }
   .sr-page .sr-section-heading p { font-size: 12px; color: #7c8793; margin: 3px 0 0; }
   .sr-page .sr-section-kind { font-size: 12px; color: #86919b; display: inline-flex; gap: 5px; align-items: center; }
+
+  /* Lightweight, group-wide summary aggregation selector. Raw Data has no selector. */
+  .sr-page .sr-chart-heading { align-items: center; }
+  .sr-page .sr-aggregation-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+  .sr-page .sr-aggregation-control label { color: #647080; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .sr-page .sr-aggregation-select { width: 215px; max-width: 100%; flex: 0 1 215px; }
+  .sr-page .sr-aggregation-select .v-input__slot { margin-bottom: 0 !important; }
+  .sr-page .sr-aggregation-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; padding-bottom: 11px; border-bottom: 1px solid #eef0f2; }
+  .sr-page .sr-aggregation-legend-item { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e6eaf0; border-radius: 6px; padding: 4px 8px; background: #f9fafb; color: #374151; font-size: 11px; }
+  .sr-page .sr-aggregation-legend-item span { color: #1f60a7; font-weight: 600; }
+  .sr-page .sr-aggregation-help { color: #7a8490; font-size: 11px; }
   .sr-page .sr-chart-body { padding: 8px 0 0; min-width: 0; }
   .sr-page .sr-table-heading { padding: 20px 22px 17px; margin: 0; }
   .sr-page .sr-download-btn { font-weight: 600; letter-spacing: 0; }
@@ -1405,8 +1608,12 @@
   .sr-page .sr-report-vtable .sr-date-cell { font-weight: 600; color: #495460; }
   .sr-page .sr-report-vtable .min-value { color: #2563eb; font-weight: 700; }
   .sr-page .sr-report-vtable .max-value { color: #d32f2f; font-weight: 700; }
-  .sr-page .sr-report-vtable .white_text { color: #fff; }
+  /* A placeholder remains readable against the subtle Missing QC tint. */
+  .sr-page .sr-report-vtable .sr-missing-value { color: #65717e; font-style: italic; }
+  .sr-page .sr-report-vtable tbody td.sr-qc-cell { padding-left: 16px !important; }
   .sr-page .sr-report-vtable tbody .sr-summary-row td { background: #fafbfc; border: 1px solid #e5e9ed !important; padding: 10px 12px !important; height: auto; }
+  .sr-page .sr-report-vtable tbody .sr-summary-heading-row td { padding: 11px 13px !important; border: 1px solid #e2e8ef !important; border-top: 2px solid #d8dfe6 !important; background: #f3f6fa !important; color: #384657; font-weight: 700; font-size: 12px; }
+  .sr-page .sr-report-vtable tbody .sr-summary-heading-row span { color: #7c8996; font-weight: 400; margin-left: 5px; }
   .sr-page .sr-report-vtable tbody .sr-summary-row:first-of-type td { border-top: 2px solid #d8dfe6 !important; }
   .sr-page .sr-report-vtable tbody .sr-summary-row .sr-summary-label { color: #576370; font-weight: 700; font-size: 11.5px; }
   .sr-page .sr-report-vtable .v-data-footer { font-size: 12px; color: #647281; border-top: 1px solid #e6eaf0; }
@@ -1420,7 +1627,8 @@
   .sr-page .sr-legend-items { display: flex; align-items: center; flex-wrap: wrap; column-gap: 18px; row-gap: 9px; }
   .sr-page .sr-legend-entry { font-size: 11.5px; color: #687584; display: inline-flex; align-items: center; gap: 6px; }
   .sr-page .sr-extreme-sample { font-weight: 700; font-size: 13px; min-width: 16px; }
-  .sr-page .sr-status-dot { display: inline-block; height: 10px; width: 10px; border-radius: 3px; border: 1px solid rgba(0,0,0,.08); }
+  /* Legend swatches match the new vertical QC indicator in each raw cell. */
+  .sr-page .sr-status-dot { display: inline-block; height: 15px; width: 5px; border-radius: 3px; border: 0; }
   .sr-page .good-quality { background-color: {{ quality_flag_colors.Good }}; }
   .sr-page .bad-quality { background-color: {{ quality_flag_colors.Bad }}; }
   .sr-page .suspicious { background-color: {{ quality_flag_colors.Suspicious }}; }
@@ -1450,10 +1658,135 @@
     .sr-page .sr-form-footer { flex-direction: column; align-items: stretch; }
     .sr-page .sr-run-btn { width: 100%; }
     .sr-page .sr-chart-panel { padding: 15px 11px; }
+    .sr-page .sr-aggregation-control { margin-left: 0; width: 100%; justify-content: space-between; }
+    .sr-page .sr-aggregation-select { flex: 1 1 200px; }
     .sr-page .sr-table-heading { padding: 16px 13px 14px; }
     .sr-page .sr-table-scroll { padding: 13px 10px; }
     .sr-page .sr-tabs-frame { padding: 0; }
   }
+
+  /* ==============================================================
+     Visual hierarchy: give the three major areas distinct identities.
+     This is intentionally styling-only: report data, chart rendering,
+     aggregation controls, and exports are unaffected.
+     ============================================================== */
+
+  /* Stronger card boundaries against the predominantly white page. */
+  .sr-page .sr-panel {
+    border-color: #d9e0e5;
+    box-shadow: 0 3px 14px rgba(37, 48, 59, .045);
+  }
+
+  /* 1. Report setup: a cool-neutral header, not a colored form body. */
+  .sr-page .sr-filters {
+    background: #fff;
+    border-color: #dce2e7;
+  }
+  .sr-page .sr-filters .sr-panel-heading {
+    margin: -22px -24px 21px;
+    padding: 17px 24px 16px;
+    background: #f3f5f7;
+    /* border-top: 3px solid #6b7c8c; */
+    border-bottom: 1px solid #e1e6ea;
+    border-radius: 10px 10px 0 0;
+  }
+  .sr-page .sr-filters .sr-panel-icon {
+    background: #fff;
+    border-color: #dce3e8;
+  }
+
+  /* Make the report results a clearly separate workspace. */
+  .sr-page .sr-results {
+    padding: 20px 21px 24px;
+    background: #f6f7f9;
+    border: 1px solid #e4e8ed;
+    border-radius: 14px;
+  }
+  .sr-page .sr-results-header {
+    padding: 0 2px;
+    margin-bottom: 18px;
+  }
+  .sr-page .sr-tabs-frame {
+    background: #fff;
+    border-color: #dce2e7;
+    box-shadow: 0 1px 3px rgba(37, 48, 59, .025);
+  }
+  .sr-page .sr-results .sr-tabs-content {
+    background: transparent !important;
+  }
+  .sr-page .sr-report-stack {
+    gap: 24px;
+    padding-top: 22px;
+  }
+
+  /* 2. Chart: muted teal header. Keep chart plotting area white. */
+  .sr-page .sr-chart-panel {
+    padding: 0;
+    background: #fff;
+    border-color: #d6e4df;
+  }
+  .sr-page .sr-chart-panel .sr-chart-heading {
+    padding: 18px 22px 16px;
+    margin: 0;
+    /* border-top: 3px solid #29836c; */
+    border-bottom: 1px solid #dceae4;
+    border-radius: 10px 10px 0 0;
+    background: #f1f7f4;
+  }
+  .sr-page .sr-chart-panel .sr-aggregation-legend {
+    padding: 12px 22px;
+    background: #fafcfb;
+    border-bottom-color: #e5eee9;
+  }
+  .sr-page .sr-chart-panel .sr-chart-body {
+    padding: 18px 22px 15px;
+    background: #fff;
+  }
+
+  /* 3. Table: quiet violet-gray header, distinct from chart section. */
+  .sr-page .sr-table-panel {
+    border-color: #e0dce9;
+    background: #fff;
+  }
+  .sr-page .sr-table-panel .sr-table-heading {
+    padding: 18px 22px 16px;
+    background: #f7f5fa;
+    /* border-top: 3px solid #786f92; */
+    border-bottom: 1px solid #e9e4ef;
+  }
+  .sr-page .sr-table-panel .sr-legend-top {
+    background: #fcfbfd;
+  }
+  .sr-page .sr-table-panel .sr-table-scroll {
+    background: #fff;
+  }
+
+  /* Narrow layouts retain the color separation without excess padding. */
+  @media (max-width: 680px) {
+    .sr-page .sr-filters .sr-panel-heading {
+      margin: -16px -15px 19px;
+      padding: 15px 15px 13px;
+    }
+    .sr-page .sr-results {
+      padding: 14px 12px 16px;
+    }
+    .sr-page .sr-report-stack {
+      gap: 18px;
+      padding-top: 17px;
+    }
+    .sr-page .sr-chart-panel { padding: 0; }
+    .sr-page .sr-chart-panel .sr-chart-heading,
+    .sr-page .sr-table-panel .sr-table-heading {
+      padding: 14px 13px 13px;
+    }
+    .sr-page .sr-chart-panel .sr-aggregation-legend {
+      padding: 11px 13px;
+    }
+    .sr-page .sr-chart-panel .sr-chart-body {
+      padding: 13px 9px 11px;
+    }
+  }
+
 </style>
 
 {% endblock %}

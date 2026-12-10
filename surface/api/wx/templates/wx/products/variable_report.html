@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load wx_filters %}
-{% block title %}Surface - Variable Report{% endblock %}
+{% block title %}SURFACE - Variable Report{% endblock %}
 
 {% block content %}
 <div class="srf-container vr-page">
@@ -96,7 +96,7 @@
                   <h3>From</h3>
                   <span>Start of reporting period</span>
                 </div>
-                <div class="vr-period-fields" :class="{ 'vr-one-field': source !== 0 && source !== 1 }">
+                <div class="vr-period-fields" :class="{ 'vr-one-field': (source !== 0 && source !== 1) || isAllNonSynopticManualRaw }">
                   <v-menu
                     v-model="initial_date_menu"
                     :close-on-content-click="false"
@@ -130,7 +130,7 @@
                     outlined dense required hide-details="auto"
                   ></v-select>
                   <v-menu
-                    v-if="source === 0"
+                    v-if="source === 0 && !isAllNonSynopticManualRaw"
                     v-model="initial_time_menu"
                     :close-on-content-click="false"
                     transition="scale-transition"
@@ -157,7 +157,7 @@
                   <h3>To</h3>
                   <span>End of reporting period</span>
                 </div>
-                <div class="vr-period-fields" :class="{ 'vr-one-field': source !== 0 && source !== 1 }">
+                <div class="vr-period-fields" :class="{ 'vr-one-field': (source !== 0 && source !== 1) || isAllNonSynopticManualRaw }">
                   <v-menu
                     v-model="final_date_menu"
                     :close-on-content-click="false"
@@ -191,7 +191,7 @@
                     outlined dense required hide-details="auto"
                   ></v-select>
                   <v-menu
-                    v-if="source === 0"
+                    v-if="source === 0 && !isAllNonSynopticManualRaw"
                     v-model="final_time_menu"
                     :close-on-content-click="false"
                     transition="scale-transition"
@@ -213,10 +213,19 @@
               </div>
             </div>
 
+            <div v-if="isAllNonSynopticManualRaw" class="vr-daily-raw-note" role="note">
+              <v-icon size="16">mdi-calendar-check-outline</v-icon>
+              <span>Non-synoptic manual Raw Data is displayed by reporting date. Both selected dates are included; stored midnight is a date marker, not a measurement time.</span>
+            </div>
+            <div v-else-if="isMixedManualRaw" class="vr-daily-raw-note" role="note">
+              <v-icon size="16">mdi-calendar-clock-outline</v-icon>
+              <span>Mixed manual stations: non-synoptic observations use reporting dates, while synoptic observations retain their measurement times. The chart axis shows dates for comparison.</span>
+            </div>
+
             <div class="vr-form-footer">
               <div class="vr-form-hint">
                 <v-icon color="primary" size="17">mdi-information-outline</v-icon>
-                <span>Raw, hourly, and daily reports have date-range limits; summary periods use calendar selection.</span>
+                <span>Raw Data: 15 days Automatic, 32 days Manual Synoptic, or 366 reporting dates Manual Non-synoptic. Hourly: 33 days. Daily: 366 dates. Monthly and Yearly: available history, with a 100,000-point limit.</span>
               </div>
               <v-btn
                 color="primary" depressed
@@ -308,12 +317,36 @@
               <div class="vr-report-stack">
                 <!-- Highcharts mounts onto this original chart ID. -->
                 <div class="vr-panel vr-chart-panel">
-                  <div class="vr-section-heading">
+                  <div class="vr-section-heading vr-chart-heading">
                     <div>
                       <h3>[[ i ]]</h3>
                       <p>Interactive measurement chart</p>
                     </div>
-                    <span class="vr-section-kind"><v-icon size="15">mdi-chart-line</v-icon> Chart</span>
+                    <!-- One override for all station series in this variable tab. -->
+                    <div v-if="currentSource !== 0" class="vr-aggregation-control">
+                      <label :for="'vr-aggregation-' + i">Display aggregation</label>
+                      <v-select
+                        :id="'vr-aggregation-' + i"
+                        :value="tabAggregations[i] || 'default'"
+                        :items="aggregationOptions"
+                        @change="changeTabAggregation(i, $event)"
+                        outlined dense hide-details="auto"
+                        class="vr-aggregation-select"
+                      ></v-select>
+                    </div>
+                    <span v-else class="vr-section-kind"><v-icon size="15">mdi-chart-line</v-icon> Chart</span>
+                  </div>
+                  <div v-if="currentSource !== 0" class="vr-aggregation-legend">
+                    <span v-for="series in (data[i] && data[i].series) || []"
+                          :key="series.name" class="vr-aggregation-legend-item">
+                      <strong>[[ series.name ]]</strong>
+                      <span>[[ aggregationLabel(effectiveAggregation(series, i)) ]]</span>
+                    </span>
+                    <span class="vr-aggregation-help">
+                      [[ (tabAggregations[i] || 'default') === 'default'
+                          ? 'Using each variable’s configured sampling operation.'
+                          : 'Using the selected aggregation for every station in this variable tab.' ]]
+                    </span>
                   </div>
                   <div class="vr-chart-body">
                     <div :id='i + "-chart"' style="width:100%; height:400px;"></div>
@@ -324,8 +357,8 @@
                 <div class="vr-panel vr-table-panel">
                   <div class="vr-section-heading vr-table-heading">
                     <div>
-                      <h3>Observation data</h3>
-                      <p>Sortable observations with SUM, AVG, MIN, MAX, STDDEV, and COUNT.</p>
+                      <h3>[[ currentSource === 0 ? 'Observation data' : 'Summary values' ]]</h3>
+                      <p>Sortable values with SUM, AVG, MIN, MAX, STDDEV, and COUNT.</p>
                     </div>
 
                     <!-- dowload csv btn -->
@@ -386,7 +419,9 @@
                           <td
                             v-for="header in (tableHeadersList[i] || [])"
                             :key="header.value"
+                            :class="{ 'vr-qc-cell': currentSource === 0 && header.value !== 'datetime' && item.__cells[header.value] && item.__cells[header.value].color }"
                             :style="getReportCellStyle(item.__cells[header.value], header.value)"
+                            :title="getReportCellTitle(item.__cells[header.value], header.value)"
                           >
                             <div
                               :class="[
@@ -403,6 +438,12 @@
 
                       <!-- Statistics follow the current Highcharts zoom, not only this page. -->
                       <template v-slot:body.append>
+                        <tr v-if="currentSource !== 0" class="vr-summary-heading-row">
+                          <td :colspan="(tableHeadersList[i] || []).length">
+                            Statistics of selected summary values
+                            <span>· current chart range</span>
+                          </td>
+                        </tr>
                         <tr v-for="metric in summaryMetrics" :key="'summary-' + metric" class="vr-summary-row">
                           <td class="vr-summary-label">[[ metric ]]</td>
                           <td
@@ -422,8 +463,12 @@
                         </tr>
                       </template>
                     </v-data-table>
-                    <p class="vr-statistics-note">
+                    <p class="vr-statistics-note" v-if="currentSource === 0">
                       Statistics are calculated for all observations in the current chart range, not just the visible page.
+                    </p>
+                    <p class="vr-statistics-note" v-else>
+                      These statistics describe the selected summary values within the current chart range, not every underlying raw observation.
+                      For example, MAX of daily averages means the highest daily average.
                     </p>
                   </div>
                 </div>
@@ -458,6 +503,19 @@
       request: { variables: [], stations: [] },
       stationTypeIsAutomatic: true,
       currentSource: null,
+      currentReportStationMetadata: {},
+      currentReportHasNonSynoptic: false,
+      currentReportDateFrom: '',
+      currentReportDateTo: '',
+      currentReportTimedBounds: null,
+      tabAggregations: {},
+      aggregationOptions: [
+        { text: 'Configured defaults', value: 'default' },
+        { text: 'Minimum', value: 'min' },
+        { text: 'Maximum', value: 'max' },
+        { text: 'Average', value: 'avg' },
+        { text: 'Sum', value: 'sum' },
+      ],
       allData: {},
       timezone: "{{ TIMEZONE_NAME|escapejs }}",
       hours: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
@@ -467,7 +525,9 @@
         {
           id: {{ station.id }},
           text: "{{ station.name|escapejs }} - {{ station.code|escapejs }}",
-          is_automatic: {{ station.is_automatic|yesno:"true,false" }}
+          is_automatic: {{ station.is_automatic|yesno:"true,false" }},
+          is_synoptic: {{ station.is_synoptic|yesno:"true,false" }},
+          utc_offset_minutes: "{{ station.utc_offset_minutes|default_if_none:''|escapejs }}"
         },
         {% endfor %}
       ],
@@ -485,8 +545,14 @@
         { value: 3, text: 'Monthly summary' },
         { value: 4, text: 'Yearly summary' },
       ],
-      // Limits inherited from the original Variable Report for raw/hourly/daily.
-      day_limits: [9, 33, 370],
+      // The report's initial, unconditional limits. Longer optional windows
+      // (93 days hourly / 3 years daily) are NOT enabled until a precise rule
+      // for a "smaller request" is agreed and implemented in both layers.
+      rawAutomaticDays: 15,
+      rawManualSynopticDays: 32,
+      rawManualNonSynopticDays: 366,
+      hourlySummaryDays: 33,
+      dailySummaryDays: 366,
       initial_date_menu: false,
       initial_date: moment().format('YYYY-MM-DD'),
       initial_time_menu: false,
@@ -517,17 +583,47 @@
         return this.station_list.filter(station => station.is_automatic === this.stationTypeIsAutomatic);
       },
 
-      // Manual stations can use summaries, but not the raw observations source.
-      // Keep numeric source IDs unchanged for the existing report API.
+      // Raw Data is available for both manual and automatic stations.
       availableSources() {
-        return this.stationTypeIsAutomatic
-          ? this.sources
-          : this.sources.filter(item => item.value !== 0);
+        return this.sources;
+      },
+      selectedStationMetadata() {
+        const selected = new Set(this.request.stations.map(id => String(id)));
+        return this.station_list.filter(station => selected.has(String(station.id)));
+      },
+      nonSynopticSelectedStations() {
+        return this.stationTypeIsAutomatic ? [] : this.selectedStationMetadata
+          .filter(station => !station.is_synoptic);
+      },
+      isAllNonSynopticManualRaw() {
+        return this.source === 0 && !this.stationTypeIsAutomatic &&
+          this.request.stations.length > 0 &&
+          this.nonSynopticSelectedStations.length === this.request.stations.length;
+      },
+      isMixedManualRaw() {
+        return this.source === 0 && !this.stationTypeIsAutomatic &&
+          this.nonSynopticSelectedStations.length > 0 &&
+          !this.isAllNonSynopticManualRaw;
+      },
+      // Apply the strictest station classification present in a multi-station
+      // Raw Data request. Normal UI mode does not mix automatic and manual,
+      // but this also remains safe if a stale selection does.
+      rawLimitDays() {
+        const stations = this.selectedStationMetadata;
+        if (stations.some(station => station.is_automatic)) return this.rawAutomaticDays;
+        if (stations.some(station => station.is_synoptic)) return this.rawManualSynopticDays;
+        return this.rawManualNonSynopticDays;
       },
     },
     mounted() {
       axios.defaults.xsrfHeaderName = 'X-CSRFToken';
       axios.defaults.xsrfCookieName = 'csrftoken';
+      // Direct references avoid selecting a stale Highcharts instance after
+      // users generate another report with the same DOM chart IDs.
+      this._vrReportCharts = Object.create(null);
+    },
+    beforeDestroy() {
+      this.destroyReportCharts();
     },
     methods: {
       setStationMode(isAutomatic) {
@@ -537,28 +633,81 @@
         // Keep variable selections unchanged for the next report.
         this.request.stations = [];
 
-        // Raw Data is not available for Manual stations. Moving to Hourly
-        // also reuses the existing date-reset logic for the selected source.
-        if (!isAutomatic && this.source === 0) {
-          this.source = 1;
-          this.changeSource();
-        }
+        // Do not change the selected data source; manual stations now support Raw Data.
       },
 
-      getParams() {
-        const start = this.formatDatetimeForRequest(
-          moment(`${this.initial_date} ${this.initial_time}`).tz(this.timezone, true)
-        );
-        const end = this.formatDatetimeForRequest(
-          moment(`${this.final_date} ${this.final_time}`).tz(this.timezone, true)
-        );
-        // Preserve the backend's expected bracketed comma-separated ID arrays.
+      // SURFACE station offsets are minutes east of UTC. Non-synoptic manual
+      // observations represent station-local days rather than time-of-day readings.
+      stationOffsetMinutes(station) {
+        const raw = station && station.utc_offset_minutes;
+        if (raw !== '' && raw !== null && raw !== undefined &&
+            Number.isFinite(Number(raw))) return Number(raw);
+        return moment.tz(this.initial_date, 'YYYY-MM-DD', this.timezone).utcOffset();
+      },
+      requestTiming() {
+        const startLocal = moment(`${this.initial_date} ${this.initial_time}`)
+          .tz(this.timezone, true);
+        const endLocal = moment(`${this.final_date} ${this.final_time}`)
+          .tz(this.timezone, true);
+        const startTimed = startLocal.clone().utc();
+        const endTimed = endLocal.clone().utc();
+        if (this.source !== 0) {
+          // Calendar summary dates must stay in the selected local calendar:
+          // converting to UTC before formatting can shift the day near midnight.
+          return {
+            start: this.formatDatetimeForRequest(startLocal.clone()),
+            end: this.formatDatetimeForRequest(endLocal.clone()),
+            timedStartMs: startTimed.valueOf(),
+            timedEndMs: endTimed.valueOf(),
+          };
+        }
+
+        const stations = this.selectedStationMetadata;
+        const nonSynoptic = stations.filter(station => !station.is_automatic && !station.is_synoptic);
+        if (!nonSynoptic.length) {
+          return {
+            start: startTimed.format('YYYY-MM-DDTHH:mm:ss[Z]'),
+            end: endTimed.format('YYYY-MM-DDTHH:mm:ss[Z]'),
+            timedStartMs: startTimed.valueOf(),
+            timedEndMs: endTimed.valueOf(),
+          };
+        }
+
+        // A single API query covers all selected station-local date windows.
+        // After retrieval, we filter per station, preventing widened query
+        // bounds from adding observations outside the requested period.
+        const starts = nonSynoptic.map(station => moment.utc(this.initial_date + 'T00:00:00Z')
+          .subtract(this.stationOffsetMinutes(station), 'minutes').valueOf());
+        const ends = nonSynoptic.map(station => moment.utc(this.final_date + 'T00:00:00Z')
+          .add(1, 'day').subtract(this.stationOffsetMinutes(station), 'minutes')
+          .subtract(1, 'second').valueOf());
+        if (stations.some(station => station.is_automatic || station.is_synoptic)) {
+          starts.push(startTimed.valueOf());
+          ends.push(endTimed.valueOf());
+        }
+        return {
+          start: moment.utc(Math.min(...starts)).format('YYYY-MM-DDTHH:mm:ss[Z]'),
+          end: moment.utc(Math.max(...ends)).format('YYYY-MM-DDTHH:mm:ss[Z]'),
+          timedStartMs: startTimed.valueOf(),
+          timedEndMs: endTimed.valueOf(),
+        };
+      },
+      getParams(timing) {
+        const range = timing || this.requestTiming();
+        // Preserve the JSON-array query format expected by variable_report_data.
         const params = new URLSearchParams();
         params.set('variable_ids', `[${this.request.variables.join(',')}]`);
         params.set('station_ids', `[${this.request.stations.join(',')}]`);
-        params.set('initial_datetime', start);
-        params.set('final_datetime', end);
+        params.set('initial_datetime', range.start);
+        params.set('final_datetime', range.end);
         params.set('source', String(this.source));
+        if (this.source === 0) {
+          // These are the user's logical reporting dates. The actual SQL
+          // range may be wider when selected stations have UTC offsets;
+          // the backend validates the logical range separately.
+          params.set('report_start_date', this.initial_date);
+          params.set('report_end_date', this.final_date);
+        }
         return '?' + params.toString();
       },
 
@@ -574,109 +723,260 @@
         return datetime.format('YYYY-MM-DD');
       },
 
+      destroyReportCharts() {
+        if (!this._vrReportCharts) return;
+        Object.keys(this._vrReportCharts).forEach(tab => {
+          const chart = this._vrReportCharts[tab];
+          if (chart && typeof chart.destroy === 'function') chart.destroy();
+        });
+        this._vrReportCharts = Object.create(null);
+      },
+      // Preserve station-specific display rules even if the user edits the
+      // controls without regenerating an existing report.
+      reportStation(stationId) {
+        return this.currentReportStationMetadata[String(stationId)] || null;
+      },
+      reportStationIsNonSynoptic(stationId) {
+        const station = this.reportStation(stationId);
+        return !!(station && !station.is_automatic && !station.is_synoptic);
+      },
+      filterAndFormatPoint(point, series) {
+        const stationId = series.custom && series.custom.stationId;
+        const record = Object.assign({}, point);
+        const raw = this.currentSource === 0;
+        if (raw && this.reportStationIsNonSynoptic(stationId)) {
+          // Translate the stored UTC instant to the station's reporting date,
+          // then position it at UTC midnight for a date-only chart axis.
+          const date = moment.utc(record.x)
+            .utcOffset(this.stationOffsetMinutes(this.reportStation(stationId)))
+            .format('YYYY-MM-DD');
+          if (date < this.currentReportDateFrom || date > this.currentReportDateTo) return null;
+          record.x = moment.utc(date, 'YYYY-MM-DD', true).valueOf();
+          record.xFormated = date;
+          record.custom = Object.assign({}, record.custom || {}, { displayTimestamp: date });
+        } else if (raw) {
+          // Synoptic/automatic readings still have real observation times.
+          const bounds = this.currentReportTimedBounds;
+          if (bounds && (record.x < bounds.start || record.x > bounds.end)) return null;
+          const display = moment.utc(record.x).tz(this.timezone).format('YYYY-MM-DD HH:mm');
+          record.xFormated = display;
+          record.custom = Object.assign({}, record.custom || {}, { displayTimestamp: display });
+        } else {
+          record.xFormated = this.formatDatetimeForDataTable(
+            [2, 3, 4].includes(this.currentSource)
+              ? moment.utc(record.x).tz(this.timezone, true)
+              : moment.utc(record.x).tz(this.timezone)
+          );
+        }
+        return record;
+      },
+      aggregationLabel(aggregation) {
+        return ({ min: 'Minimum', max: 'Maximum', avg: 'Average', sum: 'Sum' })[aggregation] || 'Average';
+      },
+      effectiveAggregation(series, tab) {
+        const choice = this.tabAggregations[tab] || 'default';
+        return choice !== 'default' ? choice :
+          ((series.custom && series.custom.defaultAggregation) || 'avg');
+      },
+      chartSeriesLabel(series, tab) {
+        return this.currentSource === 0 ? series.name :
+          series.name + ' · ' + this.aggregationLabel(this.effectiveAggregation(series, tab));
+      },
+      refreshTabTableForZoom(tab, userMin, userMax) {
+        if (!this.data[tab]) return;
+        const data = JSON.parse(JSON.stringify(this.data[tab]));
+        if (userMin != null && userMax != null &&
+            Number.isFinite(userMin) && Number.isFinite(userMax)) {
+          data.series.forEach(series => {
+            series.data = series.data.filter(point => point.x >= userMin && point.x <= userMax);
+          });
+        }
+        this.$set(this.filteredData, tab, data);
+        this.createTable(tab);
+      },
+      changeTabAggregation(tab, choice) {
+        if (this.currentSource === 0 || !this.data[tab] || !this.allData[tab]) return;
+        if (!['default', 'min', 'max', 'avg', 'sum'].includes(choice)) return;
+        this.$set(this.tabAggregations, tab, choice);
+
+        this.data[tab].series.forEach((series, index) => {
+          const original = this.allData[tab].series[index];
+          const aggregation = this.effectiveAggregation(original, tab);
+          series.data = original.data.map(point => {
+            const updated = Object.assign({}, point);
+            if (choice === 'default') {
+              updated.y = point.y;
+            } else {
+              const values = point.custom && point.custom.aggregationValues;
+              const value = values ? values[aggregation] : null;
+              updated.y = value == null || value === '' || !Number.isFinite(Number(value))
+                ? null : Number(value);
+            }
+            return updated;
+          });
+        });
+        // Keep a direct chart reference: a global ID search may select an older chart.
+        const chart = this._vrReportCharts && this._vrReportCharts[tab];
+        if (chart) {
+          chart.series.forEach((chartSeries, index) => {
+            const series = this.data[tab].series[index];
+            if (!series) return;
+            chartSeries.update({ name: this.chartSeriesLabel(series, tab) }, false);
+            chartSeries.setData(series.data, false, false, false);
+          });
+          chart.redraw(false);
+        }
+        const extremes = chart && chart.xAxis[0] && chart.xAxis[0].getExtremes();
+        this.refreshTabTableForZoom(tab,
+          extremes ? extremes.userMin : null,
+          extremes ? extremes.userMax : null);
+      },
       async fetchData() {
         if (this.loading || this.rendering || !this.request.variables.length || !this.request.stations.length) return;
-
-        // Guard the API request too: hiding Raw Data in a dropdown does not
-        // prevent a stale or programmatically assigned source value.
-        if (!this.stationTypeIsAutomatic && this.source === 0) {
-          this.error_message = 'Raw Data reports are not available for Manual stations. Select a summary source.';
-          this.error = true;
-          return;
-        }
-
-        const startDate = new Date(this.initial_date);
-        const endDate = new Date(this.final_date);
-        const days = (endDate.getTime() - startDate.getTime()) / 86400000;
-        const dayLimit = this.day_limits[this.source];
-
-        if (!Number.isFinite(days) || days < 0) {
+        // Calendar ranges use UTC parsing so browser timezone/DST cannot
+        // accidentally change the number of reporting dates selected.
+        const dateFormat = this.source === 3 ? 'YYYY-MM' :
+          (this.source === 4 ? 'YYYY-MM' : 'YYYY-MM-DD');
+        const from = moment.utc(this.initial_date, dateFormat, true);
+        const to = moment.utc(this.final_date, dateFormat, true);
+        if (!from.isValid() || !to.isValid() || to.isBefore(from)) {
           this.error_message = 'Please select a valid reporting period with the end date on or after the start date.';
           this.error = true;
           return;
         }
-        if (dayLimit != null && days > dayLimit) {
-          this.error_message = `The maximum number of days for a ${this.sources[this.source].text.toLowerCase()} report is ${dayLimit}.`;
+        const inclusiveDates = to.diff(from, 'days') + 1;
+        const timing = this.requestTiming();
+        const exactDays = (timing.timedEndMs - timing.timedStartMs) / 86400000;
+        // The raw/hourly time pickers may put the end time before the start
+        // time even when both calendar dates are equal. The exception is
+        // purely non-synoptic Raw Data, where the pickers are hidden and the
+        // calendar dates alone define the reporting period.
+        if ((this.source === 1 || (this.source === 0 && !this.isAllNonSynopticManualRaw)) &&
+            (!Number.isFinite(exactDays) || exactDays < 0)) {
+          this.error_message = 'The final time cannot be earlier than the initial time.';
           this.error = true;
           return;
         }
 
+        if (this.source === 0) {
+          const maxDays = this.rawLimitDays;
+          const hasNonSynoptic = this.selectedStationMetadata.some(station =>
+            !station.is_automatic && !station.is_synoptic);
+
+          // Non-synoptic readings represent full reporting dates, including
+          // both ends. In a mixed Manual request, use the stricter Synoptic
+          // limit; use the same inclusive date rule for the combined chart.
+          const rangeDays = hasNonSynoptic ? inclusiveDates : exactDays;
+          if (rangeDays > maxDays) {
+            const kind = this.selectedStationMetadata.some(station => station.is_automatic)
+              ? 'Automatic' : (this.selectedStationMetadata.some(station => station.is_synoptic)
+                ? 'Manual Synoptic' : 'Manual Non-synoptic');
+            this.error_message = `The Raw Data limit for ${kind} stations is ${maxDays} days` +
+              (hasNonSynoptic ? ' (including both reporting dates).' : '.');
+            this.error = true;
+            return;
+          }
+        } else if (this.source === 1 && exactDays > this.hourlySummaryDays) {
+          this.error_message = `Hourly Summary supports up to ${this.hourlySummaryDays} days.`;
+          this.error = true;
+          return;
+        } else if (this.source === 2 && inclusiveDates > this.dailySummaryDays) {
+          this.error_message = `Daily Summary supports up to ${this.dailySummaryDays} reporting dates, inclusive.`;
+          this.error = true;
+          return;
+        }
+        // Monthly and Yearly Summary have no date-span restriction. The
+        // backend limits responses to 100,000 observation points.
         this.loading = true;
         this.error = false;
         this.no_data = false;
+        this.destroyReportCharts();
         this.tabs = [];
         this.tab = null;
+        this.tabAggregations = {};
         this.tableItemsList = {};
         this.tableHeadersList = {};
         this.displayTableItemsList = {};
         this.summaries = {};
+        // Capture the metadata and date filters for this particular report.
+        const selectedStations = this.selectedStationMetadata;
+        this.currentReportStationMetadata = Object.fromEntries(
+          selectedStations.map(station => [String(station.id), station]));
+        this.currentReportHasNonSynoptic = this.source === 0 && selectedStations
+          .some(station => !station.is_automatic && !station.is_synoptic);
+        this.currentReportDateFrom = this.initial_date;
+        this.currentReportDateTo = this.final_date;
+        this.currentReportTimedBounds = { start: timing.timedStartMs, end: timing.timedEndMs };
 
         try {
           const response = await axios.get(
-            document.getElementById('data-url').value + this.getParams()
+            document.getElementById('data-url').value + this.getParams(timing)
           );
+          this.currentSource = this.source;
           this.data = response.data || {};
           this.tabs = Object.keys(this.data).sort();
-          this.currentSource = this.source;
-
           if (!this.tabs.length) {
             this.no_data = true;
             return;
           }
-
           Highcharts.setOptions({
-            time: { timezone: [2, 3, 4].includes(this.source) ? 'UTC' : this.timezone },
+            time: { timezone: this.currentReportHasNonSynoptic || [2, 3, 4].includes(this.currentSource) ? 'UTC' : this.timezone },
           });
 
+          // Preformat the API data once. Keep the original selections for reset.
           this.tabs.forEach(tab => {
             (this.data[tab].series || []).forEach(series => {
               series.turboThreshold = 0;
-              (series.data || []).forEach(point => {
-                point.xFormated = this.formatDatetimeForDataTable(
-                  [2, 3, 4].includes(this.source)
-                    ? moment.utc(point.x).tz(this.timezone, true)
-                    : moment.utc(point.x).tz(this.timezone)
-                );
-              });
+              if (this.currentSource === 0) {
+                // In mixed station charts, show each point's own correctly
+                // formatted local timestamp rather than the shared UTC axis time.
+                series.tooltip = Object.assign({}, series.tooltip || {}, {
+                  headerFormat: '<span style="font-size:10px">{point.custom.displayTimestamp}</span><br/>',
+                });
+              }
+              series.data = (series.data || [])
+                .map(point => this.filterAndFormatPoint(point, series))
+                .filter(point => point !== null);
             });
           });
-
-          // Keep the full, formatted dataset for reset-on-zoom.
           this.allData = JSON.parse(JSON.stringify(this.data));
-          this.filteredData = JSON.parse(JSON.stringify(this.allData));
+          this.filteredData = JSON.parse(JSON.stringify(this.data));
           this.createTables();
 
           this.loading = false;
           this.rendering = true;
-          // Wait for v-tab-item chart divs to be mounted before initializing Highcharts.
           await this.$nextTick();
           await new Promise(resolve => window.requestAnimationFrame(resolve));
-
           this.tabs.forEach(tab => {
             const options = this.data[tab];
             const xAxis = Object.assign({}, options.xAxis || {});
             xAxis.events = Object.assign({}, xAxis.events || {}, {
               afterSetExtremes: event => {
-                const current = JSON.parse(JSON.stringify(this.allData[tab]));
-                if (Number.isFinite(event.userMin) && Number.isFinite(event.userMax)) {
-                  current.series = current.series.map(series => ({
-                    ...series,
-                    data: series.data.filter(point => point.x >= event.userMin && point.x <= event.userMax),
-                  }));
-                }
-                this.$set(this.filteredData, tab, current);
-                this.createTable(tab);
+                this.refreshTabTableForZoom(tab, event.userMin, event.userMax);
               },
             });
-            options.xAxis = xAxis;
-            options.xAxis.type = 'datetime';
-            if (this.source === 4) options.xAxis.labels = Object.assign({}, options.xAxis.labels || {}, { format: '{value:%Y}' });
-            Highcharts.chart(tab + '-chart', options);
+            xAxis.type = 'datetime';
+            if (this.currentSource === 4) {
+              xAxis.labels = Object.assign({}, xAxis.labels || {}, { format: '{value:%Y}' });
+            } else if (this.currentReportHasNonSynoptic) {
+              xAxis.labels = Object.assign({}, xAxis.labels || {}, { format: '{value:%Y-%m-%d}' });
+              xAxis.title = { text: 'Reporting date' };
+            }
+            const chartOptions = Object.assign({}, options, {
+              xAxis: xAxis,
+              series: options.series.map(series => Object.assign({}, series, {
+                name: this.chartSeriesLabel(series, tab),
+              })),
+            });
+            this._vrReportCharts[tab] = Highcharts.chart(tab + '-chart', chartOptions);
           });
         } catch (err) {
           console.error('Variable Report failed:', err);
-          this.error_message = (err.response && err.response.data && (err.response.data.message || err.response.data.detail)) || err.message || 'Failed to generate the report.';
+          this.error_message = (err.response && err.response.data &&
+            (err.response.data.message || err.response.data.detail)) ||
+            err.message || 'Failed to generate the report.';
           this.error = true;
+          this.destroyReportCharts();
           this.tabs = [];
         } finally {
           this.loading = false;
@@ -709,7 +1009,7 @@
         const rowByDatetime = new Map();
         const headers = [{
           value: 'datetime',
-          text: this.source === 3 || this.source === 4 ? 'REFERENCE' : 'DATE',
+          text: this.currentSource === 3 || this.currentSource === 4 ? 'REFERENCE' : 'DATE',
           sortable: true,
         }];
 
@@ -719,7 +1019,7 @@
           const field = 'measurement_' + index;
           headers.push({
             value: field,
-            text: series.name + (series.unit ? ' (' + series.unit + ')' : ''),
+            text: series.name + (this.currentSource === 0 ? '' : ' — ' + this.aggregationLabel(this.effectiveAggregation(series, tab))) + (series.unit ? ' (' + series.unit + ')' : ''),
             sortable: true,
           });
 
@@ -732,7 +1032,10 @@
               rows.push(row);
             }
             row[field] = { value: point.y };
-            if (this.source === 0 && point.flag_color) row[field].color = point.flag_color;
+            if (this.currentSource === 0) {
+              row[field].color = point.flag_color || null;
+              row[field].qualityFlag = point.quality_flag || null;
+            }
           });
         });
         rows.sort((a, b) => String(a.datetime.value).localeCompare(String(b.datetime.value)));
@@ -754,22 +1057,41 @@
         this.$set(this.displayTableItemsList, tab, displayRows);
       },
 
-      getReportCellStyle(cell, column) {
-        return this.currentSource === 0 && column !== 'datetime' && cell && cell.color
-          ? { backgroundColor: cell.color } : {};
+      // Tint from the backend's QualityFlag.color. Never assume Missing is
+      // gray: SURFACE deployments can configure it as purple or any other color.
+      softQcBackground(color) {
+        const value = String(color || '').trim();
+        if (!value) return '';
+        const match = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (match) {
+          let hex = match[1];
+          if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+          const channels = [0, 2, 4].map(offset =>
+            Math.round(255 + (parseInt(hex.slice(offset, offset + 2), 16) - 255) * 0.13));
+          return `rgb(${channels.join(', ')})`;
+        }
+        return `color-mix(in srgb, ${value} 13%, white)`;
       },
-
+      getReportCellStyle(cell, column) {
+        if (this.currentSource !== 0 || column === 'datetime' || !cell || !cell.color) return {};
+        return {
+          backgroundColor: this.softQcBackground(cell.color),
+          boxShadow: 'inset 4px 0 0 ' + cell.color,
+        };
+      },
+      getReportCellTitle(cell, column) {
+        if (this.currentSource !== 0 || column === 'datetime' || !cell) return '';
+        return cell.qualityFlag ? 'Quality control: ' + cell.qualityFlag : '';
+      },
       reportValueClass(tab, field, cell) {
-        if (field === 'datetime' || !cell || cell.value === null || cell.value === undefined ||
+        if (field === 'datetime' || !cell || cell.value == null ||
             cell.value === '' || !Number.isFinite(Number(cell.value))) return '';
+        // Never treat the missing sentinel as an extreme; leave it readable.
+        if (this.currentSource === 0 && Number(cell.value) === -99.9) return 'vr-missing-value';
         const stats = (this.summaries[tab] || {})[field];
         if (!stats) return '';
         if (stats.MAX && stats.MAX.value != null && Number(cell.value) === Number(stats.MAX.value)) return 'max-value';
         if (stats.MIN && stats.MIN.value != null && Number(cell.value) === Number(stats.MIN.value)) return 'min-value';
-        if(Number(cell.value) == -99.9) {
-          console.log(cell);
-          return 'white_text';
-        }
         return '';
       },
 
@@ -942,7 +1264,10 @@
   .vr-page .vr-report-vtable .vr-date-cell { font-weight: 600; color: #495460; }
   .vr-page .vr-report-vtable .min-value { color: #2563eb; font-weight: 700; }
   .vr-page .vr-report-vtable .max-value { color: #d32f2f; font-weight: 700; }
-  .vr-page .vr-report-vtable .white_text { color: #fff; }
+  .vr-page .vr-report-vtable .vr-missing-value { color: #65717e; font-style: italic; }
+  .vr-page .vr-report-vtable tbody td.vr-qc-cell { padding-left: 16px !important; }
+  .vr-page .vr-report-vtable tbody .vr-summary-heading-row td { padding: 11px 13px !important; border: 1px solid #e2e8ef !important; border-top: 2px solid #d8dfe6 !important; background: #f3f6fa !important; color: #384657; font-weight: 700; font-size: 12px; }
+  .vr-page .vr-report-vtable tbody .vr-summary-heading-row span { color: #7c8996; font-weight: 400; margin-left: 5px; }
   .vr-page .vr-report-vtable tbody .vr-summary-row td { background: #fafbfc; border: 1px solid #e5e9ed !important; padding: 10px 12px !important; height: auto; }
   .vr-page .vr-report-vtable tbody .vr-summary-row:first-of-type td { border-top: 2px solid #d8dfe6 !important; }
   .vr-page .vr-report-vtable tbody .vr-summary-row .vr-summary-label { color: #576370; font-weight: 700; font-size: 11.5px; }
@@ -957,7 +1282,7 @@
   .vr-page .vr-legend-items { display: flex; align-items: center; flex-wrap: wrap; column-gap: 18px; row-gap: 9px; }
   .vr-page .vr-legend-entry { font-size: 11.5px; color: #687584; display: inline-flex; align-items: center; gap: 6px; }
   .vr-page .vr-extreme-sample { font-weight: 700; font-size: 13px; min-width: 16px; }
-  .vr-page .vr-status-dot { display: inline-block; height: 10px; width: 10px; border-radius: 3px; border: 1px solid rgba(0,0,0,.08); }
+  .vr-page .vr-status-dot { display: inline-block; height: 15px; width: 5px; border-radius: 3px; border: 0; }
   .vr-page .good-quality { background-color: {{ quality_flag_colors.Good }}; }
   .vr-page .bad-quality { background-color: {{ quality_flag_colors.Bad }}; }
   .vr-page .suspicious { background-color: {{ quality_flag_colors.Suspicious }}; }
@@ -1008,6 +1333,149 @@
     .vr-page .vr-table-scroll { padding: 13px 10px; }
     .vr-page .vr-tabs-frame { padding: 0; }
   }
+  /* Lightweight, group-wide summary aggregation selector. Raw Data has no selector. */
+  .vr-page .vr-chart-heading { align-items: center; }
+  .vr-page .vr-aggregation-control { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+  .vr-page .vr-aggregation-control label { color: #647080; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .vr-page .vr-aggregation-select { width: 215px; max-width: 100%; flex: 0 1 215px; }
+  .vr-page .vr-aggregation-select .v-input__slot { margin-bottom: 0 !important; }
+  .vr-page .vr-aggregation-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 10px; padding-bottom: 11px; border-bottom: 1px solid #eef0f2; }
+  .vr-page .vr-aggregation-legend-item { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e6eaf0; border-radius: 6px; padding: 4px 8px; background: #f9fafb; color: #374151; font-size: 11px; }
+  .vr-page .vr-aggregation-legend-item span { color: #1f60a7; font-weight: 600; }
+  .vr-page .vr-aggregation-help { color: #7a8490; font-size: 11px; }
+
+  /* ==============================================================
+     Visual hierarchy: give the three major areas distinct identities.
+     This is intentionally styling-only: report data, chart rendering,
+     aggregation controls, and exports are unaffected.
+     ============================================================== */
+
+  /* Stronger card boundaries against the predominantly white page. */
+  .vr-page .vr-panel {
+    border-color: #d9e0e5;
+    box-shadow: 0 3px 14px rgba(37, 48, 59, .045);
+  }
+
+  /* 1. Report setup: a cool-neutral header, not a colored form body. */
+  .vr-page .vr-filters {
+    background: #fff;
+    border-color: #dce2e7;
+  }
+  .vr-page .vr-filters .vr-panel-heading {
+    margin: -22px -24px 21px;
+    padding: 17px 24px 16px;
+    background: #f3f5f7;
+    /* border-top: 3px solid #6b7c8c; */
+    border-bottom: 1px solid #e1e6ea;
+    border-radius: 10px 10px 0 0;
+  }
+  .vr-page .vr-filters .vr-panel-icon {
+    background: #fff;
+    border-color: #dce3e8;
+  }
+
+  /* Make the report results a clearly separate workspace. */
+  .vr-page .vr-results {
+    padding: 20px 21px 24px;
+    background: #f6f7f9;
+    border: 1px solid #e4e8ed;
+    border-radius: 14px;
+  }
+  .vr-page .vr-results-header {
+    padding: 0 2px;
+    margin-bottom: 18px;
+  }
+  .vr-page .vr-tabs-frame {
+    background: #fff;
+    border-color: #dce2e7;
+    box-shadow: 0 1px 3px rgba(37, 48, 59, .025);
+  }
+  .vr-page .vr-results .vr-tabs-content {
+    background: transparent !important;
+  }
+  .vr-page .vr-report-stack {
+    gap: 24px;
+    padding-top: 22px;
+  }
+
+  /* 2. Chart: muted teal header. Keep chart plotting area white. */
+  .vr-page .vr-chart-panel {
+    padding: 0;
+    background: #fff;
+    border-color: #d6e4df;
+  }
+  .vr-page .vr-chart-panel .vr-chart-heading {
+    padding: 18px 22px 16px;
+    margin: 0;
+    /* border-top: 3px solid #29836c; */
+    border-bottom: 1px solid #dceae4;
+    border-radius: 10px 10px 0 0;
+    background: #f1f7f4;
+  }
+  .vr-page .vr-chart-panel .vr-aggregation-legend {
+    padding: 12px 22px;
+    background: #fafcfb;
+    border-bottom-color: #e5eee9;
+  }
+  .vr-page .vr-chart-panel .vr-chart-body {
+    padding: 18px 22px 15px;
+    background: #fff;
+  }
+
+  /* 3. Table: quiet violet-gray header, distinct from chart section. */
+  .vr-page .vr-table-panel {
+    border-color: #e0dce9;
+    background: #fff;
+  }
+  .vr-page .vr-table-panel .vr-table-heading {
+    padding: 18px 22px 16px;
+    background: #f7f5fa;
+    /* border-top: 3px solid #786f92; */
+    border-bottom: 1px solid #e9e4ef;
+  }
+  .vr-page .vr-table-panel .vr-legend-top {
+    background: #fcfbfd;
+  }
+  .vr-page .vr-table-panel .vr-table-scroll {
+    background: #fff;
+  }
+
+  /* Narrow layouts retain the color separation without excess padding. */
+  @media (max-width: 680px) {
+    .vr-page .vr-filters .vr-panel-heading {
+      margin: -16px -15px 19px;
+      padding: 15px 15px 13px;
+    }
+    .vr-page .vr-results {
+      padding: 14px 12px 16px;
+    }
+    .vr-page .vr-report-stack {
+      gap: 18px;
+      padding-top: 17px;
+    }
+    .vr-page .vr-chart-panel { padding: 0; }
+    .vr-page .vr-chart-panel .vr-chart-heading,
+    .vr-page .vr-table-panel .vr-table-heading {
+      padding: 14px 13px 13px;
+    }
+    .vr-page .vr-chart-panel .vr-aggregation-legend {
+      padding: 11px 13px;
+    }
+    .vr-page .vr-chart-panel .vr-chart-body {
+      padding: 13px 9px 11px;
+    }
+  }
+
+
+  /* Multi-station Variable Report: date-only non-synoptic raw reporting hint. */
+  .vr-page .vr-daily-raw-note {
+    display: flex; align-items: flex-start; gap: 9px;
+    background: #f8faf9; border: 1px solid #dde8e2;
+    color: #536559; border-radius: 8px; padding: 11px 13px;
+    font-size: 12px; margin-top: 16px;
+  }
+  .vr-page .vr-daily-raw-note .v-icon { color: #37836b; margin-top: 1px; }
+
 </style>
 
 {% endblock %}

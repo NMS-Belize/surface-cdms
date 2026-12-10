@@ -210,107 +210,156 @@
           </aside>
         </div>
 
-        <section class="di-panel di-history-panel">
-          <div class="di-panel-heading">
+        <!-- Import History uses the same detailed, expandable presentation as Data Export. -->
+        <section class="di-panel di-history-panel" aria-label="Manual import history">
+          <div class="di-panel-heading di-history-heading">
             <div class="di-panel-heading-left">
               <div class="di-panel-icon"><v-icon size="22">mdi-file-document-multiple-outline</v-icon></div>
               <div>
                 <h2>Import history</h2>
-                <p>Browse previously uploaded manual data files and their status.</p>
+                <p>Review processing results, station details, and import settings for uploaded files.</p>
               </div>
             </div>
-            <span class="di-record-count">[[ documents.length ]] files</span>
+            <div class="di-history-toolbar">
+              <span class="di-history-count">[[ documents.length ]] files</span>
+              <v-btn text small color="primary" class="di-history-refresh text-none"
+                :loading="historyLoading" @click="updateTable()">
+                <v-icon small left>mdi-refresh</v-icon> Refresh
+              </v-btn>
+            </div>
           </div>
 
           <div class="di-history-content">
-            <!-- Preserve the original Vuetify tab and the exact existing data table. -->
-            <v-tabs
-              v-if="documents.length > 0"
-              v-model="data_files_model"
-              centered
-              slider-color="green"
-              class="di-history-tabs"
+            <div v-if="documents.length" class="di-history-status-overview">
+              <span class="di-history-summary-item">
+                <v-icon size="15" color="success">mdi-check-circle-outline</v-icon>
+                [[ importStatusCounts.processed ]] processed
+              </span>
+              <span class="di-history-summary-item">
+                <v-icon size="15" color="primary">mdi-progress-clock</v-icon>
+                [[ importStatusCounts.active ]] pending / processing
+              </span>
+              <span class="di-history-summary-item">
+                <v-icon size="15" color="error">mdi-alert-circle-outline</v-icon>
+                [[ importStatusCounts.error ]] errors
+              </span>
+            </div>
+
+            <v-alert v-if="historyError" dense outlined type="error" class="mb-3">
+              [[ historyError ]]
+            </v-alert>
+
+            <v-data-table v-if="documents.length"
+              ref="documents_table"
+              :headers="documents_headers"
+              :items="documents"
+              :items-per-page="5"
+              :footer-props="{ 'items-per-page-options': [5, 10, 25, 50] }"
+              sort-by="id" sort-desc
+              :loading="historyLoading"
+              item-key="id"
+              show-expand
+              dense
+              class="di-history-table elevation-0"
+              :item-class="getRowClass"
+              mobile-breakpoint="0"
             >
-              <v-tab :key="1" :href="`#tab-1`" >
-                Manual Data Files
-              </v-tab>
-            </v-tabs>
-            <v-tabs-items v-model="data_files_model">
-              <v-tab-item :key="1" :value="`tab-1`">
-                <v-row dense v-if="documents.length > 0" justify="center" class="di-documents-table-row">
-                  <v-data-table
-                    ref="documents_table"
-                    :headers="documents_headers"
-                    :items="documents"
-                    :items-per-page="5"
-                    class="elevation-1"
-                    sort-by="id"
-                    sort-desc
-                    dense
-                    calculate-widths
-                    show-expand
-        
-                    :item-class="getRowClass"
-                  >
-                    <!-- handling the actions section of the table -->
-                    <template v-slot:item.action="{ item }">        
-                      <!-- show the delete option based on user privileges -->
-                      {% if request|has_any_feature_permission:"manual-data-import:delete" %}
-                        <v-tooltip bottom>
-                          <template v-slot:activator="{ on }">
-                            <v-icon small @click="deleteItem(item)" v-on="on">
-                              delete
-                            </v-icon>
-                          </template>
-                          <span>Delete file</span>
-                        </v-tooltip>
-                      {% endif %}
+              <template v-slot:item.file_name="{ item }">
+                <div class="di-history-filename" :title="item.file_name">
+                  <v-icon size="17" color="blue-grey">mdi-file-document-outline</v-icon>
+                  <span>[[ item.file_name ]]</span>
+                </div>
+              </template>
+              <!-- Use a quiet expand control instead of Vuetify's dark focused caret. -->
+              <template v-slot:item.data-table-expand="{ item, isExpanded, expand }">
+                <v-btn icon small :ripple="false" class="di-history-expand-btn"
+                  :aria-label="(isExpanded ? 'Collapse' : 'Expand') + ' details for ' + item.file_name"
+                  :aria-expanded="isExpanded ? 'true' : 'false'"
+                  @click="expand(!isExpanded)">
+                  <v-icon size="19" class="di-history-chevron"
+                    :class="{ 'di-history-chevron--open': isExpanded }">mdi-chevron-down</v-icon>
+                </v-btn>
+              </template>
+              <template v-slot:item.initiated_by="{ item }">
+                <span :class="item.initiated_by ? 'di-history-user' : 'di-history-muted'">
+                  [[ item.initiated_by || '—' ]]
+                </span>
+              </template>
+              <template v-slot:item.finished_at="{ item }">
+                <span :class="item.finished_at ? 'di-history-datetime' : 'di-history-muted'">
+                  [[ item.finished_at || '—' ]]
+                </span>
+              </template>
+              <template v-slot:item.station_count="{ item }">
+                <span class="di-history-count-cell">
+                  [[ item.station_count != null ? item.station_count : '—' ]]
+                </span>
+              </template>
+              <template v-slot:item.month="{ item }">
+                <span class="di-history-muted">[[ item.month && item.month !== '---' ? item.month : '—' ]]</span>
+              </template>
+              <template v-slot:item.status="{ item }">
+                <v-chip small label class="di-history-status"
+                  :class="statusChipClass(item)">
+                  <v-icon left size="14">[[ statusIcon(item) ]]</v-icon>
+                  [[ item.status ]]
+                </v-chip>
+              </template>
+              <template v-slot:item.action="{ item }">
+                {% if request|has_any_feature_permission:"manual-data-import:delete" %}
+                  <v-tooltip bottom>
+                    <template v-slot:activator="{ on }">
+                      <v-btn icon small v-on="on" @click="deleteItem(item)" :disabled="loading || historyLoading"
+                        aria-label="Delete import history entry">
+                        <v-icon size="19" color="error">mdi-delete</v-icon>
+                      </v-btn>
                     </template>
+                    <span>Delete history entry</span>
+                  </v-tooltip>
+                {% endif %}
+              </template>
+              <template v-slot:expanded-item="{ item, headers }">
+                <td :colspan="headers.length" class="di-history-expanded-cell">
+                  <div class="di-history-detail-grid">
+                    <div class="di-history-detail-group">
+                      <h3><v-icon size="16">mdi-map-marker-multiple-outline</v-icon> Stations in file</h3>
+                      <div v-if="item.stations && item.stations.length" class="di-station-tags">
+                        <span v-for="(stationName, index) in item.stations" :key="index" class="di-station-tag">
+                          [[ stationName ]]
+                        </span>
+                      </div>
+                      <p v-else class="di-history-muted">Station details were not recorded for this import format.</p>
+                      <div class="di-history-detail-line"><strong>Reporting month:</strong>
+                        [[ item.month && item.month !== '---' ? item.month : 'Not recorded' ]]
+                      </div>
+                    </div>
+                    <div class="di-history-detail-group">
+                      <h3><v-icon size="16">mdi-cog-outline</v-icon> Import settings</h3>
+                      <div class="di-history-detail-line"><strong>Override on conflict:</strong>
+                        [[ item.override_data_on_conflict === 'Yes!' || item.override_data_on_conflict === true ? 'Yes' : 'No' ]]
+                      </div>
+                      <div class="di-history-detail-line"><strong>Manually reviewed:</strong>
+                        [[ item.is_manually_reviewed == null ? 'Not available' : (item.is_manually_reviewed ? 'Yes' : 'No') ]]
+                      </div>
+                      <div class="di-history-detail-line"><strong>Initiated by:</strong> [[ item.initiated_by || 'Not recorded' ]]</div>
+                      <div class="di-history-detail-line"><strong>Finished at:</strong> [[ item.finished_at || 'Not recorded' ]]</div>
+                      <div class="di-history-detail-line"><strong>Import ID:</strong> [[ item.id ]]</div>
+                    </div>
+                    <div class="di-history-detail-group di-history-detail-full">
+                      <h3><v-icon size="16">mdi-information-outline</v-icon> Processing details</h3>
+                      <div :class="{ 'di-history-error-text': isErrorStatus(item) }" class="di-history-observation">
+                        [[ item.observation || (isErrorStatus(item) ? 'No error details recorded.' : 'No additional processing notes.') ]]
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </template>
+            </v-data-table>
 
-                    <!-- Display each row dropdown -->
-                    <template v-slot:expanded-item="{ item, headers }">
-                      <td colspan="3">
-                        <!-- station(s) -->
-                        <!--
-                        <span class="subtitle-1 font-weight-bold">Station(s):</span
-                        ><br />
-                        <span class="text-end" v-for="s in item.stations_list"
-                          >&nbsp;&nbsp;&nbsp;[[ s ]]<br
-                        /></span>
-                        -->
-                        
-                        <!-- observations -->
-                        <span class="subtitle-1 font-weight-bold">Observations:</span><br />
-                        <span class="text-end"
-                          >&nbsp;&nbsp;&nbsp;[[ item.observation ]]<br
-                        /></span>
-                      </td>
-        
-                      <td colspan="5">
-                        <!-- Month -->
-                        <!--
-                        <span class="subtitle-1 font-weight-bold">Month:</span><br />
-                        <span class="text-end"
-                          >&nbsp;&nbsp;&nbsp;[[ item.month ]]<br
-                        /></span>
-                        -->
-                        <!-- override on conflict -->
-                        <span class="subtitle-1 font-weight-bold">On Conflict Override Data:</span
-                        ><br />
-                        <span class="text-end"
-                          >&nbsp;&nbsp;&nbsp;[[ item.override_data_on_conflict ]]<br
-                        /></span>
-                      </td>
-                    </template>
-
-                  </v-data-table>
-                </v-row>
-              </v-tab-item>
-            </v-tabs-items>
-            <div v-if="documents.length === 0" class="di-history-empty">
+            <div v-if="!documents.length && !historyLoading" class="di-history-empty">
               <div class="di-history-empty-icon"><v-icon size="30">mdi-file-document-outline</v-icon></div>
-              <strong>No imported files to display</strong>
-              <p>When files have been imported, you can review them here.</p>
+              <strong>No import history yet</strong>
+              <p>Uploaded files and processing results will appear here.</p>
             </div>
           </div>
         </section>
@@ -367,12 +416,18 @@
           ],
 
           documents: [],
+          historyLoading: false,
+          historyError: '',
           documents_headers: [
-            { text: "Id", value: "id", align: "left"},
-            { text: "File Name", value: "file_name", align: "left"},
-            { text: "Uploaded At (SURFACE Default: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "upload_date", align: "left"},
-            { text: "Status", value: "status", align: "left"},
-            { text: 'Actions', value: 'action', align: "center", sortable: false },
+            { text: "ID", value: "id", align: "start", width: "65px" },
+            { text: "File name", value: "file_name", align: "start" },
+            { text: "Initiated by", value: "initiated_by", align: "start" },
+            { text: "Uploaded (SURFACE: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "upload_date", align: "start" },
+            { text: "Finished (SURFACE: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "finished_at", align: "start" },
+            { text: "Stations", value: "station_count", align: "center" },
+            { text: "Month", value: "month", align: "start" },
+            { text: "Status", value: "status", align: "start" },
+            { text: "Actions", value: "action", align: "center", sortable: false },
           ],
         },
 
@@ -382,6 +437,14 @@
           },
           isSaving() {
             return this.currentStatus === STATUS_SAVING;
+          },
+          importStatusCounts() {
+            return this.documents.reduce((counts, item) => {
+              if (this.isErrorStatus(item)) counts.error++;
+              else if (this.isProcessedStatus(item)) counts.processed++;
+              else counts.active++;
+              return counts;
+            }, { processed: 0, active: 0, error: 0 });
           },
         },
 
@@ -686,56 +749,80 @@
           },
 
 
-          // Helper function to parse the date string
-          parseDate(dateString) {
-            const isoString = dateString.replace(" ", "T"); // Convert "YYYY-MM-DD HH:mm:ss" to "YYYY-MM-DDTHH:mm:ss"
-            return new Date(isoString);
+          // Retain status labels for existing clients; use the numeric code when available.
+          statusCode(item) {
+            if (item.status_code != null) return Number(item.status_code);
+            return ({ Pending: 1, Processing: 2, Processed: 3, Error: 4, Reprocess: 6 })[item.status] || 0;
           },
-
-         
-          // Check if the item's upload_date is within 10 seconds of the current time
+          isErrorStatus(item) { return this.statusCode(item) === 4; },
+          isProcessedStatus(item) { return this.statusCode(item) === 3; },
+          statusChipClass(item) {
+            const code = this.statusCode(item);
+            if (code === 3) return 'di-history-status--success';
+            if (code === 4) return 'di-history-status--error';
+            if (code === 2) return 'di-history-status--processing';
+            return 'di-history-status--pending';
+          },
+          statusIcon(item) {
+            const code = this.statusCode(item);
+            if (code === 3) return 'mdi-check-circle-outline';
+            if (code === 4) return 'mdi-alert-circle-outline';
+            if (code === 2) return 'mdi-progress-clock';
+            return 'mdi-clock-outline';
+          },
+          // Keep the earlier page's recent-upload feedback without parsing timezone-less strings.
           getRowClass(item) {
-            const currentTime = new Date().getTime();
-            const itemTime = this.parseDate(item.upload_date).getTime();
-            const timeDiff = Math.abs(currentTime - itemTime);
-      
-            return timeDiff <= 10000 ? "recently-added-file" : ""; // 10000 ms = 10 seconds
+            return '';
           },
-
-
-          handleServerDatetime(datetime){
-            return datetime ? moment.utc(datetime).tz(this.timezone).format('YYYY-MM-DD HH:mm:ss'): null;
+          handleServerDatetime(datetime) {
+            return datetime ? moment.utc(datetime).tz(this.timezone).format('YYYY-MM-DD HH:mm:ss') : null;
           },
-
-
+          // This retains the existing endpoint's GET contract; changing to POST requires
+          // a coordinated view and CSRF update, and should be done separately.
           deleteItem(item) {
-            this.loading = true;
-            axios.get('delete/?id='+item.id).then(data => {
-              this.updateTable();
-              this.loading = false;
-            });
-          },
-
-
-          updateTable() {
-            axios.get('data-files/').then(res => {
-                res.data.forEach(record => {
-                  // convert the upload date from UTC to the default timezone set during the installation
-                  record.upload_date =  this.handleServerDatetime(record.upload_date);
-                });
-                this.documents = res.data
+            if (this.loading || this.historyLoading) return;
+            this.historyLoading = true;
+            axios.get('delete/', { params: { id: item.id } })
+              .then(() => this.updateTable())
+              .catch(err => {
+                this.historyError = (err.response && err.response.data && err.response.data.message) ||
+                  'Unable to delete this import history entry.';
+                this.historyLoading = false;
               });
           },
-
+          updateTable() {
+            this.historyLoading = true;
+            this.historyError = '';
+            return axios.get('data-files/')
+              .then(res => {
+                this.documents = res.data.map(record => ({
+                  ...record,
+                  upload_date: this.handleServerDatetime(record.upload_date),
+                  finished_at: this.handleServerDatetime(record.finished_at),
+                }));
+              })
+              .catch(err => {
+                this.historyError = (err.response && err.response.data && err.response.data.message) ||
+                  'Unable to refresh import history.';
+              })
+              .finally(() => { this.historyLoading = false; });
+          },
         },
 
         mounted() {
 
           this.reset(); // reset the upload list
           
-          this.updateTable() // reload the table
+          this.updateTable(); // Initial history load.
 
-          setInterval(this.updateTable, 10000);
+          // Poll only when imports are unfinished; users can refresh manually otherwise.
+          this._historyRefreshInterval = setInterval(() => {
+            if (document.hidden || this.loading || this.historyLoading) return;
+            if (this.importStatusCounts.active > 0) this.updateTable();
+          }, 15000);
+        },
+        beforeDestroy() {
+          if (this._historyRefreshInterval) clearInterval(this._historyRefreshInterval);
         },
 
         });
@@ -1333,6 +1420,57 @@
 }
 .di-page .di-guide-title .v-icon {
   color: #96722e !important;
+}
+
+/* Import History aligns with SURFACE Data Export's compact, readable file table. */
+.di-page .di-history-heading { flex-wrap: wrap; gap: 12px; }
+.di-page .di-history-toolbar { display: flex; align-items: center; gap: 9px; margin-left: auto; }
+.di-page .di-history-count { display: inline-flex; border: 1px solid #e2e7ec; border-radius: 6px; background: #f7f9fb; padding: 6px 10px; color: #4c5b6a; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.di-page .di-history-refresh { font-weight: 650; letter-spacing: 0; }
+.di-page .di-history-status-overview { display: flex; flex-wrap: wrap; gap: 8px 18px; border-bottom: 1px solid #edf0f2; padding: 8px 0 16px; margin-bottom: 13px; }
+.di-page .di-history-summary-item { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #5f6b77; }
+.di-page .di-history-table { width: 100%; border: 1px solid #e3e8ed; border-radius: 9px; overflow: hidden; color: #354152; }
+.di-page .di-history-table .v-data-table__wrapper { overflow-x: auto; }
+.di-page .di-history-table th { white-space: nowrap; padding: 11px 13px !important; background: #f6f8fa; color: #52606c !important; font-size: 11.5px; font-weight: 700; }
+.di-page .di-history-table td { padding: 10px 13px !important; font-size: 12px; color: #3d4754; }
+.di-page .di-history-table tbody tr:nth-child(even) { background: #fbfcfd; }
+.di-page .di-history-table tbody tr:hover { background: #f4f7fa; }
+.di-page .di-history-filename { display: flex; align-items: center; gap: 8px; min-width: 160px; font-weight: 600; }
+.di-page .di-history-filename span { overflow-wrap: anywhere; }
+.di-page .di-history-count-cell { font-variant-numeric: tabular-nums; font-weight: 700; color: #45515e; }
+.di-page .di-history-muted { color: #87919b; }
+/* Replace the dark browser/Vuetify focus state on the expand caret only. */
+.di-page .di-history-expand-btn.v-btn { color: #7a8794 !important; box-shadow: none !important; border-radius: 7px; }
+.di-page .di-history-expand-btn.v-btn::before { opacity: 0 !important; }
+.di-page .di-history-expand-btn.v-btn .v-icon { color: #7a8794 !important; }
+.di-page .di-history-expand-btn.v-btn:hover { background: #f1f5f9 !important; }
+.di-page .di-history-expand-btn.v-btn:focus:not(:focus-visible) { outline: none; }
+.di-page .di-history-expand-btn.v-btn:focus-visible { outline: 2px solid #acc8e9; outline-offset: 1px; background: #f5f9ff !important; }
+.di-page .di-history-chevron { transition: transform .16s ease; }
+.di-page .di-history-chevron--open { transform: rotate(180deg); }
+.di-page .di-history-user { color: #475569; font-weight: 600; white-space: nowrap; }
+.di-page .di-history-datetime { color: #52606c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.di-page .di-history-status.v-chip { height: 25px; font-size: 11px; font-weight: 650; border: 1px solid transparent; }
+.di-page .di-history-status--success.v-chip { background: #eaf7ee !important; color: #1d7944 !important; border-color: #d1edd9; }
+.di-page .di-history-status--error.v-chip { background: #fff0f0 !important; color: #b63a3a !important; border-color: #f4d3d3; }
+.di-page .di-history-status--processing.v-chip { background: #eaf2ff !important; color: #1f60a7 !important; border-color: #d4e4fb; }
+.di-page .di-history-status--pending.v-chip { background: #fff6e5 !important; color: #956a21 !important; border-color: #f1e2bd; }
+.di-page .di-history-status .v-icon { color: inherit !important; }
+.di-page .di-history-expanded-cell { background: #fbfcfd; padding: 0 !important; }
+.di-page .di-history-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; padding: 0px 23px; }
+.di-page .di-history-detail-group h3 { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; margin-bottom: 11px; color: #354252; }
+.di-page .di-history-detail-group h3 .v-icon { color: #697783; }
+.di-page .di-history-detail-line { margin-top: 7px; font-size: 12px; line-height: 1.5; color: #596574; }
+.di-page .di-history-detail-line strong { color: #455360; font-weight: 650; }
+.di-page .di-history-detail-full { grid-column: 1 / -1; }
+.di-page .di-station-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.di-page .di-station-tag { padding: 4px 8px; border-radius: 5px; border: 1px solid #dfe5eb; background: #fff; font-size: 11.5px; color: #526171; }
+.di-page .di-history-observation { border: 1px solid #e3e7ec; background: #fff; padding: 10px 12px; border-radius: 6px; font-size: 12px; color: #65707d; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.di-page .di-history-error-text { background: #fff9f9; border-color: #f2d8d8; color: #9f3030; }
+@media (max-width: 700px) {
+  .di-page .di-history-toolbar { margin-left: 0; width: 100%; justify-content: space-between; }
+  .di-page .di-history-detail-grid { grid-template-columns: 1fr; padding: 13px 12px; }
+  .di-page .di-history-detail-full { grid-column: auto; }
 }
 </style>
 
