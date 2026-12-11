@@ -1,445 +1,434 @@
 {% extends "base.html" %}
 {% load wx_filters %}
+{% block title %}SURFACE - Reference Stations{% endblock %}
 {% block content %}
 <div class="srf-container reference-page">
   <div id="app" v-cloak>
     <v-app class="reference-app">
-      
-        <div class="reference-shell">
+      <!-- Ensures Django issues a CSRF token even for fresh sessions. -->
+      <div class="reference-csrf" aria-hidden="true">{% csrf_token %}</div>
+      <main class="reference-workspace">
+        <header class="reference-page-heading">
+          <h1 class="srf-display-1 text-uppercase">Reference Stations</h1>
+          <p>Manage reference QC thresholds and the stations that use them.</p>
+        </header>
 
-          <!-- Page heading -->
-          <header class="reference-page-header">
-            <div>
-              <h1 class="srf-display-1 text-uppercase mb-2">Reference Station &amp; Threshold Configuration</h1>
-              <p class="reference-subtitle mb-0">Manage reference stations and configure their Range, Step, and Persist quality-control thresholds.</p>
+        <section class="reference-panel">
+          <div class="reference-section-head">
+            <span class="reference-section-icon"><v-icon size="21">mdi-map-marker-multiple-outline</v-icon></span>
+            <div class="reference-head-title">
+              <h2>Reference station directory</h2>
+              <p>Configure station details, thresholds, and assignments from one place.</p>
             </div>
-          </header>
-
-          <!-- Search and station actions -->
-          <section class="reference-panel" aria-label="Reference station management">
-            <div class="reference-panel-heading">
-              <span class="reference-section-icon reference-icon-blue"><v-icon small color="primary">mdi-map-marker-multiple-outline</v-icon></span>
-              <div>
-                <h2 class="reference-section-title">Reference stations</h2>
-                <p class="reference-section-description mb-0">Find, manage, and configure the stations used for reference-based QC.</p>
+            <span class="reference-count">[[ references.length ]] reference stations</span>
+          </div>
+          <div class="reference-toolbar">
+            <v-btn v-if="canWrite" color="primary" depressed :ripple="false" class="text-none reference-action-btn"
+              @click="openStationForm(null)">
+              <v-icon left small>mdi-plus</v-icon> Add reference station
+            </v-btn>
+            <v-text-field v-model="search" prepend-inner-icon="mdi-magnify"
+              placeholder="Search name or station code" label="Search stations"
+              outlined dense clearable hide-details class="reference-search"></v-text-field>
+          </div>
+          <v-alert v-if="directoryError" type="error" outlined dense class="mx-4 mt-3 mb-0">
+            [[ directoryError ]]
+            <v-btn text small :ripple="false" @click="loadReferences">Retry</v-btn>
+          </v-alert>
+          <v-data-table :items="references" :headers="directoryHeaders" :search="search"
+            :loading="loadingDirectory" item-key="id" sort-by="name" class="reference-directory elevation-0"
+            :footer-props="{'items-per-page-options':[10,25,50,-1]}"
+            no-data-text="No reference stations have been configured.">
+            <template v-slot:item.name="{item}">
+              <div class="reference-name">[[ item.name ]]</div>
+              <div class="reference-code">[[ item.code ]]</div>
+            </template>
+            <template v-slot:item.variable_count="{item}">
+              <span class="reference-number">[[ item.variable_count ]]</span>
+            </template>
+            <template v-slot:item.mapped_station_count="{item}">
+              <!-- Circle doubles as a shortcut to view/manage this reference's assignments. -->
+              <div class="reference-count-cell">
+                <v-btn
+                  fab x-small outlined :ripple="false"
+                  class="reference-map-count"
+                  :class="{'reference-map-count--empty': !Number(item.mapped_station_count)}"
+                  :title="'View mapped stations for ' + item.name"
+                  :aria-label="'View ' + (Number(item.mapped_station_count) || 0) + ' mapped stations for ' + item.name"
+                  @click="openMappings(item)"
+                >[[ Number(item.mapped_station_count) || 0 ]]</v-btn>
               </div>
-            </div>
-            <div class="reference-toolbar">
-              <v-text-field
-                v-model="stationSearch"
-                prepend-inner-icon="mdi-magnify"
-                label="Search reference stations"
-                placeholder="Search by code or name"
-                outlined dense clearable hide-details="auto"
-                class="reference-search"
-              ></v-text-field>
-              {% if request|has_any_feature_permission:"reference-station:write" %}
-              <v-btn color="primary" depressed class="reference-add-button" @click="openCreateDialog">
-                <v-icon small left>mdi-plus</v-icon>
-                Add reference station
-              </v-btn>
-              {% endif %}
-            </div>
-          </section>
-
-          <!-- Station list -->
-          <section class="reference-list-section" aria-label="Reference station list">
-            <div class="reference-list-heading">
-              <div>
-                <h2 class="reference-list-title">Station directory</h2>
-                <p class="reference-section-description mb-0">Edit station details or open its reference thresholds.</p>
+            </template>
+            <template v-slot:item.actions="{item}">
+              <div class="reference-actions">
+                <v-btn small outlined color="primary" class="text-none" :ripple="false" @click="openMappings(item)">
+                  <v-icon left small>mdi-source-branch</v-icon>Stations
+                </v-btn>
+                <v-btn small outlined color="purple" class="text-none" :ripple="false" @click="openThresholds(item)">
+                  <v-icon left small>mdi-tune-variant</v-icon>Thresholds
+                </v-btn>
+                <v-btn v-if="canWrite" small text color="grey darken-3" :ripple="false" class="text-none" @click="openStationForm(item)">
+                  <v-icon left small>mdi-pencil-outline</v-icon>Edit
+                </v-btn>
+                <v-btn v-if="canDelete" small text color="error" :ripple="false" class="text-none"
+                  :aria-label="'Delete ' + item.name" @click="openDeleteDialog(item)">
+                  <v-icon left small>mdi-delete-outline</v-icon>Delete
+                </v-btn>
               </div>
-              <span class="reference-list-count">[[ referenceStations.length ]] total</span>
+            </template>
+          </v-data-table>
+        </section>
+        <div class="reference-footer-note">
+          <v-icon size="15">mdi-information-outline</v-icon>
+          A station can belong to only one reference station. Changes affect subsequent QC evaluations, not existing QC results.
+        </div>
+      </main>
+
+      <!-- Station details: no extra Leaflet instance or dependent form panels. -->
+      <v-dialog v-model="stationDialog" max-width="700" scrollable :persistent="savingStation">
+        <v-card class="reference-dialog">
+          <div class="reference-dialog-heading">
+            <span class="reference-dialog-icon reference-dialog-icon--station" aria-hidden="true"><v-icon size="20">mdi-card-account-details-outline</v-icon></span>
+            <div class="reference-dialog-title">
+              <h2>[[ editingId === null ? 'Add reference station' : 'Edit reference station' ]]</h2>
+              <p>Set the station code, name, and available variables.</p>
             </div>
-            <div class="reference-table-frame">
-              <v-data-table
-                :headers="stationHeaders"
-                :items="referenceStations"
-                :search="stationSearch"
-                :loading="loadingStations"
-                item-key="id"
-                sort-by="name"
-                no-data-text="No reference stations found."
-                no-results-text="No stations match your search."
-                loading-text="Loading reference stations..."
-                class="reference-station-table elevation-0"
-              >
-                <template v-slot:item.code="{ item }">
-                  <span class="reference-code">[[ item.code ]]</span>
-                </template>
-                <template v-slot:item.name="{ item }">
-                  <span class="reference-station-name">[[ item.name ]]</span>
-                </template>
-                <template v-slot:item.latitude="{ item }">
-                  <span class="reference-coordinates">[[ item.latitude ]]</span>
-                </template>
-                <template v-slot:item.longitude="{ item }">
-                  <span class="reference-coordinates">[[ item.longitude ]]</span>
-                </template>
-                <template v-slot:item.actions="{ item }">
-                  <div class="reference-actions">
-                    {% if request|has_any_feature_permission:"reference-station:write" %}
-                    <v-btn small outlined color="primary" @click="openEditDialog(item)">
-                      <v-icon small left>mdi-pencil-outline</v-icon>Edit
-                    </v-btn>
-                    <v-btn small outlined color="purple" @click="openThresholdDialog(item)">
-                      <v-icon small left>mdi-tune-variant</v-icon>Thresholds
-                    </v-btn>
-                    {% endif %}
-                    {% if request|has_any_feature_permission:"reference-station:delete" %}
-                    <v-btn small outlined color="error" @click="openDeleteDialog(item)">
-                      <v-icon small left>mdi-delete-outline</v-icon>Delete
-                    </v-btn>
-                    {% endif %}
+            <v-btn icon :ripple="false" :disabled="savingStation" aria-label="Close" @click="stationDialog=false"><v-icon>mdi-close</v-icon></v-btn>
+          </div>
+          <v-card-text class="reference-dialog-content">
+            <v-alert v-if="stationError" type="error" text dense>[[ stationError ]]</v-alert>
+            <v-form ref="stationForm" v-model="stationValid" lazy-validation>
+              <v-row dense>
+                <v-col cols="12" md="5">
+                  <v-text-field v-model.trim="stationDraft.code" label="Station code" dense outlined
+                    :rules="[v => !!v || 'Code is required']"></v-text-field>
+                </v-col>
+                <v-col cols="12" md="7">
+                  <v-text-field v-model.trim="stationDraft.name" label="Station name" dense outlined
+                    :rules="[v => !!v || 'Name is required']"></v-text-field>
+                </v-col>
+                <v-col cols="12">
+                  <!-- The checkbox operates on the same variable_ids used by the existing save endpoint. -->
+                  <div class="reference-variable-form-head">
+                    <div>
+                      <h3>Available variables</h3>
+                      <p>[[ stationDraft.variable_ids.length ]] of [[ variables.length ]] selected</p>
+                    </div>
+                    <v-checkbox
+                      :input-value="allStationVariablesSelected"
+                      :indeterminate="stationDraft.variable_ids.length > 0 && !allStationVariablesSelected"
+                      label="Select all" color="primary"
+                      :ripple="false" hide-details class="reference-select-all"
+                      :disabled="loadingVariables || savingStation || !variables.length"
+                      @change="toggleAllStationVariables"
+                    ></v-checkbox>
                   </div>
+                  <v-autocomplete v-model="stationDraft.variable_ids" :items="variables"
+                    item-text="display_name" item-value="id" label="Choose variables"
+                    multiple outlined dense :loading="loadingVariables" :disabled="savingStation"
+                    clearable hide-details="auto" class="reference-variable-autocomplete">
+                    <!-- Avoid rendering hundreds of chips when Select all is used. -->
+                    <template v-slot:selection="{ item, index }">
+                      <v-chip v-if="index < 2" small close class="reference-selected-chip"
+                        @click:close="removeStationVariable(item.id)">
+                        [[ item.name ]]
+                      </v-chip>
+                      <span v-else-if="index === 2" class="reference-more-variables">
+                        +[[ stationDraft.variable_ids.length - 2 ]] more
+                      </span>
+                    </template>
+                  </v-autocomplete>
+                  <p class="reference-help mt-2">Thresholds are configured separately. A variable with saved thresholds cannot be removed until those thresholds are cleared.</p>
+                </v-col>
+              </v-row>
+            </v-form>
+          </v-card-text>
+          <v-divider></v-divider>
+          <v-card-actions class="reference-dialog-actions">
+            <v-spacer></v-spacer>
+            <v-btn color="error" depressed :ripple="false" :disabled="savingStation" @click="stationDialog=false">Cancel</v-btn>
+            <v-btn color="primary" depressed :ripple="false" :loading="savingStation" :disabled="!canWrite || savingStation" @click="saveStation">Save station</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
+
+      <!-- One immediate POST per action. No staged mapping state or bulk save. -->
+      <v-dialog v-model="mappingDialog" max-width="950" scrollable :persistent="savingMapping">
+        <v-card class="reference-dialog">
+          <div class="reference-dialog-heading">
+            <span class="reference-dialog-icon reference-dialog-icon--mapping" aria-hidden="true"><v-icon size="20">mdi-source-branch</v-icon></span>
+            <div class="reference-dialog-title">
+              <h2>Station assignments</h2>
+              <p>[[ selectedReference ? selectedReference.name + ' (' + selectedReference.code + ')' : '' ]]</p>
+            </div>
+            <v-btn icon :ripple="false" :disabled="savingMapping" aria-label="Close" @click="mappingDialog=false"><v-icon>mdi-close</v-icon></v-btn>
+          </div>
+          <v-card-text class="reference-dialog-content">
+            <v-alert v-if="mappingError" type="error" outlined dense>[[ mappingError ]]</v-alert>
+            <div class="reference-mapping-toolbar">
+              <div class="reference-mapping-toolbar-copy">
+                <h3>Regular stations</h3>
+                <p>Assign stations to this reference or move existing assignments here.</p>
+              </div>
+              <span class="reference-mapping-total">[[ mappedHereCount ]] mapped here</span>
+              <v-text-field v-model="mappingSearch" label="Search regular stations" placeholder="Search by name or code"
+                prepend-inner-icon="mdi-magnify" outlined dense clearable hide-details
+                class="reference-mapping-search"></v-text-field>
+            </div>
+            <div class="reference-mapping-table-frame">
+              <v-data-table :items="mappingRows" :headers="mappingHeaders" :search="mappingSearch"
+                :loading="loadingMappings" item-key="id" :items-per-page="10" sort-by="sort_rank"
+                class="reference-mapping-table elevation-0" :footer-props="{'items-per-page-options':[10,25,50,-1]}"
+                no-data-text="No regular stations found." no-results-text="No stations match your search.">
+                <template v-slot:item.name="{item}">
+                  <div class="reference-name">[[ item.name ]]</div>
+                  <div class="reference-code">
+                    [[ item.code ]]
+                    <span class="reference-station-type" :class="item.is_automatic ? 'reference-station-type--automatic' : 'reference-station-type--manual'">
+                      [[ item.is_automatic ? 'Automatic' : 'Manual' ]]
+                    </span>
+                  </div>
+                </template>
+                <template v-slot:item.reference_name="{item}">
+                  <span v-if="isMappedHere(item)" class="reference-state reference-state--here">Mapped here</span>
+                  <div v-else-if="item.reference_station_id" class="reference-reference-cell">
+                    <span class="reference-state reference-state--other">Assigned elsewhere</span>
+                    <span class="reference-reference-name" :title="item.reference_name">[[ item.reference_name ]]</span>
+                  </div>
+                  <span v-else class="reference-state reference-state--none">Unassigned</span>
+                </template>
+                <template v-slot:item.shared_variable_count="{item}">
+                  <span class="reference-shared-badge" :class="{'reference-shared-badge--none':!item.shared_variable_count}"
+                    :title="item.shared_variable_count ? 'Variables shared with this reference station' : 'No variables shared with this reference station'">
+                    [[ item.shared_variable_count ]] shared
+                  </span>
+                </template>
+                <template v-slot:item.actions="{item}">
+                  <v-btn v-if="canWrite && isMappedHere(item)" small text color="error"
+                    class="text-none reference-mapping-action" :ripple="false" :disabled="savingMapping" @click="changeMapping(item, 'remove')">
+                    <v-icon small left>mdi-link-off</v-icon>Remove
+                  </v-btn>
+                  <v-btn v-else-if="canWrite" small outlined :color="item.reference_station_id ? 'deep-purple' : 'primary'"
+                    class="text-none reference-mapping-action" :ripple="false" :disabled="savingMapping" @click="changeMapping(item, 'assign')">
+                    <v-icon small left>[[ item.reference_station_id ? 'mdi-swap-horizontal' : 'mdi-link-plus' ]]</v-icon>
+                    [[ item.reference_station_id ? 'Move here' : 'Assign' ]]
+                  </v-btn>
+                  <span v-else class="reference-read-only">—</span>
                 </template>
               </v-data-table>
             </div>
-          </section>
-        </div>
+            <p class="reference-help reference-mapping-help mb-0">
+              <v-icon size="15">mdi-information-outline</v-icon>
+              Actions save immediately. <strong>Move here</strong> changes the current reference. Shared variables show potential QC coverage, not configured thresholds.
+            </p>
+          </v-card-text>
+          <v-divider></v-divider>
+          <v-card-actions class="reference-dialog-actions">
+            <v-spacer></v-spacer>
+            <v-btn color="error" depressed :ripple="false" :disabled="savingMapping" @click="mappingDialog=false">Close</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
-        <!-- Create/edit station dialog; original Leaflet map and form bindings retained. -->
-        <v-dialog v-model="stationDialog" max-width="850px" :persistent="savingStation" scrollable>
-          <v-card class="reference-station-dialog">
-            <v-card-title class="reference-dialog-header">
-              <span class="reference-dialog-icon reference-dialog-icon-blue"><v-icon color="primary">mdi-map-marker-plus-outline</v-icon></span>
-              <div class="reference-dialog-heading">
-                <h2>[[ dialogMode === 'create' ? 'Create reference station' : 'Edit reference station' ]]</h2>
-                <p>Set the station details, location, and available variables.</p>
-              </div>
-              <v-spacer></v-spacer>
-              <v-btn icon aria-label="Close dialog" :disabled="savingStation" @click="closeStationDialog"><v-icon>mdi-close</v-icon></v-btn>
-            </v-card-title>
-            <v-divider></v-divider>
-            <v-card-text class="reference-dialog-body reference-dialog-text">
-              <v-form ref="stationFormRef" v-model="stationFormValid">
-                <section class="reference-form-section">
-                  <div class="reference-form-section-heading">
-                    <span class="reference-form-number">01</span>
-                    <div><h3>Station information</h3><p>Identify this reference station.</p></div>
-                  </div>
-                  <v-row dense>
-                    <v-col cols="12" md="6">
-                      <v-text-field v-model="stationForm.code" label="Code" outlined dense :rules="stationRules.code"></v-text-field>
-                    </v-col>
-                    <v-col cols="12" md="6">
-                      <v-text-field v-model="stationForm.name" label="Name" outlined dense :rules="stationRules.name"></v-text-field>
-                    </v-col>
-                  </v-row>
-                </section>
-
-                <section class="reference-form-section">
-                  <div class="reference-form-section-heading">
-                    <span class="reference-form-number">02</span>
-                    <div><h3>Station location</h3><p>Click the map or enter coordinates manually.</p></div>
-                  </div>
-                  <div class="map-wrapper">
-                    <div id="mapid" class="map-small"></div>
-                  </div>
-                  <div class="reference-map-help"><v-icon small color="primary">mdi-information-outline</v-icon> Click the map to set the latitude and longitude.</div>
-                  <v-row dense class="mt-2">
-                    <v-col cols="12" md="6">
-                      <v-text-field
-                        id="id_latitude" v-model="stationForm.latitude" label="Latitude"
-                        type="number" outlined dense :rules="stationRules.latitude"
-                        @input="updateMapFromLatitude"
-                      ></v-text-field>
-                    </v-col>
-                    <v-col cols="12" md="6">
-                      <v-text-field
-                        id="id_longitude" v-model="stationForm.longitude" label="Longitude"
-                        type="number" outlined dense :rules="stationRules.longitude"
-                        @input="updateMapFromLongitude"
-                      ></v-text-field>
-                    </v-col>
-                  </v-row>
-                </section>
-
-                <section class="reference-form-section reference-form-section-last">
-                  <div class="reference-form-section-heading reference-form-heading-split">
-                    <div class="reference-form-heading-left">
-                      <span class="reference-form-number">03</span>
-                      <div><h3>Station variables</h3><p>Select the variables available for this station.</p></div>
-                    </div>
-                    <v-checkbox
-                      v-model="selectAllVariables" label="Select all"
-                      hide-details class="ma-0 pa-0"
-                      @change="toggleSelectAllVariables"
-                      :disabled="loadingVariables || !availableVariables.length"
-                    ></v-checkbox>
-                  </div>
-                  <div class="reference-warning-note">
-                    <v-icon small color="orange darken-2">mdi-alert-circle-outline</v-icon>
-                    <span>Only select variables you intend to configure. Saving will not be allowed with incomplete thresholds.</span>
-                  </div>
-                  <v-autocomplete
-                    v-model="stationForm.variable_ids" :items="availableVariables"
-                    item-text="display_name" item-value="id" label="Variables"
-                    multiple chips small-chips deletable-chips dense outlined
-                    class="scrollable-autocomplete"
-                    :loading="loadingVariables"
-                    @change="updateSelectAllVariablesState"
-                  ></v-autocomplete>
-                </section>
-              </v-form>
-            </v-card-text>
-            <v-divider></v-divider>
-            <v-card-actions class="reference-dialog-footer reference-dialog-actions">
-              <v-spacer></v-spacer>
-              <v-btn color="error" :disabled="savingStation" @click="closeStationDialog">Cancel</v-btn>
-              <v-btn depressed color="primary" :loading="savingStation" :disabled="savingStation" @click="saveStation">
-                <v-icon small left>mdi-content-save-outline</v-icon>
-                [[ dialogMode === 'create' ? 'Create reference station' : 'Save changes' ]]
-              </v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-dialog>
-
-        <!-- Reference thresholds: selections, all 3 methods, and save payload are unchanged. -->
-        <v-dialog v-model="thresholdDialog" max-width="1120px" :persistent="savingThresholds" scrollable>
-          <v-card class="reference-threshold-dialog">
-            <v-card-title class="reference-dialog-header">
-              <span class="reference-dialog-icon reference-dialog-icon-purple"><v-icon color="purple">mdi-tune-variant</v-icon></span>
-              <div class="reference-dialog-heading">
-                <h2>Reference thresholds</h2>
-                <span v-if="selectedThresholdStation">
-                  <v-btn
-                    x-small
-                    depressed
-                    outlined
-                    color="purple"
-                  >
-                    [[ selectedThresholdStation.name ]]
-                  </v-btn>
-                </span>
-                <p v-else>Select variables, then configure Range, Step, and Persist thresholds.</p>
-              </div>
-
-              <v-spacer></v-spacer>
-
-              <v-btn icon aria-label="Close dialog" :disabled="savingThresholds" @click="closeThresholdDialog"><v-icon>mdi-close</v-icon></v-btn>
-            </v-card-title>
-            <v-divider></v-divider>
-            <v-card-text class="reference-threshold-body">
-              <v-alert v-if="thresholdError" type="error" text dense dismissible v-model="thresholdError" class="mb-4">
-                [[ thresholdErrorMessage ]]
-              </v-alert>
-              <v-overlay absolute :value="loadingThresholds">
-                <v-progress-circular indeterminate size="54"></v-progress-circular>
-              </v-overlay>
-
-              <section class="reference-threshold-variable-panel">
-                <div class="reference-panel-heading reference-panel-heading-split">
-                  <div class="reference-panel-heading-left">
-                    <span class="reference-section-icon reference-icon-blue"><v-icon small color="primary">mdi-format-list-checks</v-icon></span>
-                    <div>
-                      <h3 class="reference-section-title">Select station variables</h3>
-                      <p class="reference-section-description mb-0">Choose which variables to include when saving thresholds.</p>
-                    </div>
-                  </div>
-                  <v-checkbox
-                    v-model="thresholdSelectAllVariables" label="Select all" hide-details
-                    class="ma-0 pa-0" @change="toggleThresholdSelectAllVariables"
-                    :disabled="loadingThresholds || !thresholdVariables.length"
-                  ></v-checkbox>
+      <!-- Thresholds: one variable at a time; all three QC methods save together. -->
+      <v-dialog v-model="thresholdDialog" max-width="1020" scrollable persistent :retain-focus="false">
+        <v-card class="reference-dialog">
+          <div class="reference-dialog-heading">
+            <span class="reference-dialog-icon reference-dialog-icon--threshold" aria-hidden="true"><v-icon size="20">mdi-tune-variant</v-icon></span>
+            <div class="reference-dialog-title">
+              <h2>Reference QC thresholds</h2>
+              <p>[[ selectedReference ? selectedReference.name + ' (' + selectedReference.code + ')' : '' ]]</p>
+            </div>
+            <v-btn icon :ripple="false" :disabled="savingThreshold" aria-label="Close" @click="closeThresholds"><v-icon>mdi-close</v-icon></v-btn>
+          </div>
+          <v-card-text class="reference-dialog-content">
+            <v-alert v-if="thresholdError" type="error" outlined dense>[[ thresholdError ]]</v-alert>
+            <v-progress-linear v-if="loadingThreshold" indeterminate color="primary" class="mb-3"></v-progress-linear>
+            <!-- Variable tabs switch the ONE current draft; they do not change the save payload. -->
+            <div v-if="thresholdVariables.length" class="reference-variable-selector">
+              <div class="reference-variable-selector-heading">
+                <div>
+                  <h3>Threshold settings</h3>
+                  <p>Choose a variable to edit its reference thresholds.</p>
                 </div>
-                <v-autocomplete
-                  v-model="selectedThresholdVariableIds" :items="thresholdVariables"
-                  item-text="display_name" item-value="id" label="Variables"
-                  multiple outlined clearable chips dense small-chips deletable-chips
-                  autocomplete="off" class="scrollable-autocomplete reference-threshold-autocomplete"
-                  @change="handleThresholdVariableSelectionChange"
-                ></v-autocomplete>
-                <div class="reference-selection-meta">
-                  <v-icon x-small color="grey" class="mr-1">mdi-information-outline</v-icon>
-                  [[ selectedThresholdVariableIds.length ]] of [[ thresholdVariables.length ]] selected
+                <div class="reference-variable-tools">
+                  <!-- Navigates through the same guarded selection method as the tabs. -->
+                  <v-autocomplete
+                    :key="'reference-variable-jump-' + thresholdSelectKey"
+                    :value="thresholdVariableId"
+                    :items="thresholdVariables"
+                    item-text="name" item-value="id"
+                    label="Jump to variable"
+                    placeholder="Search variables"
+                    prepend-inner-icon="mdi-magnify"
+                    dense outlined hide-details
+                    :menu-props="{ maxHeight: 290 }"
+                    :disabled="loadingThreshold || savingThreshold || discardDialog"
+                    class="reference-variable-jump"
+                    @change="requestThresholdVariable"
+                  ></v-autocomplete>
+                  <span class="reference-variable-total">[[ thresholdVariables.length ]] selected</span>
+                </div>
+              </div>
+              <v-tabs
+                :key="thresholdSelectKey"
+                :value="thresholdTabIndex"
+                @change="selectThresholdTab"
+                show-arrows
+                hide-slider
+                background-color="transparent"
+                color="primary"
+                class="reference-variable-tabs"
+              >
+                <v-tab v-for="variable in thresholdVariables" :key="variable.id"
+                  :ripple="false" class="text-none reference-variable-tab"
+                  :disabled="loadingThreshold || savingThreshold">
+                  [[ variable.name ]]
+                </v-tab>
+              </v-tabs>
+            </div>
+            <div v-if="thresholdDraft && thresholdVariableId !== null" class="reference-methods">
+              <section class="reference-method-panel">
+                <div class="reference-method-heading reference-method-range">
+                  <v-icon>mdi-chart-bell-curve</v-icon>
+                  <div><h3>Range</h3><p>Valid minimum and maximum for each calendar month.</p></div>
+                </div>
+                <div class="reference-range-bulk" v-if="canWrite">
+                  <v-text-field v-model="bulkMin" label="Minimum" type="number" step="any" dense outlined hide-details></v-text-field>
+                  <v-text-field v-model="bulkMax" label="Maximum" type="number" step="any" dense outlined hide-details></v-text-field>
+                  <v-btn outlined small color="primary" class="text-none" :ripple="false" @click="applyAllMonths">Apply to 12 months</v-btn>
+                </div>
+                <!-- A short status is useful while the detailed monthly table remains collapsed. -->
+                <div class="reference-range-status"
+                  :class="{'reference-range-status--complete': rangeStatus.complete,
+                           'reference-range-status--partial': rangeStatus.count > 0 && !rangeStatus.complete}">
+                  <v-icon size="17">[[ rangeStatus.complete ? 'mdi-check-circle-outline' : 'mdi-information-outline' ]]</v-icon>
+                  <div class="reference-range-status-copy">
+                    <strong>[[ rangeStatus.count ]] of [[ rangeStatus.total ]] months configured</strong>
+                    <span>[[ rangeStatus.detail ]]</span>
+                  </div>
+                </div>
+                <!-- The monthly grid is hidden by default; values remain in thresholdDraft
+                     and are still saved for the selected variable. -->
+                <v-btn text block :ripple="false"
+                  class="reference-month-toggle text-none"
+                  :aria-expanded="String(showRangeMonths)"
+                  aria-controls="reference-range-months"
+                  @click="showRangeMonths = !showRangeMonths">
+                  <span class="reference-month-toggle-label">
+                    <v-icon small left>mdi-calendar-month-outline</v-icon>
+                    [[ showRangeMonths ? 'Hide monthly thresholds' : 'Show monthly thresholds' ]]
+                  </span>
+                  <span class="reference-month-toggle-right">
+                    <span class="reference-month-count">12 months</span>
+                    <v-icon small>[[ showRangeMonths ? 'mdi-chevron-up' : 'mdi-chevron-down' ]]</v-icon>
+                  </span>
+                </v-btn>
+                <div v-show="showRangeMonths" id="reference-range-months" class="reference-range-wrap">
+                  <table class="reference-range-table">
+                    <thead><tr><th>Month</th><th>Minimum</th><th>Maximum</th></tr></thead>
+                    <tbody>
+                      <tr v-for="row in thresholdDraft.range" :key="row.month">
+                        <th>[[ row.month_name ]]</th>
+                        <td><v-text-field v-model="row.range_min" type="number" step="any" dense outlined hide-details :disabled="!canWrite"></v-text-field></td>
+                        <td><v-text-field v-model="row.range_max" type="number" step="any" dense outlined hide-details :disabled="!canWrite"></v-text-field></td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
               </section>
-
-              <div class="reference-save-note">
-                <v-icon small color="primary">mdi-information-outline</v-icon>
-                <span><strong>Save thresholds</strong> applies Range, Step, and Persist to <strong>all selected variables</strong>, not just the current tab.</span>
-              </div>
-
-              <!-- Variable switcher -->
-              <div v-if="selectedThresholdVariableIds.length" class="reference-threshold-switcher">
-                <div class="reference-section-row">
-                  <div>
-                    <h3 class="reference-threshold-content-title">Threshold settings</h3>
-                    <p class="reference-section-description mb-0">Choose a variable to edit its reference thresholds.</p>
-                  </div>
-                  <span class="reference-list-count">[[ selectedThresholdVariableIds.length ]] selected</span>
+              <section class="reference-method-panel">
+                <div class="reference-method-heading reference-method-step">
+                  <v-icon>mdi-chart-timeline-variant</v-icon>
+                  <div><h3>Step</h3><p>Allowed change between consecutive observations.</p></div>
                 </div>
-                <v-slide-group show-arrows="desktop" class="reference-threshold-slide">
-                  <v-slide-item v-for="variable in selectedThresholdVariables" :key="variable.id">
-                    <v-btn
-                      small class="reference-variable-button"
-                      :class="{'reference-variable-button--active': selectedThresholdVariableId === variable.id}"
-                      :depressed="selectedThresholdVariableId === variable.id"
-                      :outlined="selectedThresholdVariableId !== variable.id"
-                      :color="selectedThresholdVariableId === variable.id ? 'primary' : undefined"
-                      @click="selectedThresholdVariableId = variable.id"
-                    >[[ variable.name ]]</v-btn>
-                  </v-slide-item>
-                </v-slide-group>
-              </div>
-
-              <template v-if="selectedThresholdVariableId != null">
-                <div class="reference-current-variable">
-                  <div class="reference-current-variable-name">
-                    <span class="reference-variable-indicator"></span>
-                    <div><small>CURRENT VARIABLE</small><h3>[[ selectedThresholdVariableName ]]</h3></div>
-                  </div>
-                  <span class="reference-current-context"><v-icon small color="grey">mdi-layers-outline</v-icon> Reference thresholds</span>
+                <div class="reference-dual-fields">
+                  <v-text-field v-model="thresholdDraft.step.step_min" type="number" step="any" label="Step minimum" outlined dense hide-details :disabled="!canWrite"></v-text-field>
+                  <v-text-field v-model="thresholdDraft.step.step_max" type="number" step="any" label="Step maximum" outlined dense hide-details :disabled="!canWrite"></v-text-field>
                 </div>
+              </section>
+              <section class="reference-method-panel">
+                <div class="reference-method-heading reference-method-persist">
+                  <v-icon>mdi-timer-sand</v-icon>
+                  <div><h3>Persist</h3><p>Minimum variation required within the observation window.</p></div>
+                </div>
+                <div class="reference-dual-fields">
+                  <v-text-field v-model="thresholdDraft.persist.minimum_variance" type="number" step="any" label="Minimum variance" outlined dense hide-details :disabled="!canWrite"></v-text-field>
+                  <v-text-field v-model="thresholdDraft.persist.window" type="number" step="1" min="1" label="Window (hours)" outlined dense hide-details :disabled="!canWrite"></v-text-field>
+                </div>
+              </section>
+              <p class="reference-help">Clear both values of a threshold pair to remove it. Each Range month is an independent pair. Save applies to this variable only.</p>
+            </div>
+            <div v-else-if="!loadingThreshold" class="reference-empty">No variables are assigned to this reference station. Add variables through Edit first.</div>
+          </v-card-text>
+          <v-divider></v-divider>
+          <v-card-actions class="reference-dialog-actions">
+            <v-spacer></v-spacer>
+            <v-btn color="error" depressed :ripple="false" :disabled="savingThreshold" @click="closeThresholds">Close</v-btn>
+            <v-btn v-if="canWrite" depressed color="primary" :ripple="false" :loading="savingThreshold"
+              :disabled="!thresholdDraft || loadingThreshold" @click="saveThresholds">Save thresholds</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
-                <!-- QC method tabs -->
-                <v-tabs v-model="thresholdTypeTab" background-color="transparent" show-arrows class="reference-method-tabs">
-                  <v-tabs-slider color="primary"></v-tabs-slider>
-                  <v-tab active-class="primary--text"><span class="reference-method-marker marker-range"></span>Range</v-tab>
-                  <v-tab active-class="primary--text"><span class="reference-method-marker marker-step"></span>Step</v-tab>
-                  <v-tab active-class="primary--text"><span class="reference-method-marker marker-persist"></span>Persist</v-tab>
-                </v-tabs>
-                <v-tabs-items v-model="thresholdTypeTab" class="reference-method-content">
-                  <!-- Range: bulk update and twelve monthly rows -->
-                  <v-tab-item :transition="false" :reverse-transition="false">
-                    <section class="reference-range-panel">
-                      <div class="reference-method-heading">
-                        <span class="reference-method-icon method-range"><v-icon small>mdi-calendar-month-outline</v-icon></span>
-                        <div><h3>Apply range to all months</h3><p>Set one minimum and maximum for all 12 months of the selected variable.</p></div>
-                      </div>
-                      <v-alert v-if="bulkRangeError" type="error" text dense>[[ bulkRangeError ]]</v-alert>
-                      <v-row dense align="center">
-                        <v-col cols="12" sm="4">
-                          <v-text-field v-model="bulkRange.min" label="Range minimum" type="number" outlined dense hide-details="auto"></v-text-field>
-                        </v-col>
-                        <v-col cols="12" sm="4">
-                          <v-text-field v-model="bulkRange.max" label="Range maximum" type="number" outlined dense hide-details="auto"></v-text-field>
-                        </v-col>
-                        <v-col cols="12" sm="4">
-                          <v-btn color="primary" outlined block class="reference-bulk-button"
-                            :disabled="loadingThresholds || savingThresholds || selectedVariableRangeThresholds.length !== 12"
-                            @click="applyRangeToAllMonths">
-                            <v-icon small left>mdi-check-all</v-icon>Apply to 12 months
-                          </v-btn>
-                        </v-col>
-                      </v-row>
-                      <v-alert v-if="selectedVariableRangeThresholds.length !== 12" type="warning" text dense class="mt-3 mb-0">
-                        All 12 months must be loaded before applying a bulk update.
-                      </v-alert>
-                      <p class="reference-bulk-hint">This updates the monthly values shown below. Click <strong>Save thresholds</strong> to persist the changes.</p>
-                    </section>
-                    <div class="reference-threshold-table-wrap">
-                      <v-data-table
-                        :headers="rangeThresholdHeaders" :items="selectedVariableRangeThresholds"
-                        :items-per-page="12" hide-default-footer disable-pagination dense
-                        class="reference-threshold-table elevation-0"
-                        no-data-text="No monthly Range thresholds for this variable."
-                      >
-                        <template v-slot:item.range_min="{ item }">
-                          <v-text-field v-model="item.range_min" type="number" dense outlined hide-details class="threshold-field"></v-text-field>
-                        </template>
-                        <template v-slot:item.range_max="{ item }">
-                          <v-text-field v-model="item.range_max" type="number" dense outlined hide-details class="threshold-field"></v-text-field>
-                        </template>
-                      </v-data-table>
-                    </div>
-                  </v-tab-item>
+      <!-- Confirm discarded threshold edits without blocking the browser UI. -->
+      <v-dialog v-model="discardDialog" max-width="450" persistent :retain-focus="true">
+        <v-card class="reference-dialog reference-discard-dialog">
+          <div class="reference-dialog-heading">
+            <span class="reference-dialog-icon reference-dialog-icon--warning" aria-hidden="true">
+              <v-icon size="20">mdi-alert-outline</v-icon>
+            </span>
+            <div class="reference-dialog-title">
+              <h2>Discard unsaved changes?</h2>
+              <p>Changes to this variable have not been saved.</p>
+            </div>
+          </div>
+          <v-card-text class="reference-dialog-content">
+            <p class="reference-discard-copy mb-0">
+              You have unsaved threshold changes<span v-if="activeThresholdVariableName"> for
+              <strong>[[ activeThresholdVariableName ]]</strong></span>.
+              <template v-if="pendingThresholdAction === 'switch'">Switching variables will discard these changes.</template>
+              <template v-else>Closing the threshold editor will discard these changes.</template>
+            </p>
+          </v-card-text>
+          <v-card-actions class="reference-dialog-actions">
+            <v-spacer></v-spacer>
+            <v-btn outlined color="grey darken-3" class="text-none" :ripple="false"
+              @click="cancelDiscardChanges">Keep editing</v-btn>
+            <v-btn depressed color="error" class="text-none" :ripple="false"
+              @click="confirmDiscardChanges">Discard changes</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
-                  <!-- Step -->
-                  <v-tab-item :transition="false" :reverse-transition="false">
-                    <div class="reference-method-intro method-intro-step">
-                      <v-icon small color="orange darken-2">mdi-chart-timeline-variant</v-icon>
-                      Set the minimum and maximum permitted change between readings.
-                    </div>
-                    <div class="reference-threshold-table-wrap">
-                      <v-data-table
-                        :headers="stepThresholdHeaders" :items="selectedVariableStepThresholds"
-                        hide-default-footer disable-pagination dense class="reference-threshold-table elevation-0"
-                        no-data-text="No Step thresholds for this variable."
-                      >
-                        <template v-slot:item.step_min="{ item }">
-                          <v-text-field v-model="item.step_min" type="number" dense outlined hide-details class="threshold-field"></v-text-field>
-                        </template>
-                        <template v-slot:item.step_max="{ item }">
-                          <v-text-field v-model="item.step_max" type="number" dense outlined hide-details class="threshold-field"></v-text-field>
-                        </template>
-                      </v-data-table>
-                    </div>
-                  </v-tab-item>
+      <v-dialog v-model="deleteDialog" max-width="460" :persistent="deletingStation">
+        <v-card class="reference-dialog">
+          <div class="reference-dialog-heading">
+            <span class="reference-dialog-icon reference-dialog-icon--danger" aria-hidden="true"><v-icon size="20">mdi-delete-outline</v-icon></span>
+            <div class="reference-dialog-title">
+              <h2>Delete reference station?</h2>
+              <p>This action cannot be undone.</p>
+            </div>
+          </div>
+          <v-card-text class="reference-dialog-content">
+            <p v-if="deleteTarget" class="mb-2">
+              Delete <strong>[[ deleteTarget.name ]]</strong> ([[ deleteTarget.code ]])?
+            </p>
+            <p class="mb-0">This permanently deletes the reference station. Mapped stations must be unassigned first.</p>
+            <v-alert v-if="deleteError" type="error" text dense class="mt-3">[[ deleteError ]]</v-alert>
+          </v-card-text>
+          <v-card-actions class="reference-dialog-actions">
+            <v-spacer></v-spacer>
+            <v-btn color="success" depressed :ripple="false" :disabled="deletingStation" @click="cancelDeleteDialog">Cancel</v-btn>
+            <v-btn color="error" depressed :ripple="false" :loading="deletingStation" @click="deleteStation">Delete station</v-btn>
+          </v-card-actions>
+        </v-card>
+      </v-dialog>
 
-                  <!-- Persist -->
-                  <v-tab-item :transition="false" :reverse-transition="false">
-                    <div class="reference-method-intro method-intro-persist">
-                      <v-icon small color="purple">mdi-timer-sand</v-icon>
-                      Configure the minimum required variation over the observation window.
-                    </div>
-                    <div class="reference-threshold-table-wrap">
-                      <v-data-table
-                        :headers="persistThresholdHeaders" :items="selectedVariablePersistThresholds"
-                        hide-default-footer disable-pagination dense class="reference-threshold-table elevation-0"
-                        no-data-text="No Persist thresholds for this variable."
-                      >
-                        <template v-slot:item.minimum_variance="{ item }">
-                          <v-text-field v-model="item.minimum_variance" type="number" dense outlined hide-details class="threshold-field"></v-text-field>
-                        </template>
-                        <template v-slot:item.window="{ item }">
-                          <v-text-field v-model="item.window" type="number" dense outlined hide-details class="threshold-field"></v-text-field>
-                        </template>
-                      </v-data-table>
-                    </div>
-                  </v-tab-item>
-                </v-tabs-items>
-              </template>
-              <div v-else-if="!loadingThresholds" class="reference-threshold-empty">
-                <v-icon color="primary">mdi-table-cog</v-icon>
-                <h3>No variable selected</h3>
-                <p>Select a station variable above to review and edit its thresholds.</p>
-              </div>
-            </v-card-text>
-            <v-divider></v-divider>
-            <v-card-actions class="reference-dialog-footer reference-threshold-footer">
-              <span class="reference-footer-hint"><v-icon small color="grey">mdi-content-save-outline</v-icon> Saves all selected variables</span>
-              <v-spacer></v-spacer>
-              <v-btn color="error" :disabled="savingThresholds" @click="closeThresholdDialog">Cancel</v-btn>
-              <v-btn color="primary" depressed :loading="savingThresholds"
-                :disabled="savingThresholds || loadingThresholds || !selectedThresholdVariableIds.length"
-                @click="saveThresholds"><v-icon small left>mdi-content-save-outline</v-icon>Save thresholds</v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-dialog>
-
-        <!-- Delete confirmation -->
-        <v-dialog v-model="deleteDialog" max-width="480px" :persistent="deletingStation">
-          <v-card class="reference-delete-dialog">
-            <v-card-title class="reference-dialog-header">
-              <span class="reference-dialog-icon reference-dialog-icon-red"><v-icon color="error">mdi-delete-outline</v-icon></span>
-              <div class="reference-dialog-heading"><h2>Delete reference station</h2><p>Confirm before removing this station.</p></div>
-              <v-spacer></v-spacer>
-              <v-btn icon aria-label="Close dialog" :disabled="deletingStation" @click="closeDeleteDialog"><v-icon>mdi-close</v-icon></v-btn>
-            </v-card-title>
-            <v-divider></v-divider>
-            <v-card-text class="reference-delete-body">
-              <v-alert v-if="deleteError" type="error" text dense>[[ deleteError ]]</v-alert>
-              <p v-if="stationPendingDeletion" class="mb-0">Are you sure you want to delete <strong>[[ stationPendingDeletion.name ]]</strong> ([[ stationPendingDeletion.code ]])?</p>
-            </v-card-text>
-            <v-divider></v-divider>
-            <v-card-actions class="reference-dialog-footer">
-              <v-spacer></v-spacer>
-              <v-btn color="primary" :disabled="deletingStation" @click="closeDeleteDialog">Cancel</v-btn>
-              <v-btn color="error" depressed :loading="deletingStation" @click="deleteReferenceStation"><v-icon small left>mdi-delete-outline</v-icon>Delete station</v-btn>
-            </v-card-actions>
-          </v-card>
-        </v-dialog>
-
-        <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="4000">
-          [[ snackbar.message ]]
-          <template v-slot:action="{ attrs }">
-            <v-btn text v-bind="attrs" @click="snackbar.show = false">Close</v-btn>
-          </template>
-        </v-snackbar>
-        <v-overlay :value="loading"><v-progress-circular indeterminate size="64"></v-progress-circular></v-overlay>
-      
+      <v-snackbar v-model="notice.show" :color="notice.color" bottom :timeout="4000">
+        [[ notice.text ]]
+        <template v-slot:action="{attrs}"><v-btn text :ripple="false" v-bind="attrs" @click="notice.show=false">Close</v-btn></template>
+      </v-snackbar>
     </v-app>
   </div>
 </div>
@@ -447,1323 +436,1296 @@
 
 {% block localjavascript %}
 <script>
-  Vue.use(window.vuelidate.default);
-
-  new Vue({
-    el: "#app",
-    vuetify: new Vuetify(),
-    delimiters: ["[[", "]]"],
-
-    data: {
-      // Table loading state.
-      loadingStations: false,
-
-      // Page loading state
-      loading: false,
-
-      // Save button loading state.
-      savingStation: false,
-
-      // Controls whether the create/edit dialog is visible.
-      stationDialog: false,
-
-      // Tracks whether the dialog is creating or editing.
-      dialogMode: 'create',
-
-      // Holds the selected station id when editing.
-      selectedStationId: null,
-
-      // Form validation state.
-      stationFormValid: false,
-
-      // Leaflet map object.
-      map: null,
-
-      // Leaflet marker object for selected station location.
-      stationMarker: null,
-
-      // List of reference stations loaded from the backend.
-      referenceStations: [],
-      stationSearch: '',
-      deleteDialog: false,
-      stationPendingDeletion: null,
-      deletingStation: false,
-      deleteError: '', 
-
-      // Table headers.
-      stationHeaders: [
-        { text: 'Code', value: 'code' , align: "center"},
-        { text: 'Name', value: 'name' , align: "center"},
-        { text: 'Latitude', value: 'latitude' , align: "center"},
-        { text: 'Longitude', value: 'longitude' , align: "center"},
-        { text: 'Actions', value: 'actions', sortable: false , align: "center"},
-      ],
-
-      // Form data for creating/modifying a reference station.
-      stationForm: {
-        code: '',
-        name: '',
-        latitude: '',
-        longitude: '',
-        variable_ids: [],
-      },
-
-      // Frontend validation rules.
-      stationRules: {
-        code: [
-          v => !!String(v == null ? '' : v).trim() || 'Code is required.',
-        ],
-        name: [
-          v => !!String(v == null ? '' : v).trim() || 'Name is required.',
-        ],
-        latitude: [
-          v => v !== '' && v !== null && v !== undefined || 'Latitude is required.',
-          v => Number.isFinite(Number(v)) && Number(v) >= -90 && Number(v) <= 90 || 'Latitude must be a number between -90 and 90.',
-        ],
-        longitude: [
-          v => v !== '' && v !== null && v !== undefined || 'Longitude is required.',
-          v => Number.isFinite(Number(v)) && Number(v) >= -180 && Number(v) <= 180 || 'Longitude must be a number between -180 and 180.',
-        ],
-      },
-
-      // URLs used by fetch requests.
+new Vue({
+  el: '#app',
+  vuetify: new Vuetify(),
+  delimiters: ['[[', ']]'],
+  data() {
+    return {
+      canWrite: {% if request|has_any_feature_permission:"reference-station:write" %}true{% else %}false{% endif %},
+      canDelete: {% if request|has_any_feature_permission:"reference-station:delete" %}true{% else %}false{% endif %},
       urls: {
-        loadReferenceStations: "{% url 'load-reference-stations' %}",
-
-        createReferenceStation: "{% url 'create-reference-station' %}",
-
-        modifyReferenceStationBase: "/wx/quality_control/reference_station/update/",
-
-        deleteReferenceStationBase: "/wx/quality_control/reference_station/delete/",
-
-        loadVariables: "{% url 'load-reference-station-variables' %}",
-
-        loadThresholdsBase: "/wx/quality_control/reference_station/",
-
-        saveThresholdsBase: "/wx/quality_control/reference_station/",
+        list: "{% url 'load-reference-stations' %}",
+        variables: "{% url 'load-reference-station-variables' %}",
+        create: "{% url 'create-reference-station' %}",
+        base: '/wx/quality_control/reference_station/'
       },
-
-      // Snackbar message state.
-      snackbar: {
-        show: false,
-        message: '',
-        color: 'success',
-      },
-
-      availableVariables: [],
-      loadingVariables: false,
-      selectAllVariables: false,
-
-      // Threshold dialog state.
-      selectedThresholdVariableId: null,
-      thresholdTypeTab: 0,
-      thresholdDialog: false,
-      thresholdTab: 0,
-      loadingThresholds: false,
-      savingThresholds: false,
-      selectedThresholdStation: null,
-
-      // Threshold variables.
-      thresholdVariables: [],
-      selectedThresholdVariableIds: [],
-      thresholdSelectAllVariables: false,
-
-      // Threshold table data.
-      rangeThresholds: [],
-      stepThresholds: [],
-      persistThresholds: [],
-
-      // Threshold error state.
-      thresholdError: false,
-      thresholdErrorMessage: '',
-
-      // Threshold table headers.
-      rangeThresholdHeaders: [
-      { text: 'Month', value: 'month_name' },
-      { text: 'Range Min', value: 'range_min' },
-      { text: 'Range Max', value: 'range_max' },
+      references: [], search: '', directoryError: '', loadingDirectory: false,
+      directoryHeaders: [
+        {text:'Reference station', value:'name'},
+        {text:'Variables', value:'variable_count', align:'center'},
+        {text:'Mapped stations', value:'mapped_station_count', align:'center'},
+        {text:'Actions', value:'actions', sortable:false, align:'start'}
       ],
-
-      stepThresholdHeaders: [
-      { text: 'Step Min', value: 'step_min' },
-      { text: 'Step Max', value: 'step_max' },
+      variables: [], loadingVariables: false,
+      stationDialog: false, stationValid: false, editingId: null, savingStation: false,
+      stationError: '', stationDraft: {code:'',name:'',variable_ids:[]},
+      deleteDialog: false, deleteTarget: null, deleteError: '', deletingStation: false,
+      mappingDialog: false, mappingSearch: '', mappingError: '', loadingMappings:false,
+      savingMapping:false, mappingStations:[], selectedReference:null,
+      mappingHeaders: [
+        {text:'Regular station',value:'name'},
+        {text:'Current reference',value:'reference_name'},
+        {text:'Variables',value:'shared_variable_count',align:'center'},
+        {text:'Action',value:'actions',sortable:false,align:'center'}
       ],
-
-      persistThresholdHeaders: [
-      { text: 'Minimum Variance', value: 'minimum_variance' },
-      { text: 'Window (in hours)', value: 'window' },
-      ],
-
-      // bulk set range
-      bulkRange: {
-          min: '',
-          max: '',
-      },
-      bulkRangeError: '',
+      thresholdDialog:false, thresholdError:'', loadingThreshold:false, savingThreshold:false,
+      thresholdVariables:[], thresholdValues:{}, thresholdVariableId:null,
+      thresholdDraft:null, thresholdOriginal:'', thresholdSelectKey:0, bulkMin:'', bulkMax:'',
+      showRangeMonths:false, // Collapsed by default for each selected variable.
+      discardDialog:false, pendingThresholdAction:null, pendingThresholdVariableId:null,
+      notice:{show:false,text:'',color:'success'}
+    };
+  },
+  computed: {
+    // Select-all reflects the actual IDs so existing station selections remain authoritative.
+    allStationVariablesSelected() {
+      return this.variables.length > 0 &&
+        this.variables.every(variable => this.stationDraft.variable_ids.some(id => String(id) === String(variable.id)));
     },
-
-    methods: {
-      getCookie(name) {
-        /*
-          Get a cookie value by name.
-
-          This is used to get Django's CSRF token so that POST and PUT
-          requests are accepted by Django.
-        */
-
-        let cookieValue = null;
-
-        if (document.cookie && document.cookie !== '') {
-          const cookies = document.cookie.split(';');
-
-          for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-              cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-              break;
-            }
-          }
-        }
-
-        return cookieValue;
-      },
-
-      showSnackbar(message, color = 'success') {
-        /*
-          Show a snackbar message.
-        */
-
-        this.snackbar.message = message;
-        this.snackbar.color = color;
-        this.snackbar.show = true;
-      },
-
-      resetStationForm() {
-        /*
-          Reset the create/edit form.
-        */
-
-        this.stationForm = {
-          code: '',
-          name: '',
-          latitude: '',
-          longitude: '',
-          variable_ids: [],
-        };
-
-        this.selectAllVariables = false;
-
-        this.selectedStationId = null;
-
-        if (this.$refs.stationFormRef) {
-          this.$refs.stationFormRef.resetValidation();
-        }
-
-        this.clearStationMarker();
-      },
-
-      loadReferenceStations() {
-        /*
-          Load all reference stations from the backend.
-        */
-
-        this.loadingStations = true;
-
-        fetch(this.urls.loadReferenceStations)
-          .then(response => response.json())
-          .then(data => {
-            this.referenceStations = data.reference_stations;
-          })
-          .catch(error => {
-            console.error(error);
-            this.showSnackbar('Failed to load reference stations.', 'error');
-          })
-          .finally(() => {
-            this.loadingStations = false;
-          });
-      },
-
-      openCreateDialog() {
-        /*
-          Open dialog in create mode.
-        */
-
-        this.dialogMode = 'create';
-        this.resetStationForm();
-        this.stationDialog = true;
-
-        this.$nextTick(() => {
-          this.initializeStationMap();
-        });
-      },
-
-      openEditDialog(station) {
-        /*
-          Open dialog in edit mode and populate the form.
-        */
-
-        this.dialogMode = 'edit';
-        this.selectedStationId = station.id;
-
-        this.stationForm = {
-          code: station.code,
-          name: station.name,
-          latitude: station.latitude,
-          longitude: station.longitude,
-          variable_ids: station.variable_ids || [],
-        };
-
-        this.selectAllVariables = (
-            this.availableVariables.length > 0 &&
-            this.stationForm.variable_ids.length === this.availableVariables.length
-        );
-
-        this.stationDialog = true;
-
-        this.$nextTick(() => {
-          this.initializeStationMap();
-        });
-      },
-
-      closeStationDialog() {
-        /*
-          Close dialog and reset form.
-        */
-
-        this.stationDialog = false;
-        this.resetStationForm();
-      },
-
-      saveStation() {
-        /*
-          Save the reference station.
-
-          Create mode uses POST.
-          Edit mode uses PUT.
-        */
-
-        const formIsValid = this.$refs.stationFormRef.validate();
-
-        if (!formIsValid) {
-          this.showSnackbar('Please fill in the required fields.', 'error');
-          return;
-        }
-
-        this.savingStation = true;
-
-        const csrfToken = this.getCookie('csrftoken');
-
-        let url = this.urls.createReferenceStation;
-        let method = "POST";
-
-        if (this.dialogMode === 'edit') {
-          url = `${this.urls.modifyReferenceStationBase}${this.selectedStationId}/`;
-          method = "PUT";
-        }
-
-        fetch(url, {
-          method: method,
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken,
-          },
-          body: JSON.stringify(this.stationForm),
-        })
-          .then(response => {
-            return response.json().then(data => {
-              if (!response.ok) {
-                throw new Error(data.message || 'Request failed.');
-              }
-
-              return data;
-            });
-          })
-          .then(data => {
-            this.showSnackbar(data.message, 'success');
-            this.closeStationDialog();
-            this.loadReferenceStations();
-          })
-          .catch(error => {
-            console.error(error);
-            this.showSnackbar(error.message || 'Failed to save reference station.', 'error');
-          })
-          .finally(() => {
-            this.savingStation = false;
-          });
-      },
-
-      initializeStationMap() {
-        /*
-          Initialize the Leaflet map.
-
-          Leaflet needs the map div to be visible before it can calculate
-          its size correctly, so this runs after the dialog opens.
-        */
-
-        setTimeout(() => {
-          const tempLat = "{{ MAP_LATITUDE|safe }}";
-          const tempLng = "{{ MAP_LONGITUDE|safe }}";
-          const tempZoom = "{{ MAP_ZOOM|safe }}";
-
-          // If the map already exists, just refresh its size.
-          if (this.map) {
-            this.map.invalidateSize();
-
-            if (this.hasValidStationCoordinates()) {
-              this.addOrMoveStationMarker(
-                parseFloat(this.stationForm.latitude),
-                parseFloat(this.stationForm.longitude)
-              );
-            }
-
-            return;
-          }
-
-          // Create the map.
-          this.map = L.map('mapid', {
-            zoomControl: true
-          }).setView([tempLat, tempLng], tempZoom);
-
-          const osmUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-          const osmAttrib = 'Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-
-          const osm = new L.TileLayer(osmUrl, {
-            minZoom: 1,
-            maxZoom: 19,
-            attribution: osmAttrib
-          });
-
-          this.map.zoomControl.setPosition('topleft');
-          this.map.addLayer(osm);
-
-          // Change cursor to crosshair while over the map.
-          document.getElementById('mapid').style.cursor = "crosshair";
-
-          // Set lat/lng when user clicks on the map.
-          this.map.on('click', (e) => {
-            this.stationForm.latitude = e.latlng.lat;
-            this.stationForm.longitude = e.latlng.lng;
-
-            this.addOrMoveStationMarker(e.latlng.lat, e.latlng.lng);
-          });
-
-          // Add resize/fullscreen button.
-          let isFullScreen = false;
-
-          L.Control.resizeMap = L.Control.extend({
-            onAdd: function(map) {
-              const container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
-              const button = L.DomUtil.create('a', 'leaflet-control-button fullscreen-button-width', container);
-
-              button.innerHTML = '<i class="material-icons resize-map-icon">fullscreen</i>';
-              button.title = 'Resize map';
-
-              L.DomEvent.disableClickPropagation(button);
-
-              L.DomEvent.on(button, 'click', function() {
-                if (isFullScreen === false) {
-                  document.getElementById('mapid').requestFullscreen();
-                  isFullScreen = true;
-                } else {
-                  document.exitFullscreen();
-                  isFullScreen = false;
-                }
-              });
-
-              return container;
-            },
-          });
-
-          L.control.mapResize = function(opts) {
-            return new L.Control.resizeMap(opts);
-          };
-
-          L.control.mapResize({ position: 'topright' }).addTo(this.map);
-
-          // Force Leaflet to recalculate map size.
-          this.map.invalidateSize();
-
-          // If editing, show existing marker.
-          if (this.hasValidStationCoordinates()) {
-            this.addOrMoveStationMarker(
-              parseFloat(this.stationForm.latitude),
-              parseFloat(this.stationForm.longitude)
-            );
-          }
-
-        }, 300);
-      },
-
-      addOrMoveStationMarker(lat, lng) {
-        /*
-          Add or move the station marker.
-        */
-
-        if (!this.map) {
-          return;
-        }
-
-        if (this.stationMarker) {
-          this.map.removeLayer(this.stationMarker);
-        }
-
-        this.stationMarker = L.marker([lat, lng])
-          .addTo(this.map)
-          .bindPopup('Location of reference station')
-          .openPopup();
-
-        this.map.setView([lat, lng], this.map.getZoom() || 8);
-      },
-
-      clearStationMarker() {
-        /*
-          Remove the marker from the map.
-        */
-
-        if (this.map && this.stationMarker) {
-          this.map.removeLayer(this.stationMarker);
-          this.stationMarker = null;
-        }
-      },
-
-      hasValidStationCoordinates() {
-        const { latitude, longitude } = this.stationForm;
-        if ([latitude, longitude].some(v => v === '' || v == null)) return false;
-        const lat = Number(latitude);
-        const lng = Number(longitude);
-        return Number.isFinite(lat) && Number.isFinite(lng) &&
-          lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
-      },
-
-      updateMapFromLatitude() {
-        /*
-          If latitude is typed manually, update marker when longitude
-          is also available.
-        */
-
-        const lat = parseFloat(this.stationForm.latitude);
-        const lng = parseFloat(this.stationForm.longitude);
-
-        if (this.hasValidStationCoordinates()) {
-          this.addOrMoveStationMarker(lat, lng);
-        }
-      },
-
-      updateMapFromLongitude() {
-        /*
-          If longitude is typed manually, update marker when latitude
-          is also available.
-        */
-
-        const lat = parseFloat(this.stationForm.latitude);
-        const lng = parseFloat(this.stationForm.longitude);
-
-        if (this.hasValidStationCoordinates()) {
-          this.addOrMoveStationMarker(lat, lng);
-        }
-      },
-    
-      openDeleteDialog(station) {
-        this.stationPendingDeletion = station;
-        this.deleteError = '';
-        this.deleteDialog = true;
-      },
-
-      closeDeleteDialog() {
-        if (this.deletingStation) return;
+    mappedHereCount() {
+      if (!this.selectedReference) return 0;
+      return this.mappingStations.filter(station =>
+        String(station.reference_station_id) === String(this.selectedReference.id)
+      ).length;
+    },
+    // The active tab follows the actual selected variable ID, not an independent index.
+    // This prevents tabs and the threshold draft drifting out of sync.
+    thresholdTabIndex() {
+      const index=this.thresholdVariables.findIndex(
+        variable=>String(variable.id)===String(this.thresholdVariableId)
+      );
+      return index<0 ? 0 : index;
+    },
+    activeThresholdVariableName() {
+      const variable=this.thresholdVariables.find(
+        item=>String(item.id)===String(this.thresholdVariableId)
+      );
+      return variable ? variable.name : '';
+    },
+    rangeStatus() {
+      const rows = this.thresholdDraft && Array.isArray(this.thresholdDraft.range)
+        ? this.thresholdDraft.range : [];
+      // Empty or invalid pairs do not count as configured; they can still be edited.
+      const isNumber = value => value !== '' && value !== null && value !== undefined &&
+        Number.isFinite(Number(value));
+      const configured = rows.filter(row => isNumber(row.range_min) && isNumber(row.range_max) &&
+        Number(row.range_min) <= Number(row.range_max));
+      const complete = rows.length > 0 && configured.length === rows.length;
+      let detail = 'No monthly limits set yet.';
+      if (configured.length && !complete) {
+        const remaining = rows.length - configured.length;
+        detail = `${remaining} month${remaining === 1 ? '' : 's'} still need valid limits.`;
+      } else if (complete) {
+        const first = configured[0];
+        const identical = configured.every(row => Number(row.range_min) === Number(first.range_min) &&
+          Number(row.range_max) === Number(first.range_max));
+        detail = identical
+          ? `Same limits for every month: ${first.range_min} to ${first.range_max}.`
+          : 'Monthly limits vary; expand to review individual values.';
+      }
+      return {count: configured.length, total: rows.length, complete, detail};
+    },
+    mappingRows() {
+      if (!this.selectedReference) return [];
+      return this.mappingStations.map(station => Object.assign({}, station, {
+        // Numeric and numeric-string station IDs represent the same assignment.
+        sort_rank: this.isMappedHere(station) ? 0 : station.reference_station_id == null ? 1 : 2
+      })).sort((a,b) => a.sort_rank - b.sort_rank || a.name.localeCompare(b.name));
+    }
+  },
+  mounted() {
+    this.loadReferences();
+    this.loadVariables();
+  },
+  methods: {
+    isMappedHere(station) {
+      return Boolean(this.selectedReference) && station.reference_station_id != null &&
+        String(station.reference_station_id) === String(this.selectedReference.id);
+    },
+    csrfToken() {
+      const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+      if (match) return decodeURIComponent(match[1]);
+      const token = document.querySelector('.reference-page input[name="csrfmiddlewaretoken"]');
+      return token ? token.value : '';
+    },
+    async request(url, method='GET', data) {
+      const options = {method, credentials:'same-origin', headers:{'Accept':'application/json'}};
+      if (method !== 'GET') {
+        options.headers['Content-Type'] = 'application/json';
+        options.headers['X-CSRFToken'] = this.csrfToken();
+        if (data !== undefined) options.body = JSON.stringify(data);
+      }
+      let response;
+      try { response = await fetch(url, options); }
+      catch (error) { throw new Error('Network unavailable. Check your connection and try again.'); }
+      const contentType = response.headers.get('content-type') || '';
+      const body = contentType.includes('application/json') ? await response.json().catch(() => ({})) : {};
+      if (!response.ok) {
+        throw new Error(body.message || body.detail ||
+          (response.status === 403 ? 'Permission or CSRF check failed. Reload the page and try again.' :
+          'Request failed (HTTP ' + response.status + ').'));
+      }
+      return body;
+    },
+    notify(text, color='success') { this.notice={show:true,text,color}; },
+    async loadReferences() {
+      this.loadingDirectory=true; this.directoryError='';
+      try { const body=await this.request(this.urls.list); this.references=body.reference_stations || []; }
+      catch(error) { this.directoryError=error.message; }
+      finally { this.loadingDirectory=false; }
+    },
+    async loadVariables() {
+      this.loadingVariables=true;
+      try { const data=await this.request(this.urls.variables); this.variables=data.variables || []; }
+      catch(error) { this.notify('Unable to load variables: ' + error.message,'error'); }
+      finally { this.loadingVariables=false; }
+    },
+    toggleAllStationVariables(checked) {
+      // Keep the save payload exactly as before: a list of variable IDs.
+      this.stationDraft.variable_ids = checked ? this.variables.map(variable => variable.id) : [];
+    },
+    removeStationVariable(id) {
+      this.stationDraft.variable_ids = this.stationDraft.variable_ids.filter(value => String(value) !== String(id));
+    },
+    openStationForm(station) {
+      this.editingId=station ? station.id : null;
+      this.stationError='';
+      // Reference stations are QC configurations, not physical observation sites.
+      // Never ask users for geographic coordinates or submit them when saving.
+      this.stationDraft=station ? {
+        code:station.code, name:station.name,
+        variable_ids:(station.variable_ids || []).slice()
+      } : {code:'',name:'',variable_ids:[]};
+      this.stationDialog=true;
+      this.$nextTick(()=>{ if(this.$refs.stationForm) this.$refs.stationForm.resetValidation(); });
+    },
+    async saveStation() {
+      if (!this.canWrite || this.savingStation || !this.$refs.stationForm.validate()) return;
+      this.savingStation=true; this.stationError='';
+      const edit=this.editingId!==null;
+      // Keep the original SURFACE edit URL; no extra route is required.
+      const actualUrl=edit ? this.urls.base+'update/'+this.editingId+'/' : this.urls.create;
+      try {
+        const result=await this.request(actualUrl,edit ? 'PUT':'POST',this.stationDraft);
+        this.stationDialog=false; this.notify(result.message || 'Station saved.');
+        await this.loadReferences();
+      } catch(error) { this.stationError=error.message; }
+      finally { this.savingStation=false; }
+    },
+    openDeleteDialog(station) {
+      // Deletion starts from the table row, independently of the Edit dialog.
+      this.deleteTarget = {id: station.id, name: station.name, code: station.code};
+      this.deleteError = '';
+      this.deleteDialog = true;
+    },
+    cancelDeleteDialog() {
+      if (this.deletingStation) return;
+      this.deleteDialog = false;
+      this.deleteTarget = null;
+      this.deleteError = '';
+    },
+    async deleteStation() {
+      if (!this.canDelete || this.deletingStation || !this.deleteTarget) return;
+      const stationId = this.deleteTarget.id;
+      this.deletingStation = true;
+      this.deleteError = '';
+      try {
+        const data = await this.request(this.urls.base + 'delete/' + stationId + '/', 'DELETE');
         this.deleteDialog = false;
-        this.stationPendingDeletion = null;
-        this.deleteError = '';
-      },
-
-      async deleteReferenceStation() {
-        if (this.deletingStation || !this.stationPendingDeletion) return;
-
-        this.deletingStation = true;
-        this.deleteError = '';
-        const stationId = this.stationPendingDeletion.id;
-
-        try {
-          const response = await fetch(`${this.urls.deleteReferenceStationBase}${stationId}/`, {
-            method: 'DELETE',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRFToken': this.getCookie('csrftoken'),
-            },
-          });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            throw new Error(data.message || data.detail || 'Failed to delete reference station.');
-          }
-
-          this.deleteDialog = false;
-          this.stationPendingDeletion = null;
-          this.showSnackbar(data.message || 'Reference station deleted.');
-          this.loadReferenceStations();
-        } catch (error) {
-          this.deleteError = error.message || 'Failed to delete reference station.';
-        } finally {
-          this.deletingStation = false;
-        }
-      },
-    
-      loadVariables() {
-            /*
-                Load variables that can be associated with a reference station.
-            */
-
-            this.loadingVariables = true;
-
-            fetch(this.urls.loadVariables)
-                .then(response => response.json())
-                .then(data => {
-                this.availableVariables = data.variables;
-                })
-                .catch(error => {
-                console.error(error);
-                this.showSnackbar('Failed to load variables.', 'error');
-                })
-                .finally(() => {
-                this.loadingVariables = false;
-                });
-        },
-
-      toggleSelectAllVariables() {
-            /*
-                Select or unselect all variables.
-            */
-
-            if (this.selectAllVariables) {
-                this.stationForm.variable_ids = this.availableVariables.map(variable => variable.id);
-            } else {
-                this.stationForm.variable_ids = [];
-            }
-        },
-
-      updateSelectAllVariablesState() {
-            /*
-                Keep the Select All checkbox in sync with the selected variables.
-            */
-
-            this.selectAllVariables = (
-                this.availableVariables.length > 0 &&
-                this.stationForm.variable_ids.length === this.availableVariables.length
-            );
-        },
-    
-        openThresholdDialog(station) {
-        /*
-            Open the threshold dialog for the selected reference station.
-        */
-
-        this.selectedThresholdStation = station;
-        this.thresholdDialog = true;
-        this.thresholdTypeTab = 0;
-        this.thresholdError = false;
-        this.thresholdErrorMessage = '';
-
-        this.loadThresholds(station);
-        },
-
-        closeThresholdDialog() {
-            /*
-                Close and reset the threshold dialog.
-            */
-
-            this.thresholdDialog = false;
-            this.thresholdTypeTab = 0;
-            this.selectedThresholdStation = null;
-            this.thresholdVariables = [];
-            this.selectedThresholdVariableIds = [];
-            this.selectedThresholdVariableId = null;
-            this.thresholdSelectAllVariables = false;
-            this.rangeThresholds = [];
-            this.stepThresholds = [];
-            this.persistThresholds = [];
-            this.thresholdError = false;
-            this.thresholdErrorMessage = '';
-        },
-
-        loadThresholds(station) {
-        /*
-            Load all Range, Step, and Persist thresholds for the selected reference station.
-        */
-
-        this.loadingThresholds = true;
-
-        fetch(`${this.urls.loadThresholdsBase}${station.id}/thresholds/load/`)
-            .then(response => {
-            return response.json().then(data => {
-                if (!response.ok) {
-                throw new Error(data.message || 'Failed to load thresholds.');
-                }
-
-                return data;
-            });
-            })
-            .then(data => {
-                this.thresholdVariables = data.variables;
-                this.selectedThresholdVariableIds = data.variables.map(variable => variable.id);
-                this.selectedThresholdVariableId = this.selectedThresholdVariableIds.length
-                ? this.selectedThresholdVariableIds[0]
-                : null;
-
-                this.thresholdSelectAllVariables = this.thresholdVariables.length > 0;
-
-                this.rangeThresholds = data.thresholds.range;
-                this.stepThresholds = data.thresholds.step;
-                this.persistThresholds = data.thresholds.persist;
-            })
-            .catch(error => {
-            console.error(error);
-            this.thresholdErrorMessage = error.message || 'Failed to load thresholds.';
-            this.thresholdError = true;
-            })
-            .finally(() => {
-            this.loadingThresholds = false;
-            });
-        },
-
-        toggleThresholdSelectAllVariables() {
-            /*
-                Select or unselect all threshold variables.
-            */
-
-            if (this.thresholdSelectAllVariables) {
-                this.selectedThresholdVariableIds = this.thresholdVariables.map(variable => variable.id);
-                this.selectedThresholdVariableId = this.selectedThresholdVariableIds.length
-                ? this.selectedThresholdVariableIds[0]
-                : null;
-            } else {
-                this.selectedThresholdVariableIds = [];
-                this.selectedThresholdVariableId = null;
-            }
-        },
-
-        handleThresholdVariableSelectionChange() {
-            /*
-                Keep the Select all checkbox synced and make sure the active
-                variable tab is still valid after variables are selected/removed.
-            */
-
-            this.thresholdSelectAllVariables = (
-                this.thresholdVariables.length > 0 &&
-                this.selectedThresholdVariableIds.length === this.thresholdVariables.length
-            );
-
-            if (
-                this.selectedThresholdVariableId != null &&
-                !this.selectedThresholdVariableIds.includes(this.selectedThresholdVariableId)
-            ) {
-                this.selectedThresholdVariableId = this.selectedThresholdVariableIds.length
-                ? this.selectedThresholdVariableIds[0]
-                : null;
-            }
-
-            if (this.selectedThresholdVariableId == null && this.selectedThresholdVariableIds.length) {
-                this.selectedThresholdVariableId = this.selectedThresholdVariableIds[0];
-            }
-        },
-
-        validateThresholdPayload(payload) {
-            const isFilled = value =>
-                value !== null &&
-                value !== undefined &&
-                String(value).trim() !== '';
-
-            const isNumber = value =>
-                isFilled(value) &&
-                Number.isFinite(Number(value));
-
-            // Range
-            for (const row of payload.range) {
-                if (!isNumber(row.range_min) || !isNumber(row.range_max)) {
-                    return `${row.variable_name || 'Variable'}: Both Range minimum and maximum are required (${row.month_name || row.month}).`;
-                }
-
-                if (Number(row.range_min) > Number(row.range_max)) {
-                    return `${row.variable_name || 'Variable'}: Range minimum cannot exceed maximum (${row.month_name || row.month}).`;
-                }
-            }
-
-            // Step
-            for (const row of payload.step) {
-                if (!isNumber(row.step_min) || !isNumber(row.step_max)) {
-                    return `${row.variable_name || 'Variable'}: Both Step minimum and maximum are required.`;
-                }
-
-                if (Number(row.step_min) > Number(row.step_max)) {
-                    return `${row.variable_name || 'Variable'}: Step minimum cannot exceed maximum.`;
-                }
-            }
-
-            // Persist
-            for (const row of payload.persist) {
-                if (!isNumber(row.minimum_variance) ||
-                    Number(row.minimum_variance) < 0) {
-                    return `${row.variable_name || 'Variable'}: Minimum variance must be a non-negative number.`;
-                }
-
-                if (!isNumber(row.window) ||
-                    !Number.isInteger(Number(row.window)) ||
-                    Number(row.window) <= 0) {
-                    return `${row.variable_name || 'Variable'}: Persist window must be a positive whole number of hours.`;
-                }
-            }
-
-            return '';
-        },
-
-        saveThresholds() {
-        /*
-            Save Range, Step, and Persist thresholds.
-
-            Only selected variables are sent to the backend.
-        */
-
-        if (!this.selectedThresholdStation) {
-            return;
-        }
-
-        if (!this.selectedThresholdVariableIds.length || this.savingThresholds) return;
-
-        const csrfToken = this.getCookie('csrftoken');
-
-        const payload = {
-            range: this.rangeThresholds.filter(row =>
-            this.selectedThresholdVariableIds.includes(row.variable_id)
-            ),
-            step: this.stepThresholds.filter(row =>
-            this.selectedThresholdVariableIds.includes(row.variable_id)
-            ),
-            persist: this.persistThresholds.filter(row =>
-            this.selectedThresholdVariableIds.includes(row.variable_id)
-            ),
-        };
-
-        const validationMessage = this.validateThresholdPayload(payload);
-        if (validationMessage) {
-          this.thresholdErrorMessage = validationMessage;
-          this.thresholdError = true;
-          return;
-        }
-
-        this.thresholdError = false;
-        this.thresholdErrorMessage = '';
-        this.savingThresholds = true;
-
-        fetch(`${this.urls.saveThresholdsBase}${this.selectedThresholdStation.id}/thresholds/save/`, {
-            method: "POST",
-            headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': csrfToken,
-            },
-            body: JSON.stringify(payload),
-        })
-            .then(response => {
-            return response.json().then(data => {
-                if (!response.ok) {
-                throw new Error(data.message || 'Failed to save thresholds.');
-                }
-
-                return data;
-            });
-            })
-            .then(data => {
-            this.showSnackbar(data.message, 'success');
-            this.closeThresholdDialog();
-            })
-            .catch(error => {
-            console.error(error);
-            this.thresholdErrorMessage = error.message || 'Failed to save thresholds.';
-            this.thresholdError = true;
-            })
-            .finally(() => {
-            this.savingThresholds = false;
-            });
-        },
-
-        applyRangeToAllMonths() {
-            this.bulkRangeError = '';
-
-            const min = this.bulkRange.min;
-            const max = this.bulkRange.max;
-
-            // Both values are mandatory.
-            if (
-                min === '' || min == null ||
-                max === '' || max == null
-            ) {
-                this.bulkRangeError =
-                    'Both minimum and maximum are required.';
-                return;
-            }
-
-            const minValue = Number(min);
-            const maxValue = Number(max);
-
-            if (
-                !Number.isFinite(minValue) ||
-                !Number.isFinite(maxValue)
-            ) {
-                this.bulkRangeError = 'Enter valid numbers.';
-                return;
-            }
-
-            if (minValue > maxValue) {
-                this.bulkRangeError =
-                    'Minimum cannot exceed maximum.';
-                return;
-            }
-
-            const rows = this.selectedVariableRangeThresholds;
-
-            if (rows.length !== 12) {
-                this.bulkRangeError =
-                    'All 12 months must be loaded.';
-                return;
-            }
-
-            // Update every month for the currently selected variable.
-            rows.forEach(row => {
-                row.range_min = minValue;
-                row.range_max = maxValue;
-            });
-
-            this.showSnackbar(
-                'Applied to all 12 months. Save your thresholds to keep these changes.',
-                'info'
-            );
-        },
-
+        this.deleteTarget = null;
+        this.notify(data.message || 'Reference station deleted.');
+        await this.loadReferences();
+      } catch (error) {
+        this.deleteError = error.message;
+      } finally {
+        this.deletingStation = false;
+      }
     },
-
-    computed: {
-
-        selectedThresholdVariableName() {
-          const variable = this.thresholdVariables.find(
-            item => item.id === this.selectedThresholdVariableId
-          );
-          return variable ? variable.name : '';
-        },
-
-        selectedThresholdVariables() {
-        /*
-            Variables currently selected in the variable selector.
-        */
-
-        return this.thresholdVariables.filter(variable =>
-            this.selectedThresholdVariableIds.includes(variable.id)
-        );
-        },
-
-        selectedVariableRangeThresholds() {
-        /*
-            Range rows for the currently selected variable tab.
-        */
-
-        return this.rangeThresholds.filter(row =>
-            row.variable_id === this.selectedThresholdVariableId
-        );
-        },
-
-        selectedVariableStepThresholds() {
-        /*
-            Step row for the currently selected variable tab.
-        */
-
-        return this.stepThresholds.filter(row =>
-            row.variable_id === this.selectedThresholdVariableId
-        );
-        },
-
-        selectedVariablePersistThresholds() {
-        /*
-            Persist row for the currently selected variable tab.
-        */
-
-        return this.persistThresholds.filter(row =>
-            row.variable_id === this.selectedThresholdVariableId
-        );
-        },
-
+    async openMappings(reference) {
+      this.selectedReference=reference;
+      this.mappingStations=[]; this.mappingSearch=''; this.mappingError='';
+      this.mappingDialog=true;
+      await this.loadMappings();
     },
-
-
-    watch: {
-        selectedThresholdVariableId() {
-            this.bulkRange = {
-                min: '',
-                max: '',
-            };
-
-            this.bulkRangeError = '';
-        },
+    async loadMappings() {
+      const reference=this.selectedReference;
+      if (!reference) return;
+      this.loadingMappings=true; this.mappingError='';
+      try {
+        const data=await this.request(this.urls.base+reference.id+'/stations/load/');
+        if (this.selectedReference && this.selectedReference.id===reference.id)
+          this.mappingStations=data.stations || [];
+      } catch(error) { this.mappingError=error.message; }
+      finally { this.loadingMappings=false; }
     },
-
-    mounted() {
-      /*
-        Load table data when page opens.
-      */
-
-      this.loadReferenceStations();
-      this.loadVariables();
+    async changeMapping(station, action) {
+      if (!this.canWrite || this.savingMapping || !this.selectedReference) return;
+      this.savingMapping=true; this.mappingError='';
+      try {
+        const url=this.urls.base+this.selectedReference.id+'/stations/save/';
+        const data=await this.request(url,'POST',{
+          station_id:station.id, action,
+          // The explicit "Move here" button is the confirmation for reassignment.
+          confirm_reassign:action==='assign' && station.reference_station_id!==null
+        });
+        this.notify(data.message || 'Assignment updated.');
+        // Read authoritative values after success. Never guess new counts locally.
+        await Promise.all([this.loadMappings(),this.loadReferences()]);
+        // Each loader reports its own read error without retrying the POST.
+      } catch(error) { this.mappingError=error.message; }
+      finally { this.savingMapping=false; }
     },
-  });
+    async openThresholds(reference) {
+      this.selectedReference=reference; this.thresholdError='';
+      this.thresholdVariableId=null; this.thresholdDraft=null;
+      this.thresholdVariables=[]; this.thresholdValues={};
+      this.discardDialog=false; this.pendingThresholdAction=null; this.pendingThresholdVariableId=null;
+      this.thresholdDialog=true; this.loadingThreshold=true;
+      try {
+        const data=await this.request(this.urls.base+reference.id+'/thresholds/load/');
+        if (!this.selectedReference || this.selectedReference.id!==reference.id || !this.thresholdDialog) return;
+        this.thresholdVariables=data.variables || [];
+        this.thresholdValues=data.values || {};
+        if (this.thresholdVariables.length) this.selectThresholdVariable(this.thresholdVariables[0].id);
+      } catch(error) { this.thresholdError=error.message; }
+      finally { this.loadingThreshold=false; }
+    },
+    buildThresholdDraft(id) {
+      const source=this.thresholdValues[String(id)];
+      return source ? JSON.parse(JSON.stringify(source)) : null;
+    },
+    hasUnsavedThresholdChanges() {
+      return this.thresholdDraft !== null &&
+        this.thresholdOriginal !== JSON.stringify(this.thresholdDraft);
+    },
+    selectThresholdTab(index) {
+      const variable = this.thresholdVariables[index];
+      if (variable) this.requestThresholdVariable(variable.id);
+    },
+    requestThresholdVariable(id) {
+      if (id === null || id === undefined || this.discardDialog || this.savingThreshold || this.loadingThreshold) return;
+      const variable = this.thresholdVariables.find(item => String(item.id) === String(id));
+      if (!variable) return;
+      if (String(variable.id) === String(this.thresholdVariableId)) return;
+      if (this.hasUnsavedThresholdChanges()) {
+        // Keep the current tab visibly selected while confirmation is pending.
+        this.thresholdSelectKey += 1;
+        this.pendingThresholdAction='switch';
+        this.pendingThresholdVariableId=variable.id;
+        this.discardDialog=true;
+        return;
+      }
+      this.selectThresholdVariable(variable.id);
+    },
+    selectThresholdVariable(id) {
+      // Called only for an initial selection, a clean switch, or an approved discard.
+      this.thresholdVariableId=id;
+      this.thresholdDraft=this.buildThresholdDraft(id);
+      this.thresholdOriginal=JSON.stringify(this.thresholdDraft);
+      this.thresholdError=''; this.bulkMin=''; this.bulkMax='';
+      this.showRangeMonths=false;
+    },
+    cancelDiscardChanges() {
+      this.discardDialog=false;
+      this.pendingThresholdAction=null;
+      this.pendingThresholdVariableId=null;
+      // The v-tabs control may have tried to select the new tab; restore our draft's tab.
+      this.thresholdSelectKey += 1;
+    },
+    confirmDiscardChanges() {
+      const action=this.pendingThresholdAction;
+      const variableId=this.pendingThresholdVariableId;
+      this.discardDialog=false;
+      this.pendingThresholdAction=null;
+      this.pendingThresholdVariableId=null;
+      if (action === 'switch' && variableId !== null) {
+        this.selectThresholdVariable(variableId);
+        this.thresholdSelectKey += 1;
+      } else if (action === 'close') {
+        this.thresholdDialog=false;
+      }
+    },
+    applyAllMonths() {
+      if (!this.thresholdDraft || !this.canWrite) return;
+      const values=[this.bulkMin,this.bulkMax];
+      if (values.some(v=>v===null || String(v).trim()==='' || !Number.isFinite(Number(v)))) {
+        this.thresholdError='Enter both numeric Range limits before applying.'; return;
+      }
+      if (Number(this.bulkMin)>Number(this.bulkMax)) { this.thresholdError='Range minimum cannot exceed maximum.'; return; }
+      this.thresholdDraft.range.forEach(row=>{
+        row.range_min=this.bulkMin; row.range_max=this.bulkMax;
+      });
+      this.thresholdError='';
+    },
+    async saveThresholds() {
+      if (!this.canWrite || this.savingThreshold || !this.thresholdDraft || !this.selectedReference) return;
+      this.savingThreshold=true; this.thresholdError='';
+      const payload=Object.assign({variable_id:this.thresholdVariableId},this.thresholdDraft);
+      try {
+        const data=await this.request(this.urls.base+this.selectedReference.id+'/thresholds/save/','POST',payload);
+        this.thresholdValues[String(this.thresholdVariableId)]=JSON.parse(JSON.stringify(this.thresholdDraft));
+        this.thresholdOriginal=JSON.stringify(this.thresholdDraft);
+        this.notify(data.message || 'Thresholds saved.');
+      } catch(error) { this.thresholdError=error.message; }
+      finally { this.savingThreshold=false; }
+    },
+    closeThresholds() {
+      if (this.savingThreshold || this.discardDialog) return;
+      if (this.hasUnsavedThresholdChanges()) {
+        this.pendingThresholdAction='close';
+        this.pendingThresholdVariableId=null;
+        this.discardDialog=true;
+        return;
+      }
+      this.thresholdDialog=false;
+    }
+  }
+});
 </script>
+{% endblock %}
+
+{% block extrastyle %}
 <style>
-  [v-cloak] { display: none !important; }
+.reference-page {
+  color: #292c30;
+  background: #fff;
+  width: 100%;
+  max-width: none !important;
+  margin: 0;
+  box-sizing: border-box;
+}
+.reference-page .v-application, .reference-page .v-application--wrap {
+  background: #fff !important;
+  width: 100%;
+  min-width: 0;
+  max-width: none !important;
+}
+.reference-page .v-application--wrap {
+  min-height: auto !important;
+}
+.reference-page .reference-csrf {
+  display: none;
+}
+.reference-page .reference-workspace {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 20px 20px 28px;
+  box-sizing: border-box;
+}
+.reference-page .reference-page-heading {
+  padding: 0 0 16px;
+  margin: 0;
+}
+.reference-page .reference-page-heading h1 {
+  display: inline-block;
+  margin: 0;
+  color: #242424;
+  line-height: 1.3;
+}
+.reference-page .reference-page-heading p {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: #737373;
+}
+.reference-page .reference-panel {
+  background: #fff;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #e5e5e5;
+  border-radius: 11px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,.025);
+}
+.reference-page .reference-section-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 74px;
+  background: #fff;
+  padding: 17px 20px;
+  border-bottom: 1px solid #e5e7e9;
+}
+.reference-page .reference-section-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #eef7f3;
+  border: 1px solid #d1e8dc;
+  color: #2c8569;
+  flex-shrink: 0;
+}
+.reference-page .reference-section-icon .v-icon {
+  color: inherit !important;
+}
+.reference-page .reference-head-title {
+  flex: 1;
+  min-width: 0;
+}
+.reference-page .reference-head-title h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #252e38;
+}
+.reference-page .reference-head-title p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #77818e;
+}
+.reference-page .reference-count {
+  font-size: 11px;
+  color: #286b55;
+  border: 1px solid #d6eadd;
+  background: #eff7f2;
+  border-radius: 20px;
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+.reference-page .reference-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 15px 20px;
+  background: #fff;
+  border-bottom: 1px solid #edf0f1;
+}
+.reference-page .reference-search {
+  width: 100%;
+  max-width: 360px;
+  margin-left: auto;
+  flex: 0 1 360px;
+}
+.reference-page .reference-action-btn {
+  margin-left: 0;
+  flex: none;
+  min-height: 38px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  border-radius: 7px;
+}
+.reference-page #app, .reference-page .reference-app {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.reference-page .reference-directory {
+  width: 100%;
+  min-width: 0;
+}
+.reference-page .reference-directory table {
+  width: 100%;
+  min-width: 980px;
+}
+.reference-page .reference-directory thead th:first-child {
+  width: 34%;
+}
+.reference-page .reference-directory thead th:nth-child(2) {
+  width: 12%;
+}
+.reference-page .reference-directory thead th:nth-child(3) {
+  width: 14%;
+}
+.reference-page .reference-directory thead th:last-child {
+  width: 40%;
+}
+.reference-page .reference-directory tbody tr:hover > td {
+  background: #f9fafb;
+}
+.reference-page .reference-actions .v-btn:not(.v-btn--disabled):hover {
+  background: #f5f7f9 !important;
+}
+.reference-page .reference-directory .v-data-footer {
+  border-top: 1px solid #edf0f2;
+}
+.reference-page .reference-mapping-table {
+  width: 100%;
+}
+.reference-page .reference-mapping-table .v-data-table__wrapper {
+  overflow-x: auto;
+}
+.reference-page .reference-mapping-table table {
+  width: 100%;
+  min-width: 760px;
+}
+.reference-page .reference-directory .v-data-table__wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+.reference-page .reference-directory th {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #5f6872 !important;
+  background: #fafbfc;
+  padding-left: 19px !important;
+  padding-right: 19px !important;
+  white-space: nowrap;
+}
+.reference-page .reference-directory td {
+  height: 61px !important;
+  border-bottom: 1px solid #eff1f2 !important;
+  padding-left: 19px !important;
+  padding-right: 19px !important;
+  color: #333b42;
+  vertical-align: middle;
+}
+.reference-page .reference-name {
+  font-weight: 650;
+  font-size: 13px;
+  color: #2f3438;
+}
+.reference-page .reference-code {
+  font-size: 11px;
+  color: #818891;
+  margin-top: 2px;
+}
+.reference-page .reference-number {
+  font-weight: 700;
+  font-size: 13px;
+  color: #40474f;
+  font-variant-numeric: tabular-nums;
+}
 
-  /* Use the same clean white surface as Global Threshold Configuration. */
-  .reference-page,
-  .reference-page #app,
-  .reference-page .reference-app,
-  .reference-page .reference-app.v-application,
-  .reference-page .reference-main { background: #fff !important; }
-  .reference-page { padding: 20 !important; }
-  .reference-page .reference-app { color: #27313e; }
-  .reference-page .reference-shell { padding: 12px 16px 42px; }
-  .reference-page .reference-page-header {
-    display: flex; justify-content: space-between; align-items: center;
-    flex-wrap: wrap; gap: 16px; padding: 2px 0 25px;
+/* A compact mapped-station count, styled as an accessible circular action. */
+.reference-page .reference-count-cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.reference-page .reference-map-count.v-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  padding: 0 2px !important;
+  border: 1px solid #cfe3d7 !important;
+  background: #eff7f2 !important;
+  color: #28684b !important;
+  box-shadow: none !important;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+}
+.reference-page .reference-map-count.v-btn:hover {
+  background: #e3f1e8 !important;
+  border-color: #aed3be !important;
+}
+.reference-page .reference-map-count--empty.v-btn {
+  background: #f6f7f8 !important;
+  border-color: #e1e5e9 !important;
+  color: #818b95 !important;
+}
+.reference-page .reference-map-count--empty.v-btn:hover {
+  background: #edf0f2 !important;
+}
+.reference-page .reference-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  white-space: nowrap;
+}
+.reference-page .reference-actions .v-btn {
+  letter-spacing: 0;
+  text-transform: none;
+  min-height: 32px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.reference-page .reference-footer-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 12px 2px;
+  font-size: 12px;
+  color: #737b83;
+}
+.reference-page .reference-footer-note .v-icon {
+  color: #8c959d;
+}
+/* Vuetify's :before state-layer can stick after a mouse click, especially in dialogs.
+   Remove only that overlay (and ripple), not the actual button or active-tab colors. */
+.reference-page .v-btn::before,
+.reference-dialog .v-btn::before,
+.reference-page .v-tab::before,
+.reference-dialog .v-tab::before {
+  background: transparent !important;
+  opacity: 0 !important;
+}
+.reference-page .v-btn .v-ripple__container,
+.reference-dialog .v-btn .v-ripple__container,
+.reference-page .v-tab .v-ripple__container,
+.reference-dialog .v-tab .v-ripple__container {
+  display: none !important;
+}
+/* A mouse click should not leave a ring on action buttons or tab-arrow controls. */
+.reference-page .v-btn:focus:not(:focus-visible),
+.reference-dialog .v-btn:focus:not(:focus-visible),
+.reference-page .v-tab:focus:not(:focus-visible),
+.reference-dialog .v-tab:focus:not(:focus-visible),
+.reference-page .v-slide-group__prev:focus:not(:focus-visible),
+.reference-page .v-slide-group__next:focus:not(:focus-visible),
+.reference-dialog .v-slide-group__prev:focus:not(:focus-visible),
+.reference-dialog .v-slide-group__next:focus:not(:focus-visible) {
+  outline: none !important;
+  box-shadow: none !important;
+}
+/* Preserve an accessible outline for actual keyboard navigation. */
+.reference-page .v-btn:focus-visible,
+.reference-dialog .v-btn:focus-visible,
+.reference-page .v-tab:focus-visible,
+.reference-dialog .v-tab:focus-visible,
+.reference-page .v-slide-group__prev:focus-visible,
+.reference-page .v-slide-group__next:focus-visible,
+.reference-dialog .v-slide-group__prev:focus-visible,
+.reference-dialog .v-slide-group__next:focus-visible {
+  outline: 2px solid #9dbddc !important;
+  outline-offset: 2px;
+}
+.reference-dialog .reference-dialog-heading {
+  padding: 17px 20px;
+  min-height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 13px;
+  background: #fff;
+  border-bottom: 1px solid #e1e6ea;
+}
+.reference-dialog .reference-dialog-title {
+  flex: 1;
+  min-width: 0;
+}
+.reference-dialog .reference-dialog-icon {
+  width: 37px;
+  height: 37px;
+  flex: 0 0 37px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dce3e8;
+  border-radius: 9px;
+  background: #fff;
+  color: #5d6b79;
+}
+.reference-dialog .reference-dialog-icon .v-icon { color: inherit !important; }
+/* White card headers with small color cues for the section's purpose. */
+.reference-dialog .reference-dialog-icon--station {
+  color: #346a9b;
+  background: #f0f6fc;
+  border-color: #d7e6f3;
+}
+.reference-dialog .reference-dialog-icon--mapping {
+  color: #2e806a;
+  background: #eef7f3;
+  border-color: #d4e9dd;
+}
+.reference-dialog .reference-dialog-icon--threshold {
+  color: #7459a4;
+  background: #f5f1fa;
+  border-color: #e6ddf0;
+}
+.reference-dialog .reference-dialog-icon--warning {
+  color: #a76e21;
+  background: #fcf6e8;
+  border-color: #f1dfb8;
+}
+.reference-dialog .reference-dialog-icon--danger {
+  color: #b34b4b;
+  background: #fcf0f0;
+  border-color: #ead8d8;
+}
+.reference-dialog .reference-discard-copy {
+  color: #414b55;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.reference-dialog .reference-dialog-heading h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+  color: #252e38;
+  line-height: 1.35;
+}
+.reference-dialog .reference-dialog-heading p {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #77818e;
+  margin: 3px 0 0;
+}
+.reference-dialog .reference-dialog-content {
+  padding: 21px 22px !important;
+  max-height: 70vh;
+}
+.reference-dialog .reference-dialog-actions {
+  padding: 12px 19px;
+  gap: 7px;
+}
+.reference-dialog .reference-dialog-actions .v-btn {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.reference-dialog .reference-help {
+  font-size: 11px;
+  color: #7b828b;
+  line-height: 1.55;
+  margin-top: 11px;
+}
+/* Station assignments: one clean toolbar, readable statuses, clear action column. */
+.reference-dialog .reference-mapping-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 13px;
+}
+.reference-dialog .reference-mapping-toolbar-copy {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.reference-dialog .reference-mapping-toolbar-copy h3 {
+  margin: 0;
+  color: #29333d;
+  font-size: 14px;
+  font-weight: 700;
+}
+.reference-dialog .reference-mapping-toolbar-copy p {
+  margin: 3px 0 0;
+  color: #77828d;
+  font-size: 11.5px;
+}
+.reference-dialog .reference-mapping-total {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #1976d26f;
+  border-radius: 18px;
+  background: #e8f1fb;
+  color: #1976d2;
+  padding: 6px 11px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.reference-dialog .reference-mapping-search {
+  flex: 0 1 290px;
+  max-width: 290px;
+  min-width: 205px;
+  margin: 0 0 0 auto;
+}
+.reference-dialog .reference-mapping-table-frame {
+  overflow: hidden;
+  border: 1px solid #e4e9ec;
+  border-radius: 9px;
+}
+.reference-dialog .reference-mapping-table th {
+  background: #f8fafb;
+  color: #687581 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  white-space: nowrap;
+  padding: 12px 15px !important;
+}
+.reference-dialog .reference-mapping-table td {
+  height: 68px !important;
+  padding: 11px 15px !important;
+  color: #35414b;
+  border-bottom: 1px solid #edf1f3 !important;
+  vertical-align: middle;
+}
+.reference-dialog .reference-mapping-table tbody tr:hover > td {
+  background: #f9fbfc !important;
+}
+.reference-dialog .reference-mapping-table thead th:first-child { width: 36%; }
+.reference-dialog .reference-mapping-table thead th:nth-child(2) { width: 30%; }
+.reference-dialog .reference-mapping-table thead th:nth-child(3) { width: 15%; }
+.reference-dialog .reference-mapping-table thead th:nth-child(4) { width: 19%; }
+.reference-dialog .reference-mapping-table .v-data-footer {
+  border-top: 1px solid #e8eef0;
+}
+.reference-dialog .reference-mapping-table .reference-name {
+  font-size: 13px;
+  font-weight: 650;
+  color: #293440;
+}
+.reference-dialog .reference-mapping-table .reference-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+}
+.reference-dialog .reference-station-type {
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.reference-dialog .reference-station-type--automatic {
+  color: #2b6a52;
+  background: #eaf5ee;
+}
+.reference-dialog .reference-station-type--manual {
+  color: #77569c;
+  background: #f2eef8;
+}
+.reference-dialog .reference-state {
+  font-size: 11px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 205px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.reference-dialog .reference-state::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: .65;
+}
+.reference-dialog .reference-state--here {
+  background: #e8f1fb;
+  border: 1px solid #1976d26f;
+  color: #1976d2;
+}
+.reference-dialog .reference-state--other {
+  background: #f2eef8;
+  color: #6d568e;
+  border: 1px solid #6d568e6f;
+}
+.reference-dialog .reference-state--none {
+  background: #f2f4f5;
+  border: 1px solid #737e886f;
+  color: #737e88;
+}
+.reference-dialog .reference-reference-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.reference-dialog .reference-reference-name {
+  display: inline-block;
+  color: #75808a;
+  font-size: 11px;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reference-dialog .reference-shared-badge {
+  background: #fff7e9;
+  border: 1px solid #9b6a296f;
+  color: #9b6a29;
+  border-radius: 13px;
+  padding: 5px 8px;
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.reference-dialog .reference-shared-badge--none {
+  background: #f2f4f5;
+  color: #737e88;
+  border: 1px solid #737e886f;
+}
+.reference-dialog .reference-mapping-action.v-btn {
+  border-radius: 6px;
+  letter-spacing: 0;
+  font-weight: 600;
+  font-size: 11px;
+  min-width: 105px;
+}
+.reference-dialog .reference-mapping-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  color: #76818b;
+  margin-top: 13px;
+}
+.reference-dialog .reference-mapping-help .v-icon {
+  margin-top: 1px;
+  color: #758d84;
+}
+.reference-dialog .reference-read-only { color: #a1aab2; }
+/* Compact scrollable variable tabs, matching SURFACE threshold switchers. */
+.reference-page .reference-variable-selector {
+  background: #fff;
+  border: 0;
+  border-radius: 0;
+  padding: 2px 0 13px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e6ebee;
+}
+.reference-page .reference-variable-selector-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 0 12px;
+}
+.reference-page .reference-variable-selector-heading h3 {
+  margin: 0;
+  color: #2c3641;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.reference-page .reference-variable-selector-heading p {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: #74808d;
+  line-height: 1.4;
+}
+/* Quick navigation scales better than 150+ arrow clicks. */
+.reference-page .reference-variable-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 1 445px;
+  gap: 10px;
+  min-width: 0;
+}
+.reference-page .reference-variable-jump {
+  flex: 1 1 270px;
+  max-width: 300px;
+  min-width: 165px;
+  margin: 0;
+}
+.reference-page .reference-variable-jump .v-label {
+  font-size: 12px;
+}
+.reference-page .reference-variable-total {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  color: #385e85;
+  background: #eef4fa;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.reference-page .reference-variable-tabs { width: 100%; }
+.reference-page .reference-variable-tabs .v-tabs-bar {
+  background: transparent;
+  height: 43px;
+}
+.reference-page .reference-variable-tabs .v-slide-group__content {
+  align-items: center;
+  gap: 8px;
+}
+.reference-page .reference-variable-tabs .v-tab {
+  height: 31px;
+  min-height: 31px;
+  min-width: 0;
+  max-width: 280px;
+  flex: 0 0 auto;
+  padding: 0 13px;
+  border: 1px solid #d9e2eb;
+  border-radius: 6px;
+  background: #fff;
+  color: #5b6878 !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: background .14s ease, border-color .14s ease;
+}
+.reference-page .reference-variable-tabs .v-tab:not(.v-tab--active):hover {
+  background: #f5f8fb;
+  border-color: #c7d5e3;
+}
+.reference-page .reference-variable-tabs .v-tab--active {
+  color: #fff !important;
+  background: #1976d2 !important;
+  border-color: #1976d2 !important;
+}
+.reference-page .reference-variable-tabs .v-slide-group__prev,
+.reference-page .reference-variable-tabs .v-slide-group__next {
+  flex: 0 0 32px;
+  min-width: 32px;
+}
+.reference-page .reference-variable-tabs .v-slide-group__prev .v-icon,
+.reference-page .reference-variable-tabs .v-slide-group__next .v-icon {
+  color: #87919b;
+  font-size: 22px;
+}
+.reference-page .reference-variable-tabs .v-tabs-slider { display: none; }
+.reference-page .reference-month-toggle.v-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 0;
+  padding: 0 16px;
+  border-top: 0;
+  color: #414b55;
+  font-size: 12px;
+  font-weight: 600;
+}
+.reference-page .reference-month-toggle .v-btn__content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.reference-page .reference-month-toggle:hover {
+  background: #f7f9fa;
+}
+.reference-page .reference-month-toggle-label,
+.reference-page .reference-month-toggle-right {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+}
+.reference-page .reference-month-toggle-right .v-icon {
+  color: #6d7680;
+}
+.reference-page .reference-month-count {
+  font-size: 11px;
+  color: #79818a;
+  font-weight: 500;
+}
+.reference-page .reference-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.reference-page .reference-method-panel {
+  border: 1px solid #e4e7e9;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.reference-page .reference-method-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e8e9eb;
+}
+.reference-page .reference-method-heading h3 {
+  font-weight: 700;
+  font-size: 13px;
+  margin: 0;
+  color: #343a40;
+}
+.reference-page .reference-method-heading p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #7a8389;
+}
+.reference-page .reference-method-range {
+  background: #f1f7f4;
+}
+.reference-page .reference-method-range .v-icon {
+  color: #2a8169;
+}
+.reference-page .reference-method-step {
+  background: #fbf7ee;
+}
+.reference-page .reference-method-step .v-icon {
+  color: #ab812f;
+}
+.reference-page .reference-method-persist {
+  background: #f7f5fa;
+}
+.reference-page .reference-method-persist .v-icon {
+  color: #826ba0;
+}
+.reference-page .reference-range-bulk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fff;
+  padding: 13px 16px;
+  border-bottom: 1px solid #e6e8eb;
+}
+.reference-page .reference-range-bulk .v-input {
+  max-width: 165px;
+}
+.reference-page .reference-range-bulk .v-btn {
+  text-transform: none;
+  letter-spacing: 0;
+}
+/* Collapsed Range remains informative even when every monthly row is hidden. */
+.reference-page .reference-range-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid #e6e8eb;
+  color: #697781;
+  background: #fafbfc;
+}
+.reference-page .reference-range-status--complete {
+  color: #2b8064;
+  background: #f5faf7;
+}
+.reference-page .reference-range-status--partial {
+  color: #a4762b;
+  background: #fffcf6;
+}
+.reference-page .reference-range-status .v-icon { color: inherit !important; }
+.reference-page .reference-range-status-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  line-height: 1.4;
+}
+.reference-page .reference-range-status-copy strong {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.reference-page .reference-range-status-copy span {
+  font-size: 11.5px;
+  color: #66747d;
+}
+.reference-page .reference-range-wrap {
+  overflow-x: auto;
+  max-height: 410px;
+  overflow-y: auto;
+}
+.reference-page .reference-range-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 420px;
+  font-size: 12px;
+}
+.reference-page .reference-range-table th,.reference-page .reference-range-table td {
+  border-bottom: 1px solid #eef0f1;
+  padding: 7px 15px;
+  text-align: left;
+}
+.reference-page .reference-range-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #fafafa;
+  color: #69727a;
+  font-weight: 700;
+}
+.reference-page .reference-range-table tbody th {
+  min-width: 110px;
+  font-weight: 600;
+}
+.reference-page .reference-range-table .v-input {
+  max-width: 230px;
+}
+.reference-page .reference-dual-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(180px,1fr));
+  gap: 13px;
+  padding: 16px;
+}
+.reference-page .reference-empty {
+  text-align: center;
+  color: #858b92;
+  padding: 30px 14px;
+}
+/* Station variable selection: readable even when 100+ variables are selected. */
+.reference-dialog .reference-variable-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.reference-dialog .reference-variable-form-head h3 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #313c46;
+}
+.reference-dialog .reference-variable-form-head p {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #84909a;
+}
+.reference-dialog .reference-select-all.v-input {
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+}
+.reference-dialog .reference-select-all .v-label {
+  font-size: 12px;
+  color: #41526a;
+}
+.reference-dialog .reference-select-all .v-input--selection-controls__input { margin-right: 6px; }
+.reference-dialog .reference-selected-chip { margin: 2px 5px 2px 0; }
+.reference-dialog .reference-more-variables {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 650;
+  color: #416a92;
+  background: #eef4fa;
+  border-radius: 11px;
+  padding: 4px 8px;
+}
+@media (max-width:720px) {
+  .reference-page .reference-workspace {
+    padding: 14px 11px 20px;
   }
-  .reference-page .reference-page-header h1 { margin: 0; color: #202935; line-height: 1.25; }
-  .reference-page .reference-subtitle { color: #687383; font-size: 13px; line-height: 1.6; }
-  .reference-page .reference-header-count {
-    display: flex; align-items: center; gap: 9px; padding: 10px 15px;
-    border: 1px solid #e3e7ed; border-radius: 9px;
-    font-size: 12px; color: #687383; white-space: nowrap;
-  }
-  .reference-page .reference-header-count strong { color: #202935; font-size: 19px; line-height: 1; }
-
-  /* Selection/search panel. */
-  .reference-page .reference-panel {
-    border: 1px solid #e4e8ee; border-radius: 10px; padding: 20px 22px 18px;
-    background: #fff; box-shadow: 0 2px 7px rgba(23, 34, 48, .025);
-  }
-  .reference-page .reference-panel-heading,
-  .reference-threshold-dialog .reference-panel-heading {
-    display: flex; align-items: flex-start; gap: 12px;
-  }
-  .reference-page .reference-section-icon,
-  .reference-threshold-dialog .reference-section-icon {
-    display: inline-flex; flex: 0 0 35px; align-items: center; justify-content: center;
-    width: 35px; height: 35px; border-radius: 9px;
-  }
-  .reference-page .reference-icon-blue,
-  .reference-threshold-dialog .reference-icon-blue { background: #ecf4ff; }
-  .reference-page .reference-section-title,
-  .reference-threshold-dialog .reference-section-title {
-    color: #28323d; font-size: 15px; font-weight: 700; line-height: 20px; margin: 0 0 3px;
-  }
-  .reference-page .reference-section-description,
-  .reference-threshold-dialog .reference-section-description {
-    color: #77818e; font-size: 12px; line-height: 1.5;
+  .reference-page .reference-section-head {
+    padding: 14px;
+    flex-wrap: wrap;
   }
   .reference-page .reference-toolbar {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    flex-wrap: wrap; gap: 12px; margin-top: 23px;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
   }
-  .reference-page .reference-search { min-width: 240px; max-width: 490px; flex: 1 1 300px; }
-  .reference-page .reference-add-button {
-    text-transform: none; letter-spacing: .01em; height: 40px !important; margin: 0;
-    font-weight: 600; box-shadow: none !important;
+  .reference-page .reference-search {
+    max-width: none;
+    flex: 1 1 100%;
+    margin-left: 0;
   }
-
-  /* Station directory and table. */
-  .reference-page .reference-list-section { margin-top: 32px; }
-  .reference-page .reference-list-heading,
-  .reference-threshold-dialog .reference-section-row {
-    display: flex; justify-content: space-between; align-items: center;
-    gap: 12px; flex-wrap: wrap; margin-bottom: 15px;
+  .reference-page .reference-action-btn {
+    margin-left: 0;
+    width: 100%;
   }
-  .reference-page .reference-list-title { margin: 0 0 4px; color: #25303c; font-size: 17px; font-weight: 700; }
-  .reference-page .reference-list-count,
-  .reference-threshold-dialog .reference-list-count {
-    display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 40px;
-    color: #405778; background: #f0f5fb; font-size: 11px; font-weight: 600;
+  .reference-dialog .reference-dialog-content {
+    padding: 14px !important;
   }
-  .reference-page .reference-table-frame {
-    border: 1px solid #e3e7ec; border-radius: 9px;
-    background: #fff; overflow: hidden;
+  .reference-dialog .reference-mapping-search {
+    flex: 1 1 100%;
+    max-width: none;
+    margin-left: 0;
   }
-  .reference-page .reference-station-table { background: #fff; }
-  .reference-page .reference-station-table .v-data-table__wrapper { overflow-x: auto !important; }
-  .reference-page .reference-station-table table { min-width: 830px; border-collapse: collapse; }
-  .reference-page .reference-station-table thead th {
-    height: 44px; background: #f6f7f9 !important; color: #485360 !important;
-    font-size: 12px; font-weight: 700; text-align: center !important; white-space: nowrap;
-    border-bottom: 1px solid #e4e8ed !important;
+  .reference-page .reference-variable-selector-heading { flex-wrap: wrap; }
+  .reference-page .reference-variable-tools {
+    flex: 1 1 100%;
+    justify-content: space-between;
   }
-  .reference-page .reference-station-table tbody td {
-    padding: 13px 12px !important; font-size: 13px !important;
-    text-align: center; color: #374151;
-    border-bottom: 1px solid #e9edf1 !important;
-  }
-  .reference-page .reference-station-table tbody tr:hover { background: #f9fafb !important; }
-  .reference-page .reference-station-name { font-weight: 650; color: #29323e; }
-  .reference-page .reference-code {
-    display: inline-flex; color: #375d92; background: #f0f5fc;
-    font-size: 11.5px; font-weight: 700; border-radius: 5px;
-    border: 1px solid #e4eaf4; padding: 4px 9px;
-  }
-  .reference-page .reference-coordinates { font-variant-numeric: tabular-nums; color: #627081; }
+  .reference-page .reference-variable-jump { max-width: none; }
   .reference-page .reference-actions {
-    display: flex; justify-content: center; align-items: center;
-    gap: 7px; flex-wrap: nowrap; white-space: nowrap;
+    flex-wrap: wrap;
   }
-  .reference-page .reference-actions .v-btn {
-    margin: 0 !important; border-radius: 6px; text-transform: none; letter-spacing: 0;
-    box-shadow: none !important; font-weight: 600; font-size: 12px;
+  .reference-page .reference-range-bulk {
+    flex-wrap: wrap;
   }
-  .reference-page .reference-actions .v-btn.error--text { border-color: #f1c4c4; }
-  .reference-page .reference-station-table .v-data-footer { border-top: 1px solid #e8ebef; }
-
-  /* Dialog styles apply globally because Vuetify moves dialogs into an overlay. */
-  .reference-station-dialog,
-  .reference-threshold-dialog,
-  .reference-delete-dialog {
-    border-radius: 12px !important; overflow: hidden; background: #fff !important; color: #27313e;
+  .reference-page .reference-dual-fields {
+    grid-template-columns: 1fr;
   }
-  .reference-dialog-header {
-    padding: 21px 24px 19px !important; display: flex; align-items: flex-start;
-    gap: 13px; flex-wrap: nowrap; background: #fff;
-  }
-  .reference-dialog-icon {
-    display: inline-flex; flex: 0 0 39px; align-items: center; justify-content: center;
-    width: 39px; height: 39px; border-radius: 10px;
-  }
-  .reference-dialog-icon-blue { background: #edf5ff; }
-  .reference-dialog-icon-purple { background: #f3eef9; }
-  .reference-dialog-icon-red { background: #fff0f0; }
-  .reference-dialog-heading { min-width: 0; }
-  .reference-dialog-heading h2 { color: #263340; font-size: 19px; line-height: 1.25; font-weight: 700; margin: 0 0 6px; }
-  .reference-dialog-heading p { font-size: 12px; line-height: 1.55; color: #7b8795; margin: 0; }
-  .reference-dialog-heading .reference-dialog-station { color: #496488; font-weight: 600; }
-  .reference-dialog-footer {
-    background: #fff; padding: 12px 22px 15px !important; gap: 9px;
-  }
-  .reference-dialog-footer .v-btn {
-    margin: 0 !important; text-transform: none; letter-spacing: 0;
-    font-weight: 600; box-shadow: none !important;
-  }
-
-  /* Station form sections with quiet numbering and clear separation. */
-  .reference-station-dialog .reference-dialog-body { background: #fff; padding: 19px 24px 24px !important; }
-  .reference-station-dialog .reference-form-section {
-    border: 1px solid #e6e9ee; border-radius: 9px; padding: 18px 18px 5px;
-    margin-bottom: 14px; background: #fff;
-  }
-  .reference-station-dialog .reference-form-section-last { margin-bottom: 0; padding-bottom: 12px; }
-  .reference-station-dialog .reference-form-section-heading {
-    display: flex; align-items: flex-start; gap: 11px; margin-bottom: 19px;
-  }
-  .reference-station-dialog .reference-form-number {
-    display: inline-flex; flex: 0 0 30px; align-items: center; justify-content: center;
-    background: #eef4fc; color: #416c9f; border-radius: 8px;
-    height: 30px; font-size: 11px; font-weight: 800;
-  }
-  .reference-station-dialog .reference-form-section-heading h3 {
-    color: #2b3540; margin: 0 0 3px; font-size: 14px; line-height: 18px; font-weight: 700;
-  }
-  .reference-station-dialog .reference-form-section-heading p {
-    color: #89929d; margin: 0; font-size: 11.5px; line-height: 16px;
-  }
-  .reference-station-dialog .reference-form-heading-split,
-  .reference-threshold-dialog .reference-panel-heading-split {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 12px; flex-wrap: wrap;
-  }
-  .reference-station-dialog .reference-form-heading-left,
-  .reference-threshold-dialog .reference-panel-heading-left {
-    display: flex; align-items: flex-start; gap: 11px;
-  }
-  .reference-station-dialog .reference-form-heading-split .v-input,
-  .reference-threshold-dialog .reference-panel-heading-split .v-input {
-    flex: 0 0 auto; margin-top: 4px; font-size: 12px;
-  }
-  .reference-station-dialog .reference-warning-note {
-    display: flex; align-items: flex-start; gap: 8px; margin: 0 0 15px;
-    padding: 10px 12px; border-radius: 7px; background: #fffaf0;
-    border: 1px solid #f5e5c6; color: #8b6527;
-    font-size: 11.5px; line-height: 1.55;
-  }
-  .reference-station-dialog .reference-warning-note .v-icon { margin-top: 1px; }
-  .reference-station-dialog .map-wrapper {
-    padding: 4px; border: 1px solid #dce3eb; background: #fff;
-    border-radius: 9px; overflow: hidden;
-  }
-  .reference-station-dialog .map-small { width: 100%; height: 305px; border-radius: 6px; }
-  .reference-station-dialog .reference-map-help {
-    display: flex; align-items: center; gap: 7px;
-    color: #687c94; font-size: 11.5px; line-height: 1.5; margin-top: 9px;
-  }
-  .reference-station-dialog .v-text-field input,
-  .reference-station-dialog .v-text-field input:focus {
-    border: none !important; box-shadow: none !important;
-    outline: none !important; background: transparent !important;
-  }
-  .reference-station-dialog .v-text-field--outlined fieldset { border-width: 1px !important; }
-  .reference-station-dialog .v-text-field--outlined.v-input--is-focused fieldset { border-color: #1976d2 !important; }
-
-  /* Chips can grow without clipping their floating label. */
-  .reference-station-dialog .scrollable-autocomplete .v-input__slot,
-  .reference-threshold-dialog .scrollable-autocomplete .v-input__slot { max-height: none !important; }
-  .reference-station-dialog .scrollable-autocomplete .v-select__selections,
-  .reference-threshold-dialog .scrollable-autocomplete .v-select__selections {
-    max-height: 150px; min-height: 42px !important;
-    overflow-y: auto; overflow-x: hidden;
-    margin: 7px 0 5px; padding: 9px 11px !important;
-    box-sizing: border-box;
-    align-content: flex-start; align-self: flex-start;
-  }
-
-  /* Threshold editing: one selector, one variable switcher, one method editor. */
-  .reference-threshold-dialog { position: relative; }
-  .reference-threshold-dialog .reference-threshold-body { padding: 20px 24px 24px !important; background: #fff; }
-  .reference-threshold-dialog .reference-threshold-variable-panel {
-    background: #fff; border: 1px solid #e5e9ee; border-radius: 10px;
-    padding: 18px 19px 12px;
-  }
-  .reference-threshold-dialog .reference-threshold-autocomplete { margin-top: 22px; }
-  .reference-threshold-dialog .reference-selection-meta { margin-top: -6px; font-size: 11.5px; color: #87919d; }
-  .reference-threshold-dialog .reference-save-note {
-    display: flex; align-items: flex-start; gap: 9px; margin-top: 15px;
-    background: #f2f7fd; border: 1px solid #dce9fa; border-radius: 8px;
-    padding: 11px 14px; color: #506984; font-size: 12px; line-height: 1.5;
-  }
-  .reference-threshold-dialog .reference-save-note .v-icon { flex: 0 0 auto; margin-top: 1px; }
-  .reference-threshold-dialog .reference-threshold-switcher { margin-top: 30px; }
-  .reference-threshold-dialog .reference-threshold-content-title {
-    color: #25303c; font-size: 17px; font-weight: 700; margin: 0 0 4px;
-  }
-  .reference-threshold-dialog .reference-threshold-slide {
-    border-bottom: 1px solid #e5e9ef; padding-bottom: 13px;
-  }
-  .reference-threshold-dialog .reference-threshold-slide .v-slide-group__content { gap: 8px; align-items: center; }
-  .reference-threshold-dialog .reference-variable-button {
-    border-radius: 7px; height: 34px; font-size: 12px;
-    font-weight: 600; text-transform: none; letter-spacing: 0;
-    margin: 3px 0; box-shadow: none !important;
-  }
-  .reference-threshold-dialog .reference-variable-button:not(.reference-variable-button--active) {
-    color: #65717e; border-color: #dfe5ec;
-  }
-  .reference-threshold-dialog .reference-variable-button--active { color: #fff !important; }
-  .reference-threshold-dialog .reference-current-variable {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; flex-wrap: wrap; padding: 24px 1px 15px;
-  }
-  .reference-threshold-dialog .reference-current-variable-name { display: flex; gap: 10px; align-items: center; }
-  .reference-threshold-dialog .reference-variable-indicator { height: 33px; width: 4px; background: #7252ad; border-radius: 2px; }
-  .reference-threshold-dialog .reference-current-variable-name small {
-    color: #939ba6; font-size: 10px; font-weight: 700; letter-spacing: .07em;
-  }
-  .reference-threshold-dialog .reference-current-variable-name h3 {
-    font-size: 16px; line-height: 1.2; font-weight: 700; color: #29313c; margin: 2px 0 0;
-  }
-  .reference-threshold-dialog .reference-current-context { font-size: 11.5px; color: #89939f; }
-  .reference-threshold-dialog .reference-method-tabs { border-bottom: 1px solid #e6e9ed; }
-  .reference-threshold-dialog .reference-method-tabs .v-tab {
-    font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; min-width: 105px;
-  }
-  .reference-threshold-dialog .reference-method-marker {
-    width: 7px; height: 7px; display: inline-block; border-radius: 50%; margin-right: 8px;
-  }
-  .reference-threshold-dialog .marker-range { background: #41ae9f; }
-  .reference-threshold-dialog .marker-step { background: #dfa846; }
-  .reference-threshold-dialog .marker-persist { background: #9c80ca; }
-  .reference-threshold-dialog .reference-method-content { background: #fff; padding-top: 17px; }
-  .reference-threshold-dialog .reference-range-panel {
-    border: 1px solid #e4e9eb; border-top: 3px solid #41ae9f;
-    border-radius: 9px; background: #fff; padding: 17px 17px 14px; margin-bottom: 17px;
-  }
-  .reference-threshold-dialog .reference-method-heading { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 17px; }
-  .reference-threshold-dialog .reference-method-heading h3 {
-    color: #2b3540; font-size: 14px; font-weight: 700; line-height: 19px; margin: 0 0 3px;
-  }
-  .reference-threshold-dialog .reference-method-heading p,
-  .reference-threshold-dialog .reference-bulk-hint {
-    color: #84909d; font-size: 11.5px; line-height: 1.5; margin: 0;
-  }
-  .reference-threshold-dialog .reference-method-icon {
-    display: inline-flex; align-items: center; justify-content: center; flex: 0 0 32px;
-    width: 32px; height: 32px; border-radius: 8px;
-  }
-  .reference-threshold-dialog .reference-method-icon.method-range { color: #128b7c; background: #e7f7f4; }
-  .reference-threshold-dialog .reference-method-icon .v-icon { color: inherit !important; }
-  .reference-threshold-dialog .reference-bulk-button { text-transform: none; letter-spacing: 0; font-weight: 600; }
-  .reference-threshold-dialog .reference-bulk-hint { margin-top: 14px; }
-  .reference-threshold-dialog .reference-threshold-table-wrap {
-    border: 1px solid #e3e7ec; border-radius: 9px; overflow: hidden;
-  }
-  .reference-threshold-dialog .reference-threshold-table { background: #fff; }
-  .reference-threshold-dialog .reference-threshold-table .v-data-table__wrapper { overflow-x: auto !important; }
-  .reference-threshold-dialog .reference-threshold-table table { min-width: 450px; border-collapse: collapse; }
-  .reference-threshold-dialog .reference-threshold-table thead th {
-    background: #f6f7f9 !important; color: #485360 !important;
-    font-size: 12px !important; font-weight: 700 !important;
-    text-align: center !important; height: 45px; white-space: nowrap;
-  }
-  .reference-threshold-dialog .reference-threshold-table tbody td {
-    padding: 9px 14px !important; text-align: center !important;
-    color: #374151; font-size: 13px !important; border-top: 1px solid #ebedf1 !important;
-  }
-  .reference-threshold-dialog .reference-threshold-table tbody tr:hover { background: #f9fafb !important; }
-  .reference-threshold-dialog .reference-threshold-table .threshold-field { max-width: 190px; margin: 3px auto; }
-  .reference-threshold-dialog .reference-threshold-table .threshold-field .v-input__slot { margin-bottom: 0; }
-  .reference-threshold-dialog .reference-method-intro {
-    display: flex; align-items: center; gap: 9px;
-    padding: 13px 15px; margin-bottom: 16px; border-radius: 8px;
-    font-size: 12px; line-height: 1.5;
-  }
-  .reference-threshold-dialog .method-intro-step { background: #fff9ee; color: #976e2f; border: 1px solid #f3e8ce; }
-  .reference-threshold-dialog .method-intro-persist { background: #f8f3fc; color: #775495; border: 1px solid #ece0f5; }
-  .reference-threshold-dialog .reference-threshold-empty {
-    border: 1px dashed #d9dfe7; border-radius: 10px; min-height: 190px;
-    display: flex; align-items: center; justify-content: center;
-    flex-direction: column; gap: 8px; padding: 25px; margin-top: 25px; text-align: center;
-  }
-  .reference-threshold-dialog .reference-threshold-empty h3 { font-size: 14px; color: #374151; font-weight: 700; margin: 0; }
-  .reference-threshold-dialog .reference-threshold-empty p { font-size: 12px; color: #87919e; margin: 0; }
-  .reference-threshold-dialog .reference-footer-hint {
-    display: inline-flex; gap: 6px; align-items: center; color: #87919d; font-size: 11.5px;
-  }
-  .reference-delete-dialog .reference-delete-body { padding: 22px 24px !important; font-size: 13px; color: #475467; }
-
-  /* Original Leaflet fullscreen control remains functional. */
-  .reference-station-dialog .fullscreen-button-width {
-    width: 32px !important; height: 32px !important; line-height: 32px !important;
-    padding: 0 !important; text-align: center !important;
-  }
-  .reference-station-dialog .resize-map-icon { font-size: 20px !important; line-height: 32px !important; color: #333; }
-  .reference-station-dialog .leaflet-control-button { text-decoration: none !important; }
-
-  @media (max-width: 960px) {
-    .reference-page .reference-toolbar { align-items: stretch; }
-    .reference-page .reference-search { max-width: none; }
-  }
-  @media (max-width: 600px) {
-    .reference-page .reference-shell { padding: 8px 12px 27px; }
-    .reference-page .reference-header-count { display: none; }
-    .reference-page .reference-panel { padding: 17px 14px 14px; }
-    .reference-page .reference-toolbar { flex-direction: column; }
-    .reference-page .reference-search, .reference-page .reference-add-button { width: 100%; max-width: none; }
-    .reference-page .reference-list-section { margin-top: 25px; }
-    .reference-dialog-header { padding: 17px 16px 15px !important; }
-    .reference-station-dialog .reference-dialog-body,
-    .reference-threshold-dialog .reference-threshold-body { padding: 16px !important; }
-    .reference-station-dialog .reference-form-section { padding: 15px 13px 4px; }
-    .reference-station-dialog .reference-form-section-last { padding-bottom: 11px; }
-    .reference-station-dialog .map-small { height: 250px; }
-    .reference-threshold-dialog .reference-threshold-variable-panel { padding: 15px 13px 10px; }
-    .reference-threshold-dialog .reference-range-panel { padding: 14px 12px 13px; }
-    .reference-threshold-dialog .reference-current-context,
-    .reference-threshold-dialog .reference-footer-hint { display: none; }
-    .reference-dialog-footer { padding: 11px 14px !important; }
-    .reference-dialog-footer .v-btn { font-size: 11px; }
-  }
+}
 </style>
 {% endblock %}

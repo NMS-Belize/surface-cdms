@@ -377,7 +377,8 @@ ENDPOINT_PARENT_PAGE = {
     "toggle-reference-station-active": ("reference-station", "write"),
     "save-reference-station-thresholds": ("reference-station", "write"),
     "delete-reference-station": ("reference-station", "delete"),
-
+    "load-reference-station-mappings": ("reference-station", "read"),
+    "save-reference-station-mapping": ("reference-station", "write"),
 
     # -------------------------------------------------------------------------
     # Custom Threshold Page (custom-threshold)

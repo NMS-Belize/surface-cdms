@@ -218,13 +218,16 @@ urlpatterns = [
 
     # Reference Station Page
     path('wx/quality_control/reference_station/', views.ReferenceStationView.as_view(), name='reference-station'),
-    path('wx/quality_control/reference_station/load/',views.load_reference_stations,name='load-reference-stations'), # Load reference stations
-    path('wx/quality_control/reference_station/create/',views.create_reference_station,name='create-reference-station'), # Create reference station
-    path('wx/quality_control/reference_station/update/<int:id>/',views.modify_reference_station,name='modify-reference-station'), # Update reference station
+    path('wx/quality_control/reference_station/load/', views.load_reference_stations, name='load-reference-stations'),
+    path('wx/quality_control/reference_station/create/', views.create_reference_station, name='create-reference-station'),
+    path('wx/quality_control/reference_station/update/<int:id>/', views.modify_reference_station, name='modify-reference-station'),
     path('wx/quality_control/reference_station/delete/<int:id>/', views.delete_reference_station, name='delete-reference-station'),
     path('wx/quality_control/reference_station/variables/load/', views.load_reference_station_variables, name='load-reference-station-variables'),
     path('wx/quality_control/reference_station/<int:id>/thresholds/load/', views.load_reference_station_thresholds, name='load-reference-station-thresholds'),
     path('wx/quality_control/reference_station/<int:id>/thresholds/save/', views.save_reference_station_thresholds, name='save-reference-station-thresholds'),
+    # NEW: two simple station mapping routes (one GET, one POST).
+    path('wx/quality_control/reference_station/<int:id>/stations/load/', views.load_reference_station_mappings, name='load-reference-station-mappings'),
+    path('wx/quality_control/reference_station/<int:id>/stations/save/', views.save_reference_station_mapping, name='save-reference-station-mapping'),
 
 
     # Custom Threshold

@@ -10,6 +10,7 @@ import random
 import pyoscar
 import calendar
 from collections import defaultdict
+from contextlib import closing
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import wx.export_surface_oscar as exso
 from datetime import datetime as datetime_constructor
@@ -34,7 +35,8 @@ from openpyxl import Workbook
 import tempfile
 import psycopg2
 import pytz
-from django.db.models import Q
+from django.conf import settings
+from django.db.models import Q, Count, Max, IntegerField, Case, When
 from wx.decorators import wx_permission_required, wx_mapped_permission_required
 from django.contrib import messages
 from django.core.files.base import ContentFile
@@ -123,7 +125,6 @@ from wx.models import MaintenanceReportEquipment
 from wx.models import QcRangeThreshold, QcStepThreshold, QcPersistThreshold
 from simple_history.utils import update_change_reason
 from django.db.models.functions import Cast
-from django.db.models import IntegerField, Q, Case, When, IntegerField
 from django.utils.timezone import localtime
 from django.utils import timezone as dj_timezone
 
@@ -3662,8 +3663,6 @@ def MonthlyFormDelete(request):
     Uses one database connection and transaction for all selected days.
     Keeps the original date-range predicates for index/chunk pruning.
     """
-    from time import perf_counter
-    from contextlib import closing
 
     started = perf_counter()
     date_str = request.GET.get('date')
@@ -3831,8 +3830,6 @@ def monthly_capture_update_empty_col(request):
 
     because PostgreSQL/Timescale can use datetime indexes and chunk pruning.
     """
-
-    from contextlib import closing
 
     request_date_str = request.GET.get('date')      # Expected format: YYYY-MM
     station_id = request.GET.get('station_id')
@@ -4868,9 +4865,6 @@ class ProductCompareView(WxPermissionRequiredMixin, LoginRequiredMixin, Template
         permission gate as the page. The SQL below uses parameterized values
         and a fixed whitelist of table names/columns.
         """
-        from datetime import datetime
-        from django.db import connection
-        from django.http import JsonResponse
 
         source_names = {
             'rawdata': ('raw_data', 'datetime'),
@@ -4907,7 +4901,7 @@ class ProductCompareView(WxPermissionRequiredMixin, LoginRequiredMixin, Template
         def parse_date(text):
             for date_format in date_formats:
                 try:
-                    return datetime.strptime(text, date_format)
+                    return datetime_constructor.strptime(text, date_format)
                 except (TypeError, ValueError):
                     continue
             raise ValueError('Invalid date format')
@@ -4996,946 +4990,358 @@ class ProductCompareView(WxPermissionRequiredMixin, LoginRequiredMixin, Template
         })
 
 
+# #######################################################################################################################
+
+def _ref_json(request):
+    try:
+        data = json.loads(request.body.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError('Invalid JSON request.')
+    if not isinstance(data, dict):
+        raise ValueError('Expected a JSON object.')
+    return data
+
+
+def _ref_id(value, name, optional=False):
+    if optional and value is None:
+        return None
+    if isinstance(value, bool) or not str(value).isdecimal():
+        raise ValueError('{} must be a positive integer.'.format(name))
+    number = int(value)
+    if number < 0:
+        raise ValueError('{} must be a positive integer.'.format(name))
+    return number
+
+
+def _ref_number(value, label, optional=False):
+    if value is None or (isinstance(value, str) and not value.strip()):
+        if optional:
+            return None
+        raise ValueError('{} is required.'.format(label))
+    if isinstance(value, bool):
+        raise ValueError('{} must be a number.'.format(label))
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError('{} must be a number.'.format(label))
+    if not math.isfinite(number):
+        raise ValueError('{} must be a finite number.'.format(label))
+    return number
+
+
+def _ref_variable_ids(value):
+    if not isinstance(value, list) or len(value) > 1000:
+        raise ValueError('Variables must be a list of IDs (maximum 1000).')
+
+    ids = [_ref_id(x, 'Variable ID') for x in value]
+
+    if len(ids) != len(set(ids)):
+        raise ValueError('Duplicate variables were supplied.')
+
+    valid = set(Variable.objects.filter(id__in=ids).values_list('id', flat=True))
+
+    if set(ids) != valid:
+        raise ValueError('One or more variables do not exist.')
+    return set(ids)
+
+
+def _ref_station_fields(data):
+    code = str(data.get('code') or '').strip()
+    name = str(data.get('name') or '').strip()
+    if not code or len(code) > 64:
+        raise ValueError('Station code is required (up to 64 characters).')
+    if not name or len(name) > 256:
+        raise ValueError('Station name is required (up to 256 characters).')
+    # Reference stations are logical QC configurations. No coordinates are
+    # required in the request, and supplied coordinates are intentionally ignored.
+    ids = _ref_variable_ids(data.get('variable_ids', []))
+    return dict(code=code, name=name), ids
+
+
+def _ref_sync_variables(station, desired):
+    previous = set(StationVariable.objects.filter(station=station).values_list('variable_id', flat=True))
+    removed = previous - desired
+    if removed:
+        # Never silently destroy configured QC rules when editing station variables.
+        has_thresholds = (
+            QcRangeThreshold.objects.filter(station=station, variable_id__in=removed).exists()
+            or QcStepThreshold.objects.filter(station=station, variable_id__in=removed).exists()
+            or QcPersistThreshold.objects.filter(station=station, variable_id__in=removed).exists()
+        )
+        if has_thresholds:
+            raise ValueError('Clear thresholds for removed variables before unassigning them.')
+        StationVariable.objects.filter(station=station, variable_id__in=removed).delete()
+    for var_id in desired - previous:
+        StationVariable.objects.get_or_create(station=station, variable_id=var_id)
+
 
 class ReferenceStationView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     template_name = 'wx/quality_control/reference_station.html'
 
 
-# helpers for referencestation
-def parse_optional_float(value):
-    """
-    Convert a value to float.
-
-    Empty values become None.
-    Invalid values raise ValueError.
-    """
-
-    if value in ['', None, '---']:
-        return None
-
-    return float(value)
-
-def parse_optional_int(value):
-    """
-    Convert a value to int.
-
-    Empty values become None.
-    Invalid values raise ValueError.
-    """
-
-    if value in ['', None, '---']:
-        return None
-
-    return int(value)
-
-
-@require_http_methods(["GET"])
+@require_http_methods(['GET'])
 @wx_mapped_permission_required
 def load_reference_stations(request):
-    """
-    Load all stations marked as reference stations.
-
-    Also includes the variable IDs associated with each station through
-    StationVariable.
-    """
-
-    reference_stations = list(
-        Station.objects.filter(
-            is_reference=True
-        ).order_by('name')
-    )
-
-    station_ids = [station.id for station in reference_stations]
-
-    station_variable_rows = StationVariable.objects.filter(
-        station_id__in=station_ids
-    ).values(
-        'station_id',
-        'variable_id'
-    )
-
-    station_variables_map = {}
-
-    for row in station_variable_rows:
-        station_id = row['station_id']
-        variable_id = row['variable_id']
-
-        if station_id not in station_variables_map:
-            station_variables_map[station_id] = []
-
-        station_variables_map[station_id].append(variable_id)
-
-    data = []
-
-    for station in reference_stations:
-        data.append({
-            'id': station.id,
-            'code': station.code,
-            'name': station.name,
-            'latitude': station.latitude,
-            'longitude': station.longitude,
-            'variable_ids': station_variables_map.get(station.id, []),
-        })
-
-    return JsonResponse({
-        'reference_stations': data
-    })
+    references = list(Station.objects.filter(is_reference=True).order_by('name', 'id'))
+    ids = [s.id for s in references]
+    variable_map = {}
+    for row in StationVariable.objects.filter(station_id__in=ids).values('station_id', 'variable_id'):
+        variable_map.setdefault(row['station_id'], []).append(row['variable_id'])
+    # Count the *actual station rows* assigned to each reference station.
+    # Do not use a grouped values().annotate() query here: any additional
+    # GROUP BY columns can produce multiple rows per reference station, and
+    # turning those rows into a dictionary silently replaces earlier counts.
+    # The station directory is small, so one flat ID query is straightforward.
+    counts = {}
+    for reference_id in (Station.objects
+                         .filter(reference_station_id__in=ids, is_reference=False)
+                         .order_by()
+                         .values_list('reference_station_id', flat=True)):
+        counts[reference_id] = counts.get(reference_id, 0) + 1
+    return JsonResponse({'reference_stations': [{
+        'id': s.id, 'code': s.code, 'name': s.name,
+        'latitude': s.latitude, 'longitude': s.longitude,
+        'variable_ids': sorted(variable_map.get(s.id, [])),
+        'variable_count': len(variable_map.get(s.id, [])),
+        'mapped_station_count': counts.get(s.id, 0),
+    } for s in references]})
 
 
-@require_http_methods(["POST"])
+@require_http_methods(['GET'])
+@wx_mapped_permission_required
+def load_reference_station_variables(request):
+    return JsonResponse({'variables': [{
+        'id': v.id, 'name': v.name, 'symbol': v.symbol,
+        'display_name': '{} ({})'.format(v.name, v.symbol) if v.symbol else v.name,
+    } for v in Variable.objects.all().order_by('name', 'id')]})
+
+
+@require_http_methods(['POST'])
 @wx_mapped_permission_required
 @transaction.atomic
 def create_reference_station(request):
-    """
-    Create a new reference station.
-
-    Required fields:
-    - code
-    - name
-    - latitude
-    - longitude
-
-    Optional:
-    - is_active
-    - variable_ids
-
-    We set:
-    - is_reference=True
-    - utc_offset_minutes=settings.TIMEZONE_OFFSET
-    """
-
-    data = json.loads(request.body.decode('utf-8'))
-
-    code = data.get('code')
-    name = data.get('name')
-    latitude = data.get('latitude')
-    longitude = data.get('longitude')
-    is_active = False # set to False because the station is only for referencing
-    variable_ids = data.get('variable_ids', [])
-
-    if not code:
-        return JsonResponse({
-            'message': 'Code is required.'
-        }, status=400)
-
-    if not name:
-        return JsonResponse({
-            'message': 'Name is required.'
-        }, status=400)
-
-    if latitude in ['', None]:
-        return JsonResponse({
-            'message': 'Latitude is required.'
-        }, status=400)
-
-    if longitude in ['', None]:
-        return JsonResponse({
-            'message': 'Longitude is required.'
-        }, status=400)
-
     try:
-        latitude = float(latitude)
-    except (TypeError, ValueError):
-        return JsonResponse({
-            'message': 'Latitude must be a valid number.'
-        }, status=400)
-
-    try:
-        longitude = float(longitude)
-    except (TypeError, ValueError):
-        return JsonResponse({
-            'message': 'Longitude must be a valid number.'
-        }, status=400)
-
-    if latitude < -90 or latitude > 90:
-        return JsonResponse({
-            'message': 'Latitude must be between -90 and 90.'
-        }, status=400)
-
-    if longitude < -180 or longitude > 180:
-        return JsonResponse({
-            'message': 'Longitude must be between -180 and 180.'
-        }, status=400)
-
-    if not isinstance(variable_ids, list):
-        return JsonResponse({
-            'message': 'Variables must be provided as a list.'
-        }, status=400)
-
-    try:
-        variable_ids = [int(variable_id) for variable_id in variable_ids]
-    except (TypeError, ValueError):
-        return JsonResponse({
-            'message': 'Invalid variable selection.'
-        }, status=400)
-
-    valid_variable_ids = list(
-        Variable.objects.filter(
-            id__in=variable_ids
-        ).values_list(
-            'id',
-            flat=True
-        )
-    )
-
-    try:
+        fields, ids = _ref_station_fields(_ref_json(request))
+        # These stations supply thresholds, not operational observations.
+        # Station.latitude / longitude are currently NOT NULL in the shared
+        # Station model. Use placeholders for this non-geographic QC reference.
+        # Do not interpret (0, 0) as a real station location.
         station = Station.objects.create(
-            code=code,
-            name=name,
-            latitude=latitude,
-            longitude=longitude,
-            is_active=is_active,
-            is_reference=True,
+            **fields, latitude=0.0, longitude=0.0,
+            is_reference=True, is_active=False,
             utc_offset_minutes=settings.TIMEZONE_OFFSET,
         )
-
+        _ref_sync_variables(station, ids)
+    except ValueError as e:
+        return JsonResponse({'message': str(e)}, status=400)
     except IntegrityError:
-        return JsonResponse({
-            'message': f'A station with code "{code}" already exists.'
-        }, status=400)
-
-    for variable_id in valid_variable_ids:
-        StationVariable.objects.get_or_create(
-            station=station,
-            variable_id=variable_id
-        )
-
-    return JsonResponse({
-        'message': 'Reference station created successfully.',
-        'station': {
-            'id': station.id,
-            'code': station.code,
-            'name': station.name,
-            'latitude': station.latitude,
-            'longitude': station.longitude,
-            'is_active': station.is_active,
-            'variable_ids': valid_variable_ids,
-        }
-    })
+        return JsonResponse({'message': 'Station code already exists or the record could not be saved.'}, status=409)
+    return JsonResponse({'message': 'Reference station created.', 'id': station.id}, status=201)
 
 
-@require_http_methods(["PUT"])
+@require_http_methods(['PUT'])
 @wx_mapped_permission_required
 @transaction.atomic
 def modify_reference_station(request, id):
-    """
-    Modify an existing reference station.
-
-    This updates the simple station fields and syncs the selected variables
-    through StationVariable.
-    """
-
-    station = get_object_or_404(
-        Station,
-        id=id,
-        is_reference=True
-    )
-
-    data = json.loads(request.body.decode('utf-8'))
-
-    code = data.get('code')
-    name = data.get('name')
-    latitude = data.get('latitude')
-    longitude = data.get('longitude')
-    is_active = False # set to False because the station is only for referencing
-    variable_ids = data.get('variable_ids', [])
-
-    if not code:
-        return JsonResponse({
-            'message': 'Code is required.'
-        }, status=400)
-
-    if not name:
-        return JsonResponse({
-            'message': 'Name is required.'
-        }, status=400)
-
-    if latitude in ['', None]:
-        return JsonResponse({
-            'message': 'Latitude is required.'
-        }, status=400)
-
-    if longitude in ['', None]:
-        return JsonResponse({
-            'message': 'Longitude is required.'
-        }, status=400)
-
+    station = get_object_or_404(Station.objects.select_for_update(), pk=id, is_reference=True)
     try:
-        latitude = float(latitude)
-    except (TypeError, ValueError):
-        return JsonResponse({
-            'message': 'Latitude must be a valid number.'
-        }, status=400)
-
-    try:
-        longitude = float(longitude)
-    except (TypeError, ValueError):
-        return JsonResponse({
-            'message': 'Longitude must be a valid number.'
-        }, status=400)
-
-    if latitude < -90 or latitude > 90:
-        return JsonResponse({
-            'message': 'Latitude must be between -90 and 90.'
-        }, status=400)
-
-    if longitude < -180 or longitude > 180:
-        return JsonResponse({
-            'message': 'Longitude must be between -180 and 180.'
-        }, status=400)
-
-    if not isinstance(variable_ids, list):
-        return JsonResponse({
-            'message': 'Variables must be provided as a list.'
-        }, status=400)
-
-    try:
-        variable_ids = [int(variable_id) for variable_id in variable_ids]
-    except (TypeError, ValueError):
-        return JsonResponse({
-            'message': 'Invalid variable selection.'
-        }, status=400)
-
-    valid_variable_ids = list(
-        Variable.objects.filter(
-            id__in=variable_ids
-        ).values_list(
-            'id',
-            flat=True
-        )
-    )
-
-    station.code = code
-    station.name = name
-    station.latitude = latitude
-    station.longitude = longitude
-    station.is_active = is_active
-    station.is_reference = True
-
-    try:
-        station.save()
-
-    except IntegrityError:
-        return JsonResponse({
-            'message': f'A station with code "{code}" already exists.'
-        }, status=400)
-
-    # Find variables that are currently associated with this station.
-    existing_variable_ids = set(
-        StationVariable.objects.filter(
-            station=station
-        ).values_list(
-            'variable_id',
-            flat=True
-        )
-    )
-
-    # Convert the newly selected variables to a set.
-    new_variable_ids = set(valid_variable_ids)
-
-    # Variables that were removed by the user.
-    removed_variable_ids = existing_variable_ids - new_variable_ids
-
-    # If variables were removed, also remove their threshold records.
-    if removed_variable_ids:
-        QcRangeThreshold.objects.filter(
-            station=station,
-            variable_id__in=removed_variable_ids
-        ).delete()
-
-        QcStepThreshold.objects.filter(
-            station=station,
-            variable_id__in=removed_variable_ids
-        ).delete()
-
-        QcPersistThreshold.objects.filter(
-            station=station,
-            variable_id__in=removed_variable_ids
-        ).delete()
-
-    # Remove StationVariable rows that are no longer selected.
-    StationVariable.objects.filter(
-        station=station
-    ).exclude(
-        variable_id__in=valid_variable_ids
-    ).delete()
-
-    # Add newly selected variables.
-    for variable_id in valid_variable_ids:
-        StationVariable.objects.get_or_create(
-            station=station,
-            variable_id=variable_id
-        )
-
-    return JsonResponse({
-        'message': 'Reference station updated successfully.',
-        'station': {
-            'id': station.id,
-            'code': station.code,
-            'name': station.name,
-            'latitude': station.latitude,
-            'longitude': station.longitude,
-            'is_active': station.is_active,
-            'variable_ids': valid_variable_ids,
-        }
-    })
+        fields, ids = _ref_station_fields(_ref_json(request))
+        _ref_sync_variables(station, ids)
+        for key, value in fields.items():
+            setattr(station, key, value)
+        station.is_active = False
+        # Preserve existing coordinates: edits only change identity / variables.
+        station.save(update_fields=['code', 'name', 'is_active'])
+    except ValueError as e:
+        # _ref_sync_variables validates removal before making any changes.
+        return JsonResponse({'message': str(e)}, status=400)
+    except (IntegrityError, ProtectedError):
+        return JsonResponse({'message': 'Unable to change variables due to existing related records or duplicate code.'}, status=409)
+    return JsonResponse({'message': 'Reference station updated.'})
 
 
-@require_http_methods(["DELETE"])
+@require_http_methods(['DELETE'])
 @wx_mapped_permission_required
 @transaction.atomic
 def delete_reference_station(request, id):
-    """
-    Delete a reference station.
-
-    If the reference station is connected to other database records,
-    return a friendly error instead of showing an IntegrityError page.
-    """
-
-    station = get_object_or_404(
-        Station,
-        id=id,
-        is_reference=True
-    )
-
-    station_name = station.name
-
+    station = get_object_or_404(Station.objects.select_for_update(), pk=id, is_reference=True)
+    if Station.objects.filter(reference_station_id=id, is_reference=False).exists():
+        return JsonResponse({'message': 'Unassign mapped stations before deleting this reference station.'}, status=409)
     try:
         station.delete()
-
     except (ProtectedError, IntegrityError):
-        return JsonResponse({
-            'message': (
-                f'Cannot delete reference station "{station_name}" because it is '
-                f'associated with other records in the database.'
-            )
-        }, status=400)
-
-    return JsonResponse({
-        'message': f'Reference station "{station_name}" deleted successfully.'
-    })
+        return JsonResponse({'message': 'This reference station has related records and cannot be deleted.'}, status=409)
+    return JsonResponse({'message': 'Reference station deleted.'})
 
 
-@require_http_methods(["GET"])
+@require_http_methods(['GET'])
 @wx_mapped_permission_required
-def load_reference_station_variables(request):
-    """
-    Load variables that can be associated with a reference station.
-    """
-
-    variables = Variable.objects.all().order_by('name')
-
-    data = []
-
-    for variable in variables:
-        data.append({
-            'id': variable.id,
-            'name': variable.name,
-            'symbol': variable.symbol,
-            'display_name': f'{variable.name} ({variable.symbol})' if variable.symbol else variable.name,
-        })
-
-    return JsonResponse({
-        'variables': data
-    })
+def load_reference_station_mappings(request, id):
+    reference = get_object_or_404(Station, pk=id, is_reference=True)
+    # Small data response: the client filters/sorts regular stations locally.
+    # Do not include reference stations as possible mapping targets.
+    refs = {r['id']: '{} ({})'.format(r['name'], r['code'])
+            for r in Station.objects.filter(is_reference=True).values('id', 'name', 'code')}
+    variables = set(StationVariable.objects.filter(station=reference).values_list('variable_id', flat=True))
+    stations = list(Station.objects.filter(is_reference=False).order_by('name', 'id')
+                    .values('id', 'name', 'code', 'is_automatic', 'is_active', 'reference_station_id'))
+    ids = [s['id'] for s in stations]
+    shared = {}
+    for row in StationVariable.objects.filter(station_id__in=ids).values('station_id', 'variable_id'):
+        if row['variable_id'] in variables:
+            shared[row['station_id']] = shared.get(row['station_id'], 0) + 1
+    return JsonResponse({'reference': {'id': reference.id, 'name': reference.name, 'code': reference.code},
+                         'stations': [{**s,
+                                       'reference_name': refs.get(s['reference_station_id'], ''),
+                                       'shared_variable_count': shared.get(s['id'], 0)} for s in stations]})
 
 
-@require_http_methods(["GET"])
+@require_http_methods(['POST'])
+@wx_mapped_permission_required
+@transaction.atomic
+def save_reference_station_mapping(request, id):
+    """Write a SINGLE assignment. No snapshot lists or expected-ID conversions."""
+    reference = get_object_or_404(Station.objects.select_for_update(), pk=id, is_reference=True)
+    try:
+        data = _ref_json(request)
+        station_id = _ref_id(data.get('station_id'), 'Station ID')
+        action = data.get('action')
+        if action not in ('assign', 'remove'):
+            raise ValueError('Invalid mapping action.')
+        if type(data.get('confirm_reassign', False)) is not bool:
+            raise ValueError('Invalid reassignment confirmation.')
+    except ValueError as e:
+        return JsonResponse({'message': str(e)}, status=400)
+
+    station = get_object_or_404(Station.objects.select_for_update(), pk=station_id, is_reference=False)
+    if action == 'remove':
+        if station.reference_station_id != reference.id:
+            return JsonResponse({'message': 'This station is not assigned here. Refresh the list.'}, status=409)
+        station.reference_station = None
+        message = 'Station unassigned.'
+    else:
+        if (station.reference_station_id not in (None, reference.id)
+                and data.get('confirm_reassign') is not True):
+            return JsonResponse({'message': 'This station is assigned elsewhere. Choose Move here to confirm.'}, status=409)
+        if station.reference_station_id == reference.id:
+            return JsonResponse({'message': 'Station is already assigned here.',
+                                 'station_id': station.id, 'reference_station_id': reference.id})
+        message = 'Station moved to this reference.' if station.reference_station_id else 'Station assigned.'
+        station.reference_station = reference
+    station.save(update_fields=['reference_station'])
+    return JsonResponse({'message': message, 'station_id': station.id,
+                         'reference_station_id': station.reference_station_id})
+
+
+def _ref_optional_pair(value1, value2, label1, label2, integer_second=False):
+    a = _ref_number(value1, label1, optional=True)
+    b = _ref_number(value2, label2, optional=True)
+    if a is None and b is None:
+        return None
+    if a is None or b is None:
+        raise ValueError('Provide both {} and {}, or leave both blank.'.format(label1, label2))
+    if integer_second and (not b.is_integer() or b < 1):
+        raise ValueError('{} must be a positive whole number.'.format(label2))
+    return a, (int(b) if integer_second else b)
+
+
+@require_http_methods(['GET'])
 @wx_mapped_permission_required
 def load_reference_station_thresholds(request, id):
-    """
-    Load Range, Step, and Persist thresholds for a reference station.
-
-    Range thresholds are monthly.
-    Step thresholds are one row per variable.
-    Persist thresholds are one row per variable.
-
-    Only variables associated with the reference station through
-    StationVariable are returned.
-    """
-
-    station = get_object_or_404(
-        Station,
-        id=id,
-        is_reference=True
-    )
-
+    reference = get_object_or_404(Station, pk=id, is_reference=True)
+    ids = list(StationVariable.objects.filter(station=reference).values_list('variable_id', flat=True))
+    variables = list(Variable.objects.filter(id__in=ids).order_by('name', 'id'))
+    # Rows are grouped by variable to keep the one-variable-at-a-time UI simple.
+    ranges = QcRangeThreshold.objects.filter(station=reference, variable_id__in=ids)
+    steps = QcStepThreshold.objects.filter(station=reference, variable_id__in=ids)
+    persists = QcPersistThreshold.objects.filter(station=reference, variable_id__in=ids)
+    range_map = {(r.variable_id, r.month): r for r in ranges}
+    step_map = {s.variable_id: s for s in steps}
+    persist_map = {p.variable_id: p for p in persists}
     months = get_months()
-
-    station_variables = StationVariable.objects.filter(
-        station=station
-    ).select_related(
-        'variable'
-    ).order_by(
-        'variable__name'
-    )
-
-    variables = []
-
-    for station_variable in station_variables:
-        variable = station_variable.variable
-
-        variables.append({
-            'id': variable.id,
-            'name': variable.name,
-            'symbol': variable.symbol,
-            'display_name': f'{variable.name} ({variable.symbol})' if variable.symbol else variable.name,
-        })
-
-    variable_ids = [variable['id'] for variable in variables]
-
-    range_thresholds = QcRangeThreshold.objects.filter(
-        station=station,
-        variable_id__in=variable_ids
-    )
-
-    step_thresholds = QcStepThreshold.objects.filter(
-        station=station,
-        variable_id__in=variable_ids
-    )
-
-    persist_thresholds = QcPersistThreshold.objects.filter(
-        station=station,
-        variable_id__in=variable_ids
-    )
-
-    range_threshold_map = {}
-
-    for threshold in range_thresholds:
-        range_threshold_map[
-            (threshold.variable_id, threshold.month)
-        ] = threshold
-
-    step_threshold_map = {}
-
-    for threshold in step_thresholds:
-        step_threshold_map[threshold.variable_id] = threshold
-
-    persist_threshold_map = {}
-
-    for threshold in persist_thresholds:
-        persist_threshold_map[threshold.variable_id] = threshold
-
-    range_data = []
-    step_data = []
-    persist_data = []
-
-    for variable in variables:
-        variable_id = variable['id']
-
-        # Range is monthly.
-        for month_id in sorted(months.keys()):
-            month_name = months[month_id]
-
-            threshold = range_threshold_map.get(
-                (variable_id, month_id)
-            )
-
-            range_data.append({
-                'variable_id': variable_id,
-                'variable_name': variable['name'],
-                'variable_symbol': variable['symbol'],
-                'month': month_id,
-                'month_name': month_name,
-                'range_min': threshold.range_min if threshold else None,
-                'range_max': threshold.range_max if threshold else None,
-            })
-
-        # Step is one row per variable.
-        step_threshold = step_threshold_map.get(variable_id)
-
-        step_data.append({
-            'variable_id': variable_id,
-            'variable_name': variable['name'],
-            'variable_symbol': variable['symbol'],
-            'step_min': step_threshold.step_min if step_threshold else None,
-            'step_max': step_threshold.step_max if step_threshold else None,
-        })
-
-        # Persist is one row per variable.
-        persist_threshold = persist_threshold_map.get(variable_id)
-
-        persist_data.append({
-            'variable_id': variable_id,
-            'variable_name': variable['name'],
-            'variable_symbol': variable['symbol'],
-            'minimum_variance': persist_threshold.minimum_variance if persist_threshold else None,
-            'window': persist_threshold.window if persist_threshold else None,
-        })
-
-    response = {
-        'station': {
-            'id': station.id,
-            'code': station.code,
-            'name': station.name,
-            'label': f'{station.name} - {station.code}',
-        },
-        'variables': variables,
-        'months': [
-            {
-                'id': month_id,
-                'name': months[month_id],
-            }
-            for month_id in sorted(months.keys())
-        ],
-        'thresholds': {
-            'range': range_data,
-            'step': step_data,
-            'persist': persist_data,
+    values = {}
+    for v in variables:
+        step = step_map.get(v.id)
+        persist = persist_map.get(v.id)
+        values[str(v.id)] = {
+            'range': [{
+                'month': month, 'month_name': months[month],
+                'range_min': range_map[(v.id, month)].range_min if (v.id, month) in range_map else None,
+                'range_max': range_map[(v.id, month)].range_max if (v.id, month) in range_map else None,
+            } for month in sorted(months)],
+            'step': {'step_min': step.step_min if step else None,
+                     'step_max': step.step_max if step else None},
+            'persist': {'minimum_variance': persist.minimum_variance if persist else None,
+                        'window': persist.window if persist else None},
         }
-    }
+    return JsonResponse({'variables': [{'id': v.id, 'name': v.name, 'symbol': v.symbol} for v in variables],
+                         'values': values})
 
-    return JsonResponse(response, status=200)
 
-
-@require_http_methods(["POST"])
+@require_http_methods(['POST'])
 @wx_mapped_permission_required
 @transaction.atomic
 def save_reference_station_thresholds(request, id):
-    """
-    Save Range, Step, and Persist thresholds for a reference station.
-
-    All threshold values are required when creating or updating a record.
-
-    If both values for a threshold are blank, the existing record is deleted.
-    If only one value is blank, a validation error is returned.
-
-    All submitted thresholds are validated before database changes begin.
-    """
-
-    station = get_object_or_404(
-        Station,
-        id=id,
-        is_reference=True
-    )
-
+    """Save the three QC methods for ONE reference/variable, all or nothing."""
+    reference = get_object_or_404(Station.objects.select_for_update(), pk=id, is_reference=True)
     try:
-        data = json.loads(request.body.decode('utf-8'))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return JsonResponse({
-            'message': 'Invalid JSON body.'
-        }, status=400)
+        data = _ref_json(request)
+        var_id = _ref_id(data.get('variable_id'), 'Variable ID')
+        if not StationVariable.objects.filter(station=reference, variable_id=var_id).exists():
+            raise ValueError('This variable is not assigned to the reference station.')
+        range_rows = data.get('range')
+        step = data.get('step')
+        persist = data.get('persist')
+        months = get_months()
+        if not isinstance(range_rows, list) or len(range_rows) != len(months):
+            raise ValueError('Provide one Range row for every month.')
+        if not isinstance(step, dict) or not isinstance(persist, dict):
+            raise ValueError('Step and Persist must be objects.')
+        parsed_range = {}
+        for row in range_rows:
+            if not isinstance(row, dict):
+                raise ValueError('Invalid Range row.')
+            m = _ref_id(row.get('month'), 'Month')
+            if m not in months or m in parsed_range:
+                raise ValueError('Invalid or duplicate Range month.')
+            pair = _ref_optional_pair(row.get('range_min'), row.get('range_max'), 'Range minimum', 'Range maximum')
+            if pair and pair[0] > pair[1]:
+                raise ValueError('Range minimum cannot exceed maximum ({}).'.format(months[m]))
+            parsed_range[m] = pair
+        if set(parsed_range) != set(months):
+            raise ValueError('Some months are missing from Range thresholds.')
+        parsed_step = _ref_optional_pair(step.get('step_min'), step.get('step_max'), 'Step minimum', 'Step maximum')
+        if parsed_step and parsed_step[0] > parsed_step[1]:
+            raise ValueError('Step minimum cannot exceed maximum.')
+        parsed_persist = _ref_optional_pair(persist.get('minimum_variance'), persist.get('window'),
+                                            'Minimum variance', 'Persist window', integer_second=True)
+        if parsed_persist and parsed_persist[0] < 0:
+            raise ValueError('Minimum variance cannot be negative.')
+    except ValueError as e:
+        return JsonResponse({'message': str(e)}, status=400)
 
-    if not isinstance(data, dict):
-        return JsonResponse({
-            'message': 'The JSON body must be an object.'
-        }, status=400)
+    # All validations are complete before the first database write.
+    for month, pair in parsed_range.items():
+        lookup = dict(station=reference, variable_id=var_id, month=month)
+        if pair is None:
+            QcRangeThreshold.objects.filter(**lookup).delete()
+        else:
+            QcRangeThreshold.objects.update_or_create(**lookup,
+                defaults={'range_min': pair[0], 'range_max': pair[1]})
+    step_lookup = dict(station=reference, variable_id=var_id)
+    if parsed_step is None:
+        QcStepThreshold.objects.filter(**step_lookup).delete()
+    else:
+        QcStepThreshold.objects.update_or_create(**step_lookup,
+            defaults={'step_min': parsed_step[0], 'step_max': parsed_step[1]})
+    if parsed_persist is None:
+        QcPersistThreshold.objects.filter(**step_lookup).delete()
+    else:
+        QcPersistThreshold.objects.update_or_create(**step_lookup,
+            defaults={'minimum_variance': parsed_persist[0], 'window': parsed_persist[1]})
+    return JsonResponse({'message': 'Thresholds saved.'})
 
-    range_rows = data.get('range', [])
-    step_rows = data.get('step', [])
-    persist_rows = data.get('persist', [])
-
-    if not isinstance(range_rows, list):
-        return JsonResponse({
-            'message': 'Range thresholds must be provided as a list.'
-        }, status=400)
-
-    if not isinstance(step_rows, list):
-        return JsonResponse({
-            'message': 'Step thresholds must be provided as a list.'
-        }, status=400)
-
-    if not isinstance(persist_rows, list):
-        return JsonResponse({
-            'message': 'Persist thresholds must be provided as a list.'
-        }, status=400)
-
-    allowed_variable_ids = set(
-        StationVariable.objects.filter(
-            station=station
-        ).values_list('variable_id', flat=True)
-    )
-
-    valid_month_ids = set(get_months().keys())
-
-    validated_range = []
-    validated_step = []
-    validated_persist = []
-
-    # ---------------------------------
-    # Validate Range thresholds
-    # ---------------------------------
-    for row in range_rows:
-        if not isinstance(row, dict):
-            return JsonResponse({
-                'message': 'Invalid Range threshold record.'
-            }, status=400)
-
-        try:
-            variable_id = int(row.get('variable_id'))
-            month_id = int(row.get('month'))
-        except (TypeError, ValueError):
-            return JsonResponse({
-                'message': 'Invalid Range threshold variable or month.'
-            }, status=400)
-
-        if variable_id not in allowed_variable_ids:
-            return JsonResponse({
-                'message': (
-                    'One or more selected variables are not associated '
-                    'with this reference station.'
-                )
-            }, status=400)
-
-        if month_id not in valid_month_ids:
-            return JsonResponse({
-                'message': 'Invalid month selected for Range threshold.'
-            }, status=400)
-
-        try:
-            range_min = parse_optional_float(row.get('range_min'))
-            range_max = parse_optional_float(row.get('range_max'))
-        except (TypeError, ValueError):
-            return JsonResponse({
-                'message': 'Range threshold values must be valid numbers.'
-            }, status=400)
-
-        # Both blank means delete the existing threshold.
-        if range_min is None and range_max is None:
-            validated_range.append({
-                'variable_id': variable_id,
-                'month': month_id,
-                'delete': True,
-            })
-            continue
-
-        # Both fields are required when saving.
-        if range_min is None or range_max is None:
-            return JsonResponse({
-                'message': (
-                    f'Variable {variable_id}, month {month_id}: '
-                    'Both Range minimum and maximum are required.'
-                )
-            }, status=400)
-
-        if not math.isfinite(range_min) or not math.isfinite(range_max):
-            return JsonResponse({
-                'message': 'Range thresholds must be finite numbers.'
-            }, status=400)
-
-        if range_min > range_max:
-            return JsonResponse({
-                'message': (
-                    f'Variable {variable_id}, month {month_id}: '
-                    'Range minimum cannot exceed maximum.'
-                )
-            }, status=400)
-
-        validated_range.append({
-            'variable_id': variable_id,
-            'month': month_id,
-            'range_min': range_min,
-            'range_max': range_max,
-            'delete': False,
-        })
-
-    # ---------------------------------
-    # Validate Step thresholds
-    # ---------------------------------
-    for row in step_rows:
-        if not isinstance(row, dict):
-            return JsonResponse({
-                'message': 'Invalid Step threshold record.'
-            }, status=400)
-
-        try:
-            variable_id = int(row.get('variable_id'))
-        except (TypeError, ValueError):
-            return JsonResponse({
-                'message': 'Invalid Step threshold variable.'
-            }, status=400)
-
-        if variable_id not in allowed_variable_ids:
-            return JsonResponse({
-                'message': (
-                    'One or more selected variables are not associated '
-                    'with this reference station.'
-                )
-            }, status=400)
-
-        try:
-            step_min = parse_optional_float(row.get('step_min'))
-            step_max = parse_optional_float(row.get('step_max'))
-        except (TypeError, ValueError):
-            return JsonResponse({
-                'message': 'Step threshold values must be valid numbers.'
-            }, status=400)
-
-        # Both blank means delete the existing threshold.
-        if step_min is None and step_max is None:
-            validated_step.append({
-                'variable_id': variable_id,
-                'delete': True,
-            })
-            continue
-
-        if step_min is None or step_max is None:
-            return JsonResponse({
-                'message': (
-                    f'Variable {variable_id}: '
-                    'Both Step minimum and maximum are required.'
-                )
-            }, status=400)
-
-        if not math.isfinite(step_min) or not math.isfinite(step_max):
-            return JsonResponse({
-                'message': 'Step thresholds must be finite numbers.'
-            }, status=400)
-
-        if step_min > step_max:
-            return JsonResponse({
-                'message': (
-                    f'Variable {variable_id}: '
-                    'Step minimum cannot exceed maximum.'
-                )
-            }, status=400)
-
-        validated_step.append({
-            'variable_id': variable_id,
-            'step_min': step_min,
-            'step_max': step_max,
-            'delete': False,
-        })
-
-    # ---------------------------------
-    # Validate Persist thresholds
-    # ---------------------------------
-    for row in persist_rows:
-        if not isinstance(row, dict):
-            return JsonResponse({
-                'message': 'Invalid Persist threshold record.'
-            }, status=400)
-
-        try:
-            variable_id = int(row.get('variable_id'))
-        except (TypeError, ValueError):
-            return JsonResponse({
-                'message': 'Invalid Persist threshold variable.'
-            }, status=400)
-
-        if variable_id not in allowed_variable_ids:
-            return JsonResponse({
-                'message': (
-                    'One or more selected variables are not associated '
-                    'with this reference station.'
-                )
-            }, status=400)
-
-        try:
-            minimum_variance = parse_optional_float(
-                row.get('minimum_variance')
-            )
-            window = parse_optional_int(row.get('window'))
-        except (TypeError, ValueError):
-            return JsonResponse({
-                'message': 'Persist threshold values must be valid numbers.'
-            }, status=400)
-
-        # Both blank means delete the existing threshold.
-        if minimum_variance is None and window is None:
-            validated_persist.append({
-                'variable_id': variable_id,
-                'delete': True,
-            })
-            continue
-
-        if minimum_variance is None or window is None:
-            return JsonResponse({
-                'message': (
-                    f'Variable {variable_id}: Persist requires both '
-                    'minimum variance and window.'
-                )
-            }, status=400)
-
-        if not math.isfinite(minimum_variance) or minimum_variance < 0:
-            return JsonResponse({
-                'message': (
-                    f'Variable {variable_id}: Minimum variance '
-                    'must be a finite, non-negative number.'
-                )
-            }, status=400)
-
-        if window <= 0:
-            return JsonResponse({
-                'message': (
-                    f'Variable {variable_id}: Persist window '
-                    'must be a positive integer.'
-                )
-            }, status=400)
-
-        validated_persist.append({
-            'variable_id': variable_id,
-            'minimum_variance': minimum_variance,
-            'window': window,
-            'delete': False,
-        })
-
-    # ---------------------------------
-    # Save all validated thresholds
-    # ---------------------------------
-    with transaction.atomic():
-
-        # Range
-        for row in validated_range:
-            lookup = {
-                'station': station,
-                'variable_id': row['variable_id'],
-                'month': row['month'],
-            }
-
-            if row['delete']:
-                QcRangeThreshold.objects.filter(**lookup).delete()
-                continue
-
-            QcRangeThreshold.objects.update_or_create(
-                **lookup,
-                defaults={
-                    'range_min': row['range_min'],
-                    'range_max': row['range_max'],
-                }
-            )
-
-        # Step
-        for row in validated_step:
-            lookup = {
-                'station': station,
-                'variable_id': row['variable_id'],
-            }
-
-            if row['delete']:
-                QcStepThreshold.objects.filter(**lookup).delete()
-                continue
-
-            QcStepThreshold.objects.update_or_create(
-                **lookup,
-                defaults={
-                    'step_min': row['step_min'],
-                    'step_max': row['step_max'],
-                }
-            )
-
-        # Persist
-        for row in validated_persist:
-            lookup = {
-                'station': station,
-                'variable_id': row['variable_id'],
-            }
-
-            if row['delete']:
-                QcPersistThreshold.objects.filter(**lookup).delete()
-                continue
-
-            QcPersistThreshold.objects.update_or_create(
-                **lookup,
-                defaults={
-                    'minimum_variance': row['minimum_variance'],
-                    'window': row['window'],
-                }
-            )
-
-    return JsonResponse({
-        'message': 'Reference station thresholds saved successfully.'
-    }, status=200)
+# #######################################################################################################################
 
 
 class customThresholdView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
@@ -6932,7 +6338,6 @@ def get_station_lastupdate(station_id):
 
 def _monitoring_station_lastupdate_utc_iso(station_id):
     """Aggregate the latest UTC instant for the new station-local display."""
-    from django.db.models import Max
 
     latest = StationVariable.objects.filter(station_id=station_id).aggregate(
         latest=Max('last_data_datetime')
