@@ -14,48 +14,56 @@ from django.db.models import Q
 from django.utils import timezone
 
 from wx.models import LRGSIngestionRun, NoaaDcpsStation
-from wx.lrgs_services import (dcp_advisory_lock, get_lrgs_settings,
+from wx.lrgs_services import (PullError, new_report, issue, outcome, dcp_advisory_lock, get_lrgs_settings,
                               run_retrieval_for_dcp)
 
 logger = logging.getLogger(__name__)
 
 
-def _decoder_map():
-    """Import lazily to avoid circular imports with wx.tasks at startup."""
-    from wx import tasks
-    return {"NESA": tasks.read_data_nesa, "SAT_TX325": tasks.read_data_sat_tx325}
-
-
 def process_lrgs_run(run_id):
     run = LRGSIngestionRun.objects.select_related("noaa_dcp").get(pk=run_id)
+    if run.status != "queued":
+        return
     dcp = run.noaa_dcp
     with dcp_advisory_lock(dcp.pk) as locked:
         if not locked:
-            LRGSIngestionRun.objects.filter(pk=run.pk).update(
+            LRGSIngestionRun.objects.filter(pk=run.pk, status="queued").update(
                 status="skipped", finished_at=timezone.now(),
                 error_message="Another pull is already using this DCP.")
             return
-        LRGSIngestionRun.objects.filter(pk=run.pk).update(
-            status="running", started_at=timezone.now(), error_message="")
-        try:
-            messages, deliveries, failures = run_retrieval_for_dcp(
-                dcp, run.since_utc, run.until_utc, _decoder_map()
-            )
-        except Exception as exc:
-            # Never log the shell argv (contains password) or raw payload. The
-            # service raises intentionally sanitized operational errors.
-            logger.error("LRGS pull failed for run id=%s, DCP id=%s (%s)",
-                         run.pk, dcp.pk, type(exc).__name__)
-            LRGSIngestionRun.objects.filter(pk=run.pk).update(
-                status="failed", finished_at=timezone.now(),
-                error_message="LRGS retrieval failed; check worker logs.")
-            return
-        status = "partial" if failures else "success"
-        LRGSIngestionRun.objects.filter(pk=run.pk).update(
-            status=status, finished_at=timezone.now(),
-            messages_received=messages, station_deliveries=deliveries,
-            error_message=" ".join(failures)[:2000]
+        # Atomically claim a queued run. A replay must never repeat an overwrite.
+        report = new_report()
+        report['override_data_on_conflict'] = (
+            run.mode in ('recent', 'historical')
+            and (run.report or {}).get('override_data_on_conflict') is True
         )
+        claimed = LRGSIngestionRun.objects.filter(pk=run.pk, status="queued").update(
+            status="running", started_at=timezone.now(), error_message="", report=report)
+        if not claimed:
+            return
+        query = LRGSIngestionRun.objects.filter(pk=run.pk, status="running")
+
+        def checkpoint():
+            changed = query.update(report=report, messages_received=report['messages'],
+                                   station_deliveries=report['deliveries'])
+            if not changed:
+                raise PullError('This retrieval is no longer running.')
+
+        aborted = False
+        try:
+            run_retrieval_for_dcp(dcp, run.since_utc, run.until_utc, report, checkpoint)
+        except PullError as exc:
+            aborted = True
+            issue(report, str(exc))
+        except Exception as exc:
+            aborted = True
+            logger.error('LRGS run %s failed (%s)', run.pk, type(exc).__name__)
+            issue(report, f'Run {run.pk} stopped unexpectedly. Check worker and database availability.')
+        status, report['outcome'] = outcome(report, aborted)
+        report['aborted'] = aborted
+        query.update(status=status, finished_at=timezone.now(), report=report,
+                     messages_received=report['messages'], station_deliveries=report['deliveries'],
+                     error_message=' '.join(report['issues'])[:2000])
 
 
 @shared_task(name="wx.tasks.lrgs_pull_now_task")

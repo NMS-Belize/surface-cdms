@@ -441,7 +441,7 @@ def insert_query(reads, override_data_on_conflict, is_manually_reviewed, page_si
             if override_data_on_conflict:
 
                 if is_manually_reviewed:
-                    # Manual validation locks in manual_flag = 4 when overwriting conflicts.
+                    # A manual review can replace only unvalidated rows.
                     on_conflict_sql = """
                         ON CONFLICT (station_id, variable_id, datetime)
                         DO UPDATE SET
@@ -456,7 +456,13 @@ def insert_query(reads, override_data_on_conflict, is_manually_reviewed, page_si
                             qc_persist_description = excluded.qc_persist_description,
                             manual_flag = 4,
                             consisted = null,
+                            remarks = 'Imported as manually reviewed data.',
+                            is_validated = false,
+                            validated_flag = null,
+                            validated_remarks = null,
+                            proposed_value = excluded.measured,
                             updated_at = now()
+                        WHERE raw_data.is_validated IS NOT TRUE
                     """
                 else:
                     # Normal overwrite resets manual/consistency flags.
@@ -474,7 +480,13 @@ def insert_query(reads, override_data_on_conflict, is_manually_reviewed, page_si
                             qc_persist_description = excluded.qc_persist_description,
                             manual_flag = null,
                             consisted = null,
+                            remarks = null,
+                            is_validated = false,
+                            validated_flag = null,
+                            validated_remarks = null,
+                            proposed_value = null,
                             updated_at = now()
+                        WHERE raw_data.is_validated IS NOT TRUE
                     """
             else:
                 on_conflict_sql = " ON CONFLICT DO NOTHING "
@@ -501,13 +513,14 @@ def insert_query(reads, override_data_on_conflict, is_manually_reviewed, page_si
                 )
                 VALUES %s
                 {on_conflict_sql}
-                RETURNING station_id, date_trunc('hour', datetime), now(), now(), is_daily
+                RETURNING station_id, date_trunc('hour', datetime), now(), now(), is_daily,
+                          variable_id, datetime, measured
             """, reads, fetch=True, page_size=raw_page_size)
             raw_seconds = time.perf_counter() - query_start
             summary_start = time.perf_counter()
 
             if inserted_raw_data:
-                distinct_raw_data = set(inserted_raw_data)
+                distinct_raw_data = {row[:5] for row in inserted_raw_data}
 
                 # Hourly summary task only needs station + hour.
                 filtered_raw_data = set(
@@ -588,6 +601,9 @@ def insert_query(reads, override_data_on_conflict, is_manually_reviewed, page_si
         len(reads),
         time.perf_counter() - start,
     )
+
+    # RETURNING omits validated rows and other conflicts that were skipped.
+    return [(r[0], r[5], r[6], r[7]) for r in inserted_raw_data]
 
 
 def update_stationvariable(reads):
@@ -753,13 +769,14 @@ def insert(raw_data_list, override_data_on_conflict=False, is_manually_reviewed=
         )
         return
 
-    insert_query(
+    saved_rows = insert_query(
         reads, override_data_on_conflict, is_manually_reviewed,
         page_size=insert_page_size,
     )
     after_insert = time.perf_counter()
 
-    update_stationvariable(reads)
+    if saved_rows:
+        update_stationvariable(saved_rows)
     after_stationvariable = time.perf_counter()
 
     logger.info(

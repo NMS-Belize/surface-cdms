@@ -1,6 +1,7 @@
 """LRGS retrieval helpers. No Celery imports here, so services are unit-testable."""
 
 import contextlib
+import hashlib
 import datetime as dt
 import ipaddress
 import logging
@@ -17,6 +18,7 @@ from django.db import connection
 from django.db.models import Q
 from django.utils import timezone
 
+from wx.lrgs_decode import CODES, DECODER_MAP, ConfigurationError, profile
 from wx.models import LRGSConfiguration, NoaaDcpsStation
 
 log = logging.getLogger(__name__)
@@ -157,6 +159,10 @@ def dcp_advisory_lock(dcp_id):
                 cursor.execute("SELECT pg_advisory_unlock(%s, %s)", [82611, dcp_id])
 
 
+class PullError(RuntimeError):
+    """Messages safe to show to operators."""
+
+
 def retrieve_raw_messages(dcp, start, end):
     """Use an isolated .sc file; never share LRGS_CS_FILE_PATH across tasks.
 
@@ -182,77 +188,211 @@ def retrieve_raw_messages(dcp, start, end):
                                         stderr=subprocess.PIPE,
                                         timeout=timeout_seconds, check=False)
         except subprocess.TimeoutExpired as exc:
-            raise RuntimeError("LRGS pull timed out.") from exc
+            raise PullError("LRGS timed out. Check connectivity or request a shorter period.") from exc
         except OSError as exc:
-            raise RuntimeError("LRGS client executable could not be started.") from exc
+            raise PullError("LRGS client executable could not be started.") from exc
         if result.returncode != 0:
             # Do not show raw stderr: the external program may echo credentials.
-            raise RuntimeError(f"LRGS client exited with code {result.returncode}.")
+            raise PullError(f"LRGS client exited with code {result.returncode}. Check server access, credentials and search criteria.")
         if output_file.stat().st_size > MAX_RESPONSE_BYTES:
-            raise RuntimeError("LRGS response exceeded the configured 64 MB safety limit.")
+            raise PullError("Response exceeded 64 MB. Request a shorter period.")
         return output_file.read_bytes()
 
 
-def run_retrieval_for_dcp(dcp, since_utc, until_utc, decoder_lookup):
-    """Pull each DCP once and fan out messages to all matching stations.
+def decoder_profile(name):
+    from wx.models import VariableFormat
+    if name not in DECODER_MAP:
+        raise ConfigurationError('Select a registered decoder for this association.')
+    return profile(name, VariableFormat.objects.filter(
+        format_id=DECODER_MAP[name].LRGS_FORMAT_ID
+    ).values_list('lookup_key', 'interval_id', 'interval__seconds'))
 
-    decoder_lookup maps decoder names to the existing SURFACE decoding funcs
-    (read_data_nesa, read_data_sat_tx325). Their existing five-argument
-    signatures are retained. A station receives only the concatenated original
-    records whose *receive times* fall within its association date window.
 
-    WARNING: Verify those decoding funcs are idempotent about inserting
-    DcpMessages when called for multiple stations. If they insert one raw
-    message per station, move raw persistence outside the decoder first.
-    """
-    message_count = 0
-    deliveries = 0
-    failures = []
-    # Load candidate associations ONCE for the entire retrieval; one database
-    # query per message would be prohibitively slow for large 30-day backfills.
-    associations = list(NoaaDcpsStation.objects.select_related("station", "decoder").filter(
+def archive(message, dcp):
+    from django.db import transaction
+    from wx.models import DcpMessages, LRGSFrame
+    raw = message.raw
+    digest = hashlib.sha256(str(dcp.pk).encode('ascii') + b':' + raw).hexdigest()
+    if LRGSFrame.objects.filter(digest=digest, message__noaa_dcp=dcp).exists():
+        return False
+    # Text is for display. Keep byte-exact originals, including non-ASCII and NULs.
+    body = raw[37:].decode('ascii', errors='replace').replace('\x00', '\ufffd')
+    with transaction.atomic():
+        try:
+            header = raw[:37].decode('ascii')
+            if not header.isprintable():
+                raise ValueError
+        except (ValueError, UnicodeError) as exc:
+            raise PullError('Invalid characters in LRGS header. Check the client output.') from exc
+        obj = DcpMessages.create(dcp.dcp_address + header[8:], body)
+        defaults = {field.attname: getattr(obj, field.attname)
+                    for field in DcpMessages._meta.fields
+                    if not field.primary_key and field.name not in
+                    ('noaa_dcp', 'datetime', 'created_at', 'updated_at')}
+        row, created = DcpMessages.objects.get_or_create(
+            noaa_dcp=dcp, datetime=message.timestamp, defaults=defaults)
+        variant = not created and row.lrgs_frames.exists()
+        LRGSFrame.objects.get_or_create(digest=digest, defaults={'message': row, 'raw': raw})
+        return variant
+
+
+def new_report():
+    return dict(windows=0, total=0, messages=0, data=0, notices=0, unknown=0,
+                unmatched=0, deliveries=0, decoded=0, attempted=0, inserted=0, updated=0, override_data_on_conflict=False,
+                conflicts=0, errors=0, warnings=0, issues={}, codes={})
+
+
+def issue(report, text, count=1, warning=False):
+    report['warnings' if warning else 'errors'] += count
+    issues = report['issues']
+    if len(issues) >= 40 and text not in issues:
+        text = 'Additional issues'
+    issues[text] = issues.get(text, 0) + count
+
+
+def process_window(dcp, messages, associations, profiles, report, insert):
+    batches = {}
+    for message in messages:
+        if message.raw[:8].decode('ascii').upper() != dcp.dcp_address.upper():
+            raise PullError('An unexpected DCP address was returned. Check the LRGS search criteria.')
+    for msg in messages:
+        report['messages'] += 1
+        if archive(msg, dcp):
+            issue(report, 'Multiple versions at one receive time. The archive retains each version.', warning=True)
+        code = chr(msg.raw[19])
+        codes = report['codes']
+        codes[code] = codes.get(code, 0) + 1
+        if code not in ('G', '?'):
+            if code in CODES:
+                report['notices'] += 1
+                issue(report, CODES[code] + ' (' + code + '). Notice archived without decoding.', warning=True)
+            else:
+                report['unknown'] += 1
+                issue(report, 'Unrecognized transmission code. Inspect the archived message.')
+            continue
+        report['data'] += 1
+        if code == '?':
+            issue(report, 'Parity error. Check measurements against the original transmission.', warning=True)
+        matched = False
+        for a in associations:
+            if msg.timestamp < a.start_date or (a.end_date and msg.timestamp >= a.end_date):
+                continue
+            matched = True
+            name = a.decoder.name
+            if name not in profiles:
+                try:
+                    profiles[name] = decoder_profile(name)
+                except ConfigurationError as exc:
+                    profiles[name] = str(exc)
+            config = profiles[name]
+            label = getattr(a.station, 'name', None) or str(a.station)
+            code = getattr(a.station, 'code', None)
+            prefix = (f'{label} ({code})' if code else label) + ' · '
+            if isinstance(config, str):
+                issue(report, prefix + config)
+                continue
+            # Each association selects its own decoder, even on a shared DCP.
+            try:
+                rows, problems = DECODER_MAP[name].decode_message(
+                    station_id=a.station_id,
+                    header_date=msg.timestamp,
+                    payload=msg.raw[37:],
+                    interval_lookup_table=config.interval_lookup_table,
+                )
+            except Exception as exc:
+                log.error('LRGS association %s decoder error (%s)', a.pk, type(exc).__name__)
+                issue(report, prefix + f'{name} failed. Check the archived payload and mapping.')
+                continue
+            for reason, count in problems.items():
+                issue(report, prefix + reason, count)
+            if rows:
+                report['deliveries'] += 1
+                report['decoded'] += len(rows)
+                batches.setdefault(a.pk, (a.station_id, []))[1].extend(rows)
+        if not matched:
+            report['unmatched'] += 1
+            issue(report, 'No station assignment at reception. Check association dates.')
+
+    for station, rows in batches.values():
+        committed = False
+
+        def record_counts(attempted, inserted, updated=0):
+            nonlocal committed
+            committed = True
+            report['attempted'] += attempted
+            report['inserted'] += inserted
+            report['updated'] += updated
+            report['conflicts'] += attempted - inserted - updated
+            if attempted < len(rows):
+                issue(report, f'Station {station} · Observations omitted during QC preparation',
+                      len(rows) - attempted)
+        try:
+            if report['override_data_on_conflict']:
+                insert(rows, override_data_on_conflict=True, on_commit_counts=record_counts)
+            else:
+                insert(rows, on_commit_counts=record_counts)
+            if not committed:
+                raise PullError('Insertion counts unavailable. Check the installed insert_lrgs_raw_data module.')
+        except PullError:
+            raise
+        except Exception as exc:
+            log.error('LRGS station %s write stage failed (%s)', station, type(exc).__name__)
+            reason = ('Observations committed but station metadata refresh failed.' if committed else
+                      'QC or database write failed. Verify station variables and database availability.')
+            issue(report, f'Station {station} · {reason}')
+
+
+def outcome(r, aborted=False):
+    if aborted or r['errors']:
+        if r['attempted']:
+            return 'partial', 'Partially completed'
+        if not aborted and r['data'] and r['unmatched'] == r['data']:
+            return 'failed', 'No matching station'
+        return 'failed', 'Processing failed'
+    if not r['messages']:
+        return 'success', 'No messages'
+    if not r['data']:
+        return 'success', 'Notices only'
+    if r['warnings']:
+        return 'success', 'Completed with warnings'
+    if r['updated']:
+        return 'success', 'Completed' if r['inserted'] else 'Updated'
+    if r['conflicts'] and not r['inserted']:
+        return 'success', 'No new rows'
+    return 'success', 'Completed'
+
+
+def run_retrieval_for_dcp(dcp, since_utc, until_utc, report, checkpoint):
+    from wx.decoders.insert_lrgs_raw_data import insert
+    # The session which owns the DCP lock must survive the network call.
+    # Stop before a station write if the worker reconnected or lost its session.
+    lock_session = connection.connection
+
+    def guarded_insert(*args, **kwargs):
+        if connection.connection is not lock_session or not connection.is_usable():
+            raise PullError('Lost the LRGS database session. Check earlier saves before retrying.')
+        return insert(*args, **kwargs)
+
+    profiles = {}
+    associations = list(NoaaDcpsStation.objects.select_related('decoder', 'station').filter(
         noaa_dcp=dcp, start_date__lt=until_utc
     ).filter(Q(end_date__isnull=True) | Q(end_date__gt=since_utc)))
-
-    for start, end in iter_utc_windows(
-        since_utc, until_utc, get_lrgs_settings().max_interval_hours
-    ):
-        raw = retrieve_raw_messages(dcp, start, end)
-        # Parse each entire chunk before invoking any decoder. A malformed
-        # header must never lead to partial or misrouted data processing.
-        messages = list(split_lrgs_messages(raw))
-        message_count += len(messages)
-
-        # Scope aggregated decoder input to ONE 24-hour-or-smaller chunk, not
-        # the full historical period. This prevents 30-day backfills from
-        # holding all downloaded data in worker RAM at once.
-        by_association = {}
-        for message in messages:
-            for association in associations:
-                if not (association.start_date <= message.timestamp and
-                        (association.end_date is None or message.timestamp < association.end_date)):
-                    continue
-                if association.pk not in by_association:
-                    by_association[association.pk] = [association, bytearray(), 0]
-                by_association[association.pk][1].extend(message.raw)
-                by_association[association.pk][2] += 1
-
-        for association, payload, matching_messages in by_association.values():
-            decoder = decoder_lookup.get(association.decoder.name)
-            if decoder is None:
-                failures.append(f"No supported decoder: {association.decoder.name} (association {association.pk}).")
-                continue
-            try:
-                # Existing decoder API expects ASCII response + stderr bytes.
-                decoder(association.station_id, dcp.dcp_address, dcp.config_data or "",
-                        bytes(payload).decode("ascii"), b"")
-                # Count the messages delivered to station decoders, NOT the
-                # number of raw DCP messages (which is counted separately).
-                deliveries += matching_messages
-            except Exception as exc:
-                # Deliberately do not log exception text: decoder exceptions
-                # may contain raw payload data or embedded credentials.
-                log.error("LRGS decoder failed for association id=%s (%s)",
-                          association.pk, type(exc).__name__)
-                failures.append(f"Decoder failed for association {association.pk}.")
-    return message_count, deliveries, failures
+    windows = list(iter_utc_windows(since_utc, until_utc, get_lrgs_settings().max_interval_hours))
+    report['total'] = len(windows)
+    for start, end in windows:
+        report['window_start'] = start.isoformat()
+        report['window_end'] = end.isoformat()
+        checkpoint()
+        try:
+            raw = retrieve_raw_messages(dcp, start, end)
+            messages = list(split_lrgs_messages(raw))
+        except ValueError as exc:
+            # Only allow known parser messages to cross the API boundary.
+            safe = str(exc) if str(exc).startswith(('Invalid LRGS message header at byte ',
+                'Invalid received timestamp', 'Truncated LRGS payload', 'DCP address must',
+                'Invalid DCP receive channel')) else 'Invalid LRGS configuration or response.'
+            raise PullError(safe + ' Check the DCP and retry this window.') from exc
+        process_window(dcp, messages, associations, profiles, report, guarded_insert)
+        report['windows'] += 1
+        checkpoint()
+        del messages, raw

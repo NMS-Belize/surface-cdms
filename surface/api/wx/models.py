@@ -2753,6 +2753,7 @@ class LRGSIngestionRun(models.Model):
     until_utc = dj_models.DateTimeField()
     messages_received = dj_models.PositiveIntegerField(default=0)
     station_deliveries = dj_models.PositiveIntegerField(default=0)
+    report = dj_models.JSONField(default=dict, blank=True)
     error_message = dj_models.TextField(blank=True, default="")
     celery_task_id = dj_models.CharField(max_length=100, blank=True, default="")
     created_at = dj_models.DateTimeField(auto_now_add=True)
@@ -2771,3 +2772,11 @@ class LRGSIngestionRun(models.Model):
 
     def __str__(self):
         return "%s (%s, %s)" % (self.noaa_dcp_id, self.mode, self.status)
+
+
+class LRGSFrame(dj_models.Model):
+    """Preserve exact 37-byte header + body, including same-second variants."""
+    message = dj_models.ForeignKey(DcpMessages, on_delete=dj_models.CASCADE,
+                                   related_name="lrgs_frames")
+    digest = dj_models.CharField(max_length=64, unique=True)
+    raw = dj_models.BinaryField()

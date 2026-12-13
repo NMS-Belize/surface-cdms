@@ -16,41 +16,10 @@
           <span class="srf-display-1 text-uppercase">LRGS Data Ingestion</span>
           <p>Manage GOES DCPs, station routing, incoming messages, and LRGS access.</p>
         </div>
-        <span class="lrgs-header-mark">
-          <v-icon size="19" color="primary">mdi-satellite-uplink</v-icon>
-          SATELLITE DATA
-        </span>
+
       </header>
 
-      <div class="lrgs-overview">
-        <div class="lrgs-stat">
-          <span class="lrgs-stat-icon lrgs-stat-blue">
-            <v-icon size="22">mdi-radio-tower</v-icon>
-          </span>
-          <div>
-            <strong>[[ dcps.length ]]</strong>
-            <span>Configured DCPs</span>
-          </div>
-        </div>
-        <div class="lrgs-stat">
-          <span class="lrgs-stat-icon lrgs-stat-teal">
-            <v-icon size="22">mdi-source-branch</v-icon>
-          </span>
-          <div>
-            <strong>[[ associations.length ]]</strong>
-            <span>Station associations</span>
-          </div>
-        </div>
-        <div class="lrgs-stat">
-          <span class="lrgs-stat-icon lrgs-stat-purple">
-            <v-icon size="22">mdi-file-document-multiple-outline</v-icon>
-          </span>
-          <div>
-            <strong>[[ messages.length ? messages.length : '—' ]]</strong>
-            <span>Messages on page</span>
-          </div>
-        </div>
-      </div>
+
       <v-tabs
         v-model="tab"
         color="primary"
@@ -60,7 +29,7 @@
       >
         <v-tab>
           <v-icon left size="18">mdi-radio-tower</v-icon>
-          DCP Configuration
+          DCPs
         </v-tab>
         <v-tab>
           <v-icon left size="18">mdi-source-branch</v-icon>
@@ -68,11 +37,11 @@
         </v-tab>
         <v-tab>
           <v-icon left size="18">mdi-text-box-multiple-outline</v-icon>
-          Message History
+          Activity
         </v-tab>
         <v-tab>
           <v-icon left size="18">mdi-cog-outline</v-icon>
-          LRGS Settings
+          Settings
         </v-tab>
       </v-tabs>
 
@@ -88,7 +57,7 @@
                 </span>
                 <div>
                   <h2>Data collection platforms</h2>
-                  <p>Transmission channels, schedules and SSF configurations.</p>
+
                 </div>
               </div>
               {% if request|has_any_feature_permission:"lrgs-ingestion:write" %}
@@ -156,14 +125,16 @@
                 <template v-slot:item.first_transmission_time="{item}">
                   <span class="lrgs-mono">[[ item.first_transmission_time ]]</span>
                 </template>
+                <template v-slot:item.next_pull="{item}">
+                  <span v-if="item.next_pull">[[ displayDate(item.next_pull, true) ]]</span>
+                  <div class="lrgs-muted" :title="'Scheduler checks and worker availability affect actual start time.'">
+                    [[ item.next_label ]]<span v-if="item.next_pull"> · [[ timezoneName ]]</span>
+                  </div>
+                </template>
                 <template v-slot:item.last_datetime="{item}">
-                  <span class="lrgs-muted">[[ displayDate(item.last_datetime) ]]</span>
+                  <span class="lrgs-muted">[[ displayDate(item.last_datetime, true) ]]</span>
                 </template>
-                <template v-slot:item.has_config="{item}">
-                  <span class="lrgs-pill" :class="item.has_config ? 'lrgs-pill-green' : 'lrgs-pill-slate'">
-                    [[ item.has_config ? 'SSF configured' : 'No SSF' ]]
-                  </span>
-                </template>
+
                 <template v-slot:item.actions="{item}">
                   <div class="lrgs-actions">
                     {% if request|has_any_feature_permission:"lrgs-ingestion:write" %}
@@ -185,7 +156,7 @@
                         <v-icon left size="16">mdi-pencil</v-icon>
                         Edit
                       </v-btn>
-                      <v-btn
+                      <!-- <v-btn
                         v-if="item.has_config"
                         text
                         small
@@ -194,7 +165,7 @@
                       >
                         <v-icon left size="16">mdi-file-code-outline</v-icon>
                         View SSF
-                      </v-btn>
+                      </v-btn> -->
                     {% endif %}
                     {% if request|has_any_feature_permission:"lrgs-ingestion:delete" %}
                       <v-btn
@@ -227,7 +198,7 @@
                 </span>
                 <div>
                   <h2>Station associations</h2>
-                  <p>One DCP can deliver messages to multiple stations using each station's decoder.</p>
+
                 </div>
               </div>
               {% if request|has_any_feature_permission:"lrgs-ingestion:write" %}
@@ -350,8 +321,8 @@
                   <v-icon>mdi-text-box-multiple-outline</v-icon>
                 </span>
                 <div>
-                  <h2>Message history</h2>
-                  <p>Explore messages received from LRGS and review retrieval activity.</p>
+                  <h2>Activity</h2>
+
                 </div>
               </div>
 
@@ -366,57 +337,17 @@
               </v-btn>
             </div>
 
-            <!-- Both datasets are first-class destinations. Selection persists
-                 while navigating to the other sections of LRGS Ingestion. -->
-            <div
-              class="lrgs-history-switcher"
-              role="tablist"
-              aria-label="Message history views"
+            <v-btn-toggle
+              :value="historyView"
+              mandatory
+              dense
+              color="primary"
+              class="mb-4"
+              @change="switchHistoryView"
             >
-              <button
-                type="button"
-                role="tab"
-                class="lrgs-history-choice"
-                :class="{'lrgs-history-choice--active': historyView === 'messages'}"
-                :aria-selected="historyView === 'messages' ? 'true' : 'false'"
-                @click="switchHistoryView('messages')"
-              >
-                <span class="lrgs-history-choice-icon lrgs-history-choice-icon--messages">
-                  <v-icon size="22">mdi-email-multiple-outline</v-icon>
-                </span>
-
-                <span class="lrgs-history-choice-copy">
-                  <strong>Received Messages</strong>
-                  <span>Search transmissions and inspect message payloads</span>
-                </span>
-
-                <span class="lrgs-history-choice-count">
-                  [[ messages.length ]] on page
-                </span>
-              </button>
-
-              <button
-                type="button"
-                role="tab"
-                class="lrgs-history-choice"
-                :class="{'lrgs-history-choice--active': historyView === 'activity'}"
-                :aria-selected="historyView === 'activity' ? 'true' : 'false'"
-                @click="switchHistoryView('activity')"
-              >
-                <span class="lrgs-history-choice-icon lrgs-history-choice-icon--activity">
-                  <v-icon size="22">mdi-history</v-icon>
-                </span>
-
-                <span class="lrgs-history-choice-copy">
-                  <strong>Retrieval Activity</strong>
-                  <span>Monitor Pull Now requests, outcomes, and errors</span>
-                </span>
-
-                <span class="lrgs-history-choice-count">
-                  [[ runs.length ]] recent runs
-                </span>
-              </button>
-            </div>
+              <v-btn value="activity">Retrievals</v-btn>
+              <v-btn value="messages">Messages</v-btn>
+            </v-btn-toggle>
 
             <!-- VIEW A: RECEIVED MESSAGES -->
             <div v-show="historyView === 'messages'" class="lrgs-history-view" role="tabpanel">
@@ -699,7 +630,7 @@
                       class="lrgs-pill"
                       :class="item.failure_code==='G'?'lrgs-pill-green':'lrgs-pill-amber'"
                     >
-                      [[ item.failure_code ]]
+                      [[ item.transmission ]] ([[ item.failure_code ]])
                     </span>
                   </template>
 
@@ -749,26 +680,7 @@
             <div v-show="historyView === 'activity'" class="lrgs-history-view" role="tabpanel">
 
               <div class="lrgs-panel lrgs-history-results">
-                <div class="lrgs-toolbar">
-                  <div>
-                    <strong>Retrieval runs</strong>
-                    <span class="lrgs-count">Filter the most recent 50 recorded runs</span>
-                  </div>
 
-                  <v-btn
-                    small
-                    text
-                    color="primary"
-                    :loading="loading.runs"
-                    @click="loadRuns"
-                  >
-                    <v-icon left size="17">mdi-refresh</v-icon>
-                    Refresh activity
-                  </v-btn>
-                </div>
-
-                <!-- Filtering is local because the existing endpoint already
-                     returns a bounded collection of the latest 50 runs. -->
                 <div class="lrgs-history-run-filters">
                   <v-autocomplete
                     v-model="runDcpFilter"
@@ -803,9 +715,9 @@
                 </div>
 
                 <v-data-table
-                  :items="filteredRuns"
+                  :items="runs"
                   :headers="runHeaders"
-                  :items-per-page="10"
+                  :items-per-page="-1" hide-default-footer disable-sort
                   :loading="loading.runs"
                   class="lrgs-table"
                 >
@@ -814,20 +726,23 @@
                   </template>
 
                   <template v-slot:item.status="{item}">
-                    <span class="lrgs-pill" :class="runClass(item.status)">
-                      [[ item.status ]]
+                    <span class="lrgs-pill" :class="resultClass(item)">
+                      [[ resultLabel(item) ]]
                     </span>
                   </template>
 
                   <template v-slot:item.created_at="{item}">
-                    [[ displayDate(item.created_at) ]]
+                    [[ displayDate(item.created_at, true) ]]
                   </template>
 
                   <template v-slot:item.messages_received="{item}">
-                    <div class="lrgs-run-deliveries">
-                      <strong>[[ item.messages_received ]]</strong>
-                      <span>[[ item.station_deliveries ]] deliveries</span>
+                    [[ item.status === 'queued' ? '—' : item.messages_received ]]
+                  </template>
+                  <template v-slot:item.inserted="{item}">
+                    <div v-if="item.report && item.report.updated">
+                      [[ item.inserted ]] new · [[ item.report.updated ]] updated
                     </div>
+                    <span v-else>[[ item.inserted == null ? '—' : item.inserted ]]</span>
                   </template>
 
                   <template v-slot:item.actions="{item}">
@@ -842,15 +757,7 @@
                         Details
                       </v-btn>
 
-                      <v-btn
-                        small
-                        outlined
-                        color="primary"
-                        @click="viewRunMessages(item)"
-                      >
-                        <v-icon left size="16">mdi-email-search-outline</v-icon>
-                        View messages
-                      </v-btn>
+
                     </div>
                   </template>
 
@@ -861,12 +768,10 @@
                   </template>
                 </v-data-table>
 
-                <div class="lrgs-history-footnote">
-                  <v-icon size="17" color="primary">mdi-information-outline</v-icon>
-                  <span>
-                    Messages returned and station deliveries describe retrieval processing,
-                    not the number of new database records or weather observations inserted.
-                  </span>
+                <div class="d-flex align-center justify-end pa-3">
+                  <v-btn text small :disabled="loading.runs || runPage === 1" @click="changeRunPage(-1)">Previous</v-btn>
+                  <span class="mx-3">Page [[ runPage ]]</span>
+                  <v-btn text small :disabled="loading.runs || !runNext" @click="changeRunPage(1)">Next</v-btn>
                 </div>
               </div>
             </div>
@@ -884,12 +789,12 @@
                 </span>
                 <div>
                   <h2>LRGS connection settings</h2>
-                  <p>Connection credentials and advanced retrieval parameters for the entire SURFACE installation.</p>
+
                 </div>
               </div>
             </div>
 
-            <div class="lrgs-settings-layout">
+            <div style="max-width: 680px">
               <div class="lrgs-panel lrgs-settings-form">
                 <div class="lrgs-panel-heading">
                   <v-icon color="success" size="20">mdi-account-key-outline</v-icon>
@@ -922,27 +827,19 @@
                 >
                 </v-text-field>
                 <v-divider class="my-4"></v-divider>
-                <div class="lrgs-panel-heading">
-                  <v-icon color="warning" size="20">mdi-shield-alert-outline</v-icon>
-                  <div>
-                    <strong>Advanced server settings</strong>
-                    <span>Normally leave these at their defaults.</span>
-                  </div>
-                </div>
-                <v-alert dense type="warning">
-                  Changing the LRGS host, port, or lookback limit can interrupt ingestion. Only modify these when directed by your LRGS administrator.
-                </v-alert>
-                {% if request|has_any_feature_permission:"lrgs-ingestion:write" %}
-                  <v-checkbox
-                    v-model="advancedUnlocked"
-                    @change="onAdvancedToggle"
-                    dense
-                    hide-details
-                    class="mt-0 mb-4"
-                    label="I need to edit advanced settings"
-                  >
-                  </v-checkbox>
-                {% endif %}
+                <v-btn
+                  text
+                  class="mb-3"
+                  :aria-expanded="String(advancedUnlocked)"
+                  @click="advancedUnlocked = !advancedUnlocked; onAdvancedToggle(advancedUnlocked)"
+                >
+                  <v-icon left>[[ advancedUnlocked ? 'mdi-chevron-up' : 'mdi-chevron-down' ]]</v-icon>
+                  Advanced settings
+                </v-btn>
+                <div v-if="advancedUnlocked">
+                  <v-alert dense type="warning" text>
+                    Changing the destination requires a new password. Closing this section discards unsaved advanced changes.
+                  </v-alert>
                 <v-text-field
                   v-model.trim="settingDraft.server_host"
                   dense
@@ -984,6 +881,7 @@
                   placeholder="CHANGE LRGS SERVER"
                 >
                 </v-text-field>
+                </div>
                 <div class="lrgs-settings-footer">
                   <span class="lrgs-muted">
                     [[ settingsSaved ? 'Database configuration saved' : 'Using values from Django settings' ]]
@@ -1002,53 +900,7 @@
                   {% endif %}
                 </div>
               </div>
-              <div class="lrgs-help">
-                <div class="lrgs-panel lrgs-help-block">
-                  <div class="lrgs-panel-heading">
-                    <v-icon color="primary">mdi-clock-outline</v-icon>
-                    <div>
-                      <strong>How much historical data can we retrieve?</strong>
-                      <span>Understanding the automatic lookback and server retention.</span>
-                    </div>
-                  </div>
-                  <div class="lrgs-lookback">
-                    <strong>[[ settingDraft.max_interval_hours ]] hours</strong>
-                    <span>Current automatic lookback cap · [[ humanHours(settingDraft.max_interval_hours) ]]</span>
-                  </div>
-                  <p>
-                    Archived history depends on the LRGS server. A custom
-                    <strong>Pull Now</strong>
-                    can request older dates, but the server may no longer retain those messages.
-                  </p>
-                  <p>
-                    Historical requests are limited to
-                    <strong>6 months (180 days) per request</strong>
-                    and processed in windows of up to 24 hours to avoid oversized retrievals.
-                  </p>
-                  <div class="lrgs-muted" style="color: rgb(245, 104, 104);">
-                    Times entered in this page use
-                    <strong>[[ timezoneName ]]</strong>
-                    (SURFACE's configured timezone: [[ timezoneOffset == null ? 'not configured' : timezoneOffset ]]). LRGS search criteria are converted to UTC.
-                  </div>
-                </div>
-                <div class="lrgs-panel lrgs-help-block">
-                  <div class="lrgs-panel-heading">
-                    <v-icon color="success">mdi-cloud-check-outline</v-icon>
-                    <div>
-                      <strong>Retrieval scheduling</strong>
-                    </div>
-                  </div>
-                  <p>
-                    <strong>First transmission time</strong>
-                    is when the latest DCP transmission should already be available on LRGS. The automatic scheduler decides whether a DCP is due; Pull Now bypasses that waiting period.
-                  </p>
-                  <p>
-                    Run History distinguishes queued, completed, partial, and failed retrievals. A DCP's legacy
-                    <code>last_datetime</code>
-                    remains its most recent scheduled attempt.
-                  </p>
-                </div>
-              </div>
+
             </div>
           </section>
         </v-tab-item>
@@ -1239,15 +1091,9 @@
             </v-row>
 
             <!-- Sutron Station Setup File -->
-            <h3>Station Setup File (SSF)</h3>
-
-            <p class="lrgs-muted mb-3">
-              Upload the station's Sutron setup file (.ssf), if required
-              by its decoder. This file contains the data logger's
-              configuration and may help SURFACE interpret incoming
-              satellite messages. <span style="color: rgb(245, 104, 104);">This field is optional.</span>
-            </p>
-
+            <details class="mb-3">
+              <summary>Station setup file (optional)</summary>
+              <p class="lrgs-muted my-3">Stored for reference. NESA and SAT_TX325 use the variable mappings in SURFACE.</p>
             <v-file-input
               v-model="ssfUpload"
               dense
@@ -1261,12 +1107,13 @@
               prepend-icon="mdi-file-code-outline"
             >
             </v-file-input>
+            </details>
 
             <v-alert v-if="fieldErrors.__all__" type="error" dense>[[ fieldErrors.__all__.join(' ') ]]</v-alert>
           </v-card-text>
           <v-card-actions class="lrgs-dialog-actions">
             <v-spacer></v-spacer>
-            <v-btn dark color="error" @click="dcpDialog=false">Cancel</v-btn>
+            <v-btn dark depressed color="error" @click="dcpDialog=false">Cancel</v-btn>
             <v-btn
               color="primary"
               depressed
@@ -1364,6 +1211,13 @@
                   :error-messages="fieldErrors.decoder"
                 >
                 </v-autocomplete>
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  :value="associationInterval"
+                  label="Observation interval"
+                  dense outlined readonly
+                ></v-text-field>
               </v-col>
             </v-row>
             <h3>Association effective dates</h3>
@@ -1494,43 +1348,12 @@
                 </div>
               </v-col>
             </v-row>
-            <h3>Legacy station metadata</h3>
-            <div class="lrgs-muted mb-3">
-              Interval and Format are still required by your current NoaaDcpsStation model. They are preserved until existing code references can be audited before removing those fields.
-            </div>
-            <v-row dense>
-              <v-col cols="12" sm="6">
-                <v-autocomplete
-                  v-model="associationDraft.interval"
-                  dense
-                  outlined
-                  :items="refs.intervals"
-                  item-text="name"
-                  item-value="id"
-                  label="Interval"
-                  :error-messages="fieldErrors.interval"
-                >
-                </v-autocomplete>
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-autocomplete
-                  v-model="associationDraft.format"
-                  dense
-                  outlined
-                  :items="refs.formats"
-                  item-text="name"
-                  item-value="id"
-                  label="Format"
-                  :error-messages="fieldErrors.format"
-                >
-                </v-autocomplete>
-              </v-col>
-            </v-row>
+
             <v-alert v-if="fieldErrors.__all__" type="error" dense>[[ fieldErrors.__all__.join(' ') ]]</v-alert>
           </v-card-text>
           <v-card-actions class="lrgs-dialog-actions">
             <v-spacer></v-spacer>
-            <v-btn dark color="error" @click="associationDialog=false">Cancel</v-btn>
+            <v-btn dark depressed color="error" @click="associationDialog=false">Cancel</v-btn>
             <v-btn
               color="primary"
               depressed
@@ -1580,9 +1403,7 @@
                 label="Lookback period"
               >
               </v-select>
-              <div class="lrgs-muted">
-                Up to [[ settingDraft.max_interval_hours ]] hours per automatic or recent pull.
-              </div>
+
             </div>
             <div v-else>
               <div class="lrgs-muted mb-3">
@@ -1714,13 +1535,34 @@
                 </v-col>
               </v-row>
               <v-alert dense type="info">
-                A single historical request can cover up to 6 months (180 days). The server may not retain messages that old.
+                A single historical request can cover up to 180 days. The server may not retain messages that old.
               </v-alert>
             </div>
+            <v-divider class="mt-4 mb-3"></v-divider>
+            <v-switch
+              v-model="pullOverwrite"
+              label="Overwrite on conflict"
+              color="primary"
+              class="mt-0"
+              :disabled="saving"
+              dense
+              inset
+              hide-details
+            ></v-switch>
+            <p v-if="!pullOverwrite" class="lrgs-muted mt-1 mb-0">
+              Existing measurements will be kept.
+            </p>
+            <v-alert v-else dense text type="warning" class="mt-3 mb-0">
+              This pull overwrites unvalidated observations for all matching stations, even when
+              values are identical. It clears pending reviews, corrections and remarks.
+              Climatologist-validated observations stay unchanged. The selected period applies to
+              message reception, so a transmission may include earlier observations.
+              Scheduled pulls are unaffected.
+            </v-alert>
           </v-card-text>
           <v-card-actions class="lrgs-dialog-actions">
             <v-spacer></v-spacer>
-            <v-btn dark color="error" @click="pullDialog=false">Cancel</v-btn>
+            <v-btn dark depressed color="error" @click="pullDialog=false">Cancel</v-btn>
             <v-btn
               color="primary"
               depressed
@@ -1728,7 +1570,7 @@
               @click="queuePull"
             >
               <v-icon left>mdi-cloud-download-outline</v-icon>
-              Start pull
+              [[ pullOverwrite ? 'Start pull with overwrite' : 'Start pull' ]]
             </v-btn>
           </v-card-actions>
         </v-card>
@@ -1738,7 +1580,7 @@
       <v-dialog v-model="runDialog" max-width="660">
         <v-card class="lrgs-dialog">
           <v-card-title class="lrgs-dialog-heading">
-            <strong>Retrieval details</strong>
+            <strong>Retrieval #[[ selectedRun ? selectedRun.id : "" ]]</strong>
             <v-spacer></v-spacer>
             <v-btn icon @click="runDialog=false">
               <v-icon>mdi-close</v-icon>
@@ -1750,23 +1592,64 @@
               <dd>[[ selectedRun.dcp_address ]]</dd>
               <dt>Status</dt>
               <dd>
-                <span class="lrgs-pill" :class="runClass(selectedRun.status)">[[ selectedRun.status ]]</span>
+                <span class="lrgs-pill" :class="resultClass(selectedRun)">[[ resultLabel(selectedRun) ]]</span>
               </dd>
               <dt>Mode</dt>
               <dd>[[ selectedRun.mode ]]</dd>
+              <template v-if="selectedRun.mode !== 'scheduled' && selectedRun.report && selectedRun.report.override_data_on_conflict != null">
+                <dt>Overwrite on conflict</dt>
+                <dd>[[ selectedRun.report.override_data_on_conflict ? 'On for this pull' : 'Off' ]]</dd>
+              </template>
               <dt>Requested</dt>
-              <dd>[[ displayDate(selectedRun.created_at) ]]</dd>
-              <dt>From (UTC)</dt>
-              <dd>[[ selectedRun.since_utc ]]</dd>
-              <dt>To (UTC)</dt>
-              <dd>[[ selectedRun.until_utc ]]</dd>
+              <dd>[[ displayDate(selectedRun.created_at, true) ]]</dd>
+              <dt>From ([[ timezoneName ]])</dt>
+              <dd>[[ displayDate(selectedRun.since_utc) ]]</dd>
+              <dt>To</dt>
+              <dd>[[ displayDate(selectedRun.until_utc) ]]</dd>
               <dt>Messages retrieved</dt>
-              <dd>[[ selectedRun.messages_received ]]</dd>
-              <dt>Station-message deliveries</dt>
-              <dd>[[ selectedRun.station_deliveries ]]</dd>
-              <dt>Result</dt>
-              <dd>[[ selectedRun.error_message || '—' ]]</dd>
+              <dd>[[ selectedRun.status === 'queued' ? '—' : selectedRun.messages_received ]]</dd>
+              <template v-if="selectedRun.report && selectedRun.report.inserted != null">
+                <dt>Data transmissions</dt><dd>[[ selectedRun.report.data ]]</dd>
+                <dt>Notices</dt><dd>[[ selectedRun.report.notices ]]</dd>
+                <dt>Unrecognized codes</dt><dd>[[ selectedRun.report.unknown ]]</dd>
+                <dt>Unassigned transmissions</dt><dd>[[ selectedRun.report.unmatched ]]</dd>
+                <dt>Decoded observations</dt><dd>[[ selectedRun.report.decoded ]]</dd>
+                <dt>New observations saved</dt><dd><strong>[[ selectedRun.report.inserted ]]</strong></dd>
+                <template v-if="selectedRun.report.override_data_on_conflict">
+                  <dt>Existing observations updated</dt>
+                  <dd><strong>[[ selectedRun.report.updated ]]</strong></dd>
+                </template>
+                <dt>Conflicts skipped</dt><dd>[[ selectedRun.report.conflicts ]]</dd>
+              </template>
             </dl>
+            <template v-if="selectedRun.report && selectedRun.report.inserted != null">
+              <div v-if="selectedRun.report.total" class="my-3">
+                [[ selectedRun.report.windows ]] of [[ selectedRun.report.total ]] retrieval windows processed
+                <v-progress-linear 
+                  :value="100 * selectedRun.report.windows / selectedRun.report.total"
+                  :indeterminate="selectedRun.status === 'running' && selectedRun.report.total === 1"
+                ></v-progress-linear>
+              </div>
+              <p v-if="selectedRun.report.aborted && selectedRun.report.window_start">
+                Stopped during [[ displayDate(selectedRun.report.window_start) ]] – [[ displayDate(selectedRun.report.window_end) ]].
+                Earlier saves are retained.
+              </p>
+              <p v-if="selectedRun.report.conflicts">
+                Skipped rows share a station, variable and time with another row.
+                <span v-if="selectedRun.report.override_data_on_conflict">
+                  These can include validated observations and repeated keys in this batch.
+                </span>
+                <span v-else>Existing values were kept.</span>
+              </p>
+              <v-alert
+                v-for="(count, reason) in selectedRun.report.issues"
+                :key="reason" dense text
+                :type="selectedRun.status === 'failed' ? 'error' : 'warning'"
+              >
+                [[ reason ]] <strong v-if="count > 1">× [[ count ]]</strong>
+              </v-alert>
+            </template>
+            <p v-else>[[ selectedRun.error_message || (pending(selectedRun) ? 'Waiting for the worker. This dialog refreshes automatically.' : 'Observation counts unavailable for this run.') ]]</p>
           </v-card-text>
           <v-card-actions class="lrgs-dialog-actions">
             <v-spacer></v-spacer>
@@ -1782,6 +1665,7 @@
 
             <!-- refresh status -->
             <v-btn
+              depressed
               color="primary"
               @click="refreshSelectedRun"
               :loading="loading.runs"
@@ -1791,7 +1675,7 @@
             </v-btn>
 
             <!-- close button -->
-            <v-btn dark color="error" @click="runDialog=false">Close</v-btn>
+            <v-btn dark depressed color="error" @click="runDialog=false">Close</v-btn>
           </v-card-actions>
         </v-card>
       </v-dialog>
@@ -1814,8 +1698,14 @@
               <dd>[[ displayDate(selectedMessage.datetime) ]]</dd>
               <dt>Channel</dt>
               <dd>[[ selectedMessage.channel ]]</dd>
-              <dt>Failure code</dt>
-              <dd>[[ selectedMessage.failure_code ]]</dd>
+              <dt>Transmission</dt>
+              <dd>[[ selectedMessage.transmission ]] ([[ selectedMessage.failure_code ]])</dd>
+              <dt v-if="selectedMessage.failure_code === '?'">Warning</dt>
+              <dd v-if="selectedMessage.failure_code === '?'">A parity check failed. Some measurements may be corrupt.</dd>
+            </dl>
+            <details class="mb-4">
+              <summary>Reception details</summary>
+              <dl class="lrgs-details">
               <dt>Signal strength</dt>
               <dd>[[ selectedMessage.signal_strength ]]</dd>
               <dt>Frequency offset</dt>
@@ -1831,7 +1721,16 @@
               <dt>Length</dt>
               <dd>[[ selectedMessage.message_data_length ]] bytes</dd>
             </dl>
+            </details>
             <h3>Message payload</h3>
+            <details v-if="selectedMessage.versions && selectedMessage.versions.length" class="my-2">
+              <summary>Original transmissions (escaped line endings)</summary>
+              <div v-for="(version, i) in selectedMessage.versions" :key="i">
+                <code>[[ version.header ]]</code>
+                <pre class="lrgs-message-payload">[[ JSON.stringify(version.body) ]]</pre>
+              </div>
+              <p v-if="selectedMessage.more_versions">Showing the first five versions.</p>
+            </details>
             <pre class="lrgs-message-payload">[[ selectedMessage.payload || 'No payload' ]]</pre>
           </v-card-text>
           <v-card-actions class="lrgs-dialog-actions">
@@ -1865,7 +1764,7 @@
           </v-card-text>
           <v-card-actions class="lrgs-dialog-actions">
             <v-spacer></v-spacer>
-            <v-btn dark color="success" @click="deleteDialog=false">Cancel</v-btn>
+            <v-btn dark depressed color="success" @click="deleteDialog=false">Cancel</v-btn>
             <v-btn
               color="error"
               depressed
@@ -1964,7 +1863,10 @@
                     to: ''
                 },
                 // The two history tables are independent views, not stacked sections.
-                historyView: 'messages',
+                historyView: 'activity',
+                runPage: 1,
+                runNext: false,
+                runRequest: 0,
                 runDcpFilter: null,
                 runStatusFilter: 'all',
                 messageRunContext: null,
@@ -1996,6 +1898,7 @@
                     pullTo: false
                 },
                 runPoller: null,
+                schedulePoller: null,
                 settingsSaved: false,
                 timezoneName: 'UTC',
                 timezoneOffset: null,
@@ -2026,6 +1929,7 @@
                 associationStartMenu: false,
                 associationEndMenu: false,
                 pullDialog: false,
+                pullOverwrite: false,
                 pullFromMenu: false,
                 pullToMenu: false,
                 pullDcp: null,
@@ -2045,7 +1949,8 @@
                     { text: 'Channels', value: 'channels', sortable: false },
                     { text: 'First available (UTC)', value: 'first_transmission_time' },
                     { text: 'Last attempt', value: 'last_datetime' },
-                    { text: 'SSF', value: 'has_config' },
+                    { text: 'Next Scheduled Pull', value: 'next_pull' },
+
                     {
                         text: 'Actions',
                         value: 'actions',
@@ -2070,10 +1975,10 @@
                     { text: 'Received', value: 'datetime' },
                     { text: 'DCP', value: 'dcp_address' },
                     { text: 'Channel', value: 'channel' },
-                    { text: 'Failure', value: 'failure_code' },
-                    { text: 'Quality', value: 'data_quality' },
+                    { text: 'Transmission', value: 'failure_code' },
+
                     { text: 'Signal', value: 'signal_strength' },
-                    { text: 'Length', value: 'message_data_length' },
+
                     { text: '', value: 'actions', sortable: false }
                 ],
                 runHeaders: [
@@ -2082,17 +1987,21 @@
                     { text: 'Mode', value: 'mode' },
                     { text: 'Status', value: 'status' },
                     {
-                        text: 'Messages returned',
+                        text: 'Messages',
                         value: 'messages_received',
                         sortable: false
                     },
+                    { text: 'Observations saved', value: 'inserted' },
                     { text: '', value: 'actions', sortable: false }
                 ],
             };
         },
 
         computed: {
-
+            associationInterval() {
+                const selected = (this.refs.decoders || []).find(x => x.id === this.associationDraft.decoder);
+                return selected ? selected.note : 'Select a decoder';
+            },
             dcpOptions() {
                 return this.dcps.map(x => ({ id: x.id, name: x.dcp_address }));
             },
@@ -2106,15 +2015,7 @@
                 return ['server_host', 'server_port', 'max_interval_hours'].some(k => String(this.settingDraft[k]) !== String(this.savedSettings[k]));
             },
 
-            filteredRuns() {
-                return this.runs.filter(run => {
-                    const matchesDcp = this.runDcpFilter == null ||
-                        String(run.noaa_dcp) === String(this.runDcpFilter);
-                    const matchesStatus = this.runStatusFilter === 'all' ||
-                        run.status === this.runStatusFilter;
-                    return matchesDcp && matchesStatus;
-                });
-            },
+
 
             pageNewestMessage() {
                 return this.messages.length ? this.messages[0].datetime : null;
@@ -2127,7 +2028,7 @@
             },
 
             lookbackOptions() {
-                const cap = Number(this.settingDraft.max_interval_hours);
+                const cap = Number(this.savedSettings && this.savedSettings.max_interval_hours);
 
                 if (!Number.isFinite(cap) || cap <= 0) {
                     return [];
@@ -2140,12 +2041,19 @@
         },
 
         watch: {
+            pullDialog(open) {
+                if (!open) this.pullOverwrite = false;
+            },
+            runDcpFilter: 'resetRunPage',
+            runStatusFilter: 'resetRunPage',
             tab: function (next) {
+                if (next === 0 && !this.loading.dcps) this.loadDcps();
                 if (next === 2) {
                     this.loadMessages(1);
                     this.loadRuns();
                 }
                 if (next === 3) {
+                    this.advancedUnlocked = false;
                     this.loadSettings();
                 }
             }
@@ -2158,18 +2066,52 @@
             this.loadSettings();
             // Poll ONLY while the user views pending runs; do not hammer endpoints
             // when the page is idle or the browser tab is on another section.
+            this.schedulePoller = setInterval(() => {
+                if (this.tab === 0 && !document.hidden && !this.loading.dcps)
+                    this.loadDcps();
+            }, 30000);
             this.runPoller = setInterval(() => {
-                if (this.tab === 2 && !this.loading.runs && this.runs.some(r => r.status === 'queued' || r.status === 'running'))
+                if (this.loading.runs || document.hidden) return;
+                if (this.runDialog && this.pending(this.selectedRun))
+                    this.refreshSelectedRun();
+                else if (this.tab === 2 && this.runs.some(r => this.pending(r)))
                     this.loadRuns();
             }, 6000);
         },
 
         beforeDestroy: function () {
+            clearInterval(this.schedulePoller);
             if (this.runPoller)
                 clearInterval(this.runPoller);
         },
 
         methods: {
+            pending(run) {
+                return run && ['queued', 'running'].includes(run.status);
+            },
+
+            resultLabel(run) {
+                if (run.report && run.report.outcome) return run.report.outcome;
+                if (run.status === 'running' && run.report && run.report.total)
+                    return 'Running · ' + run.report.windows + '/' + run.report.total;
+                return run.status.charAt(0).toUpperCase() + run.status.slice(1);
+            },
+
+            resultClass(run) {
+                if (run.status === 'success' && run.report && run.report.warnings)
+                    return 'lrgs-pill-amber';
+                return this.runClass(run.status);
+            },
+
+            changeRunPage(delta) {
+                this.runPage += delta;
+                this.loadRuns();
+            },
+
+            resetRunPage() {
+                this.runPage = 1;
+                this.loadRuns();
+            },
 
             notify(message, type = 'success') {
                 this.notice = { show: true, message, type };
@@ -2344,11 +2286,17 @@
 
             async loadRuns() {
                 this.loading.runs = true;
+                const serial = ++this.runRequest;
                 try {
                     const previousStatuses = new Map(
                         this.runs.map(run => [run.id, run.status])
                     );
-                    const incoming = (await this.request('runs/')).results;
+                    const params = new URLSearchParams({page: this.runPage, status: this.runStatusFilter});
+                    if (this.runDcpFilter) params.set('dcp', this.runDcpFilter);
+                    const data = await this.request('runs/?' + params);
+                    if (serial !== this.runRequest) return;
+                    const incoming = data.results;
+                    this.runNext = data.has_next;
 
                     const hasFinishedRun = incoming.some(run => {
                         const before = previousStatuses.get(run.id);
@@ -2370,7 +2318,7 @@
                     this.fail(e);
                 }
                 finally {
-                    this.loading.runs = false;
+                    if (serial === this.runRequest) this.loading.runs = false;
                 }
             },
 
@@ -2410,7 +2358,7 @@
                 return (days ? days + ' day' + (days === 1 ? '' : 's') : '') + (days && hours ? ' ' : '') + (hours ? hours + ' hour' + (hours === 1 ? '' : 's') : '') || '0 hours';
             },
 
-            displayDate(v) {
+            displayDate(v, seconds = false) {
                 if (!v)
                     return '—';
                 const d = new Date(v);
@@ -2421,6 +2369,7 @@
                     day: '2-digit',
                     hour: '2-digit',
                     minute: '2-digit',
+                    second: seconds ? '2-digit' : undefined,
                     hour12: false
                 }).format(d);
             },
@@ -2558,8 +2507,7 @@
                         noaa_dcp: x.noaa_dcp,
                         station: x.station,
                         decoder: x.decoder,
-                        interval: x.interval,
-                        format: x.format,
+
                         start_date: this.asLocalDateTime(x.startDay, x.startTime),
                         end_date: this.asLocalDateTime(x.endDay, x.endTime)
                     };
@@ -2605,9 +2553,14 @@
             },
 
             openPull(item) {
+                this.pullOverwrite = false;
                 this.resetTimeMenus();
                 this.pullDcp = item;
                 this.pullMode = 'recent';
+                if (!this.lookbackOptions.length) {
+                    this.notify('Retrieval settings are unavailable. Reload the page and check Settings.', 'error');
+                    return;
+                }
                 this.pullHours = this.lookbackOptions.some(x => x.value === 3) ? 3 : this.lookbackOptions[0].value;
                 const now = new Date(), before = new Date(now.getTime() - 24 * 3600 * 1000);
                 this.pullFrom = this.localDateTime(before.toISOString());
@@ -2620,7 +2573,11 @@
                     return;
                 this.saving = true;
                 try {
-                    const body = { noaa_dcp: this.pullDcp.id, mode: this.pullMode };
+                    const body = {
+                        noaa_dcp: this.pullDcp.id,
+                        mode: this.pullMode,
+                        override_data_on_conflict: this.pullOverwrite === true
+                    };
                     if (this.pullMode === 'recent')
                         body.hours = this.pullHours;
                     else {
@@ -2629,10 +2586,14 @@
                     }
                     const data = await this.request('pull/', 'POST', body);
                     this.pullDialog = false;
-                    this.notify('Pull queued (run #' + data.run_id + '). Its status is shown in Retrieval Activity.');
+                    this.pullOverwrite = false;
+                    this.notify('Retrieval #' + data.run_id + ' queued.');
+                    this.clearRunFilters();
+                    this.runPage = 1;
                     this.historyView = 'activity';
                     this.tab = 2;
                     await this.loadRuns();
+                    this.showRun((await this.request('runs/' + data.run_id + '/')).result);
                 }
                 catch (e) {
                     this.fail(e);
@@ -2662,7 +2623,10 @@
                     return;
                 this.loading.runs = true;
                 try {
-                    this.selectedRun = (await this.request('runs/' + this.selectedRun.id + '/')).result;
+                    const id = this.selectedRun.id;
+                    const data = await this.request('runs/' + id + '/');
+                    if (this.selectedRun && this.selectedRun.id === id)
+                        this.selectedRun = data.result;
                     await this.loadRuns();
                 }
                 catch (e) {

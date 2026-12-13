@@ -1812,7 +1812,26 @@ def process_document():
 def dcp_tasks_scheduler():
     logger.info('Inside dcp_tasks_scheduler')
 
+    # Recover interrupted LRGS retrievals before scheduling new pulls.
+    try:
+        from wx.lrgs_recovery import recover_interrupted_runs
+
+        recovered_runs = recover_interrupted_runs(apply=True)
+
+        if recovered_runs:
+            logger.info(
+                'Recovered %s interrupted LRGS retrieval(s). Run IDs: %s',
+                len(recovered_runs),
+                recovered_runs
+            )
+
+    except Exception:
+        logger.exception(
+            'LRGS recovery failed. Will retry on the next scheduler pass.'
+        )
+
     noaa_list_to_process = []
+
     for noaaDcp in NoaaDcp.objects.all():
         if noaaDcp.dcp_address == '50203044':
             DEBUG = True

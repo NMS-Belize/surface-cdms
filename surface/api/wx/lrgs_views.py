@@ -29,7 +29,8 @@ from wx.mixins import WxPermissionRequiredMixin
 from wx.models import (Decoder, DcpMessages, Format, Interval, LRGSConfiguration,
                        LRGSIngestionRun, NoaaDcp, NoaaDcpsStation,
                        NoaaTransmissionType, Station)
-from wx.lrgs_services import get_lrgs_settings
+from wx.lrgs_services import get_lrgs_settings, decoder_profile
+from wx.lrgs_decode import ConfigurationError, CODES, DECODER_MAP
 
 
 class LRGSIngestionView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
@@ -89,6 +90,70 @@ def parse_user_datetime(value, name, required=True):
     return parsed.astimezone(pytz.UTC)
 
 
+def beat_timing():
+    """Read the actual enabled database interval once per DCP list request."""
+    from django.apps import apps
+    try:
+        model = apps.get_model('django_celery_beat', 'PeriodicTask')
+    except LookupError:
+        return None
+    tasks = list(model.objects.filter(task='wx.tasks.dcp_tasks_scheduler')
+                 .select_related('interval')[:2])
+    if len(tasks) != 1:
+        return None
+    task = tasks[0]
+    if not task.enabled:
+        return False
+    if not task.interval or not task.last_run_at:
+        return None
+    step = dt.timedelta(**{task.interval.period: task.interval.every})
+    if step <= dt.timedelta(0):
+        return None
+    return task.last_run_at, step
+
+
+def next_pull(dcp, now, timing, periods):
+    """Mirror current hourly eligibility. This function never queues work."""
+    if timing is False:
+        return None, 'Scheduler disabled'
+    if not periods:
+        return None, 'No association'
+    first, window = dcp.first_transmission_time, dcp.transmission_window
+    offset = dt.timedelta(minutes=first.minute + window.minute,
+                          seconds=first.second + window.second)
+    if dcp.last_datetime and offset >= dt.timedelta(hours=1):
+        return None, 'Window crosses hour'
+    for start, end in sorted(periods, key=lambda pair: pair[0]):
+        if end and end <= now:
+            continue
+        target = max(now, start)
+        # A first-ever check can run immediately. Scheduled checks also
+        # advance last_datetime when no association is currently active.
+        immediate = dcp.last_datetime is None and start <= now
+        if not immediate:
+            hour = target.replace(minute=0, second=0, microsecond=0)
+            due = hour + offset
+            if dcp.last_datetime and dcp.last_datetime >= due:
+                due += dt.timedelta(hours=1)
+            target = max(target, due)
+        if timing:
+            anchor, step = timing
+            tick = anchor + max(1, (now - anchor) // step + 1) * step
+            if tick < target:
+                tick += (-((tick - target) // step)) * step
+            if not immediate:
+                boundary = tick.replace(minute=0, second=0, microsecond=0) + offset
+                if tick < boundary:
+                    return None, 'Check scheduler interval'
+            target = tick
+        if end and target >= end:
+            continue
+        if not timing and target == now:
+            return None, 'Due at next check'
+        return target.isoformat(), 'Estimated' if timing else 'Eligible from'
+    return None, 'No eligible window'
+
+
 def dcp_dict(dcp):
     """Exclude large config_data and avoid returning config file content in lists."""
     def tm(value):
@@ -126,6 +191,7 @@ def message_dict(row, include_payload=False):
         "dcp_address": row.noaa_dcp.dcp_address,
         "datetime": row.datetime.isoformat(),
         "failure_code": row.failure_code,
+        "transmission": CODES.get(row.failure_code, "Unknown code"),
         "signal_strength": row.signal_strength,
         "frequency_offset": row.frequency_offset,
         "modulation_index": row.modulation_index,
@@ -136,6 +202,14 @@ def message_dict(row, include_payload=False):
     }
     if include_payload:
         data["payload"] = row.payload
+        # Only fetch binary content when an operator requests message detail.
+        versions = list(row.lrgs_frames.order_by("pk")[:6])
+        data["versions"] = [
+            {"header": bytes(v.raw[:37]).decode("ascii", "replace"),
+             "body": bytes(v.raw[37:]).decode("ascii", "replace")}
+            for v in versions[:5]
+        ]
+        data["more_versions"] = len(versions) > 5
     return data
 
 
@@ -143,6 +217,8 @@ def run_dict(row):
     return {
         "id": row.pk, "noaa_dcp": row.noaa_dcp_id,
         "dcp_address": row.noaa_dcp.dcp_address,
+        "report": row.report or None,
+        "inserted": row.report.get("inserted") if row.report else None,
         "mode": row.mode, "status": row.status,
         "since_utc": row.since_utc.isoformat(),
         "until_utc": row.until_utc.isoformat(),
@@ -190,14 +266,30 @@ class AssociationForm(forms.ModelForm):
 
     class Meta:
         model = NoaaDcpsStation
-        fields = ("noaa_dcp", "station", "decoder", "interval", "format",
+        fields = ("noaa_dcp", "station", "decoder",
                   "start_date", "end_date")
 
+    def clean_decoder(self):
+        decoder = self.cleaned_data["decoder"]
+        try:
+            config = decoder_profile(decoder.name)
+        except ConfigurationError as exc:
+            raise ValidationError(str(exc)) from exc
+        self.instance.interval_id = config.interval_id
+        self.instance.format_id = config.format_id
+        return decoder
+
     def clean_start_date(self):
-        return parse_user_datetime(self.cleaned_data.get("start_date"), "Start date")
+        try:
+            return parse_user_datetime(self.cleaned_data.get("start_date"), "Start date")
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
 
     def clean_end_date(self):
-        return parse_user_datetime(self.cleaned_data.get("end_date"), "End date", required=False)
+        try:
+            return parse_user_datetime(self.cleaned_data.get("end_date"), "End date", required=False)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
 
     def clean(self):
         data = super().clean()
@@ -247,9 +339,17 @@ class LRGSConfigurationForm(forms.ModelForm):
 @require_GET
 def lrgs_references(request):
     """List labels/IDs for dropdowns; no sensitive settings included."""
+    decoders = []
+    for decoder in Decoder.objects.filter(name__in=DECODER_MAP.keys()).order_by("name"):
+        try:
+            seconds = decoder_profile(decoder.name).seconds
+            note = f"{seconds // 60} minutes" if seconds % 60 == 0 else f"{seconds} seconds"
+        except ConfigurationError as exc:
+            note = str(exc)
+        decoders.append({"id": decoder.pk, "name": decoder.name, "note": note})
     return JsonResponse({
         "stations": [{"id": x.pk, "name": str(x)} for x in Station.objects.all().order_by("pk")],
-        "decoders": [{"id": x.pk, "name": str(x)} for x in Decoder.objects.all().order_by("pk")],
+        "decoders": decoders,
         "intervals": [{"id": x.pk, "name": str(x)} for x in Interval.objects.all().order_by("pk")],
         "formats": [{"id": x.pk, "name": str(x)} for x in Format.objects.all().order_by("pk")],
         "types": [{"id": x.pk, "name": str(x), "description": x.description}
@@ -261,7 +361,19 @@ def lrgs_references(request):
 @require_GET
 def lrgs_dcps_list(request):
     rows = NoaaDcp.objects.all().order_by("dcp_address", "pk")
-    return JsonResponse({"results": [dcp_dict(row) for row in rows]})
+    now = timezone.now().astimezone(pytz.UTC)
+    timing = beat_timing()
+    periods = {}
+    for pk, start, end in NoaaDcpsStation.objects.filter(
+        Q(end_date__isnull=True) | Q(end_date__gt=now)
+    ).values_list('noaa_dcp_id', 'start_date', 'end_date'):
+        periods.setdefault(pk, []).append((start, end))
+    results = []
+    for row in rows:
+        item = dcp_dict(row)
+        item['next_pull'], item['next_label'] = next_pull(row, now, timing, periods.get(row.pk, []))
+        results.append(item)
+    return JsonResponse({"results": results})
 
 
 @wx_mapped_permission_required
@@ -497,6 +609,9 @@ def lrgs_pull_create(request):
     try:
         data = read_json(request)
         dcp = NoaaDcp.objects.get(pk=int(data["noaa_dcp"]))
+        override = data.get("override_data_on_conflict", False)
+        if type(override) is not bool:
+            raise ValueError("Overwrite must be true or false.")
         mode = str(data.get("mode", "recent"))
         if mode == "recent":
             hours = int(data.get("hours", 3))
@@ -508,8 +623,8 @@ def lrgs_pull_create(request):
         elif mode == "historical":
             since = parse_user_datetime(data.get("from"), "Start date")
             until = parse_user_datetime(data.get("to"), "End date")
-            if since >= until or (until - since) > dt.timedelta(days=183):
-                raise ValueError("Choose a positive historical range of at most 6 months (180 days) per request.")
+            if since >= until or (until - since) > dt.timedelta(days=180):
+                raise ValueError("Choose a positive historical range of at most 180 days per request.")
             if until > timezone.now() + dt.timedelta(minutes=1):
                 raise ValueError("Historical end time cannot be in the future.")
         else:
@@ -524,6 +639,7 @@ def lrgs_pull_create(request):
             run = LRGSIngestionRun.objects.create(
                 noaa_dcp=dcp, mode=mode, since_utc=since, until_utc=until,
                 requested_by=request.user,
+                report={"override_data_on_conflict": override},
             )
     except IntegrityError:
         return response_error("This DCP already has a queued or running pull.", 409)
@@ -552,7 +668,19 @@ def lrgs_runs_list(request):
             rows = rows.filter(noaa_dcp_id=int(request.GET["dcp"]))
         except ValueError:
             return response_error("Invalid DCP filter.")
-    return JsonResponse({"results": [run_dict(row) for row in rows[:50]]})
+    status = request.GET.get("status")
+    if status and status != "all":
+        if status not in dict(LRGSIngestionRun.STATUSES):
+            return response_error("Unknown run status.")
+        rows = rows.filter(status=status)
+    try:
+        page = max(1, int(request.GET.get("page", "1")))
+    except ValueError:
+        return response_error("Invalid page number.")
+    size = 15
+    batch = list(rows[(page - 1) * size:page * size + 1])
+    return JsonResponse({"results": [run_dict(row) for row in batch[:size]],
+                         "page": page, "has_next": len(batch) > size})
 
 
 @wx_mapped_permission_required

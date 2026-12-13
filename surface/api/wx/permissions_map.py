@@ -380,6 +380,7 @@ ENDPOINT_PARENT_PAGE = {
     "load-reference-station-mappings": ("reference-station", "read"),
     "save-reference-station-mapping": ("reference-station", "write"),
 
+
     # -------------------------------------------------------------------------
     # Custom Threshold Page (custom-threshold)
     # -------------------------------------------------------------------------

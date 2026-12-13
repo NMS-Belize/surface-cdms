@@ -388,13 +388,16 @@ def insert(raw_data_list, override_data_on_conflict=False, is_manually_reviewed=
         )
         return
 
-    insert_query(
+    saved_rows = insert_query(
         reads, override_data_on_conflict, is_manually_reviewed,
         page_size=insert_page_size,
     )
     after_insert = time.perf_counter()
 
-    update_stationvariable(reads)
+    # Only committed rows may change the latest reading. A skipped conflict
+    # may carry a different value from the validated observation in raw_data.
+    if saved_rows:
+        update_stationvariable(saved_rows)
     after_stationvariable = time.perf_counter()
 
     logger.info(

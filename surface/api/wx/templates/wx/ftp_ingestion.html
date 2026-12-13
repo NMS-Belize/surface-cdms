@@ -13,24 +13,7 @@
           <span class="srf-display-1 text-uppercase">FTP Data Ingestion</span>
           <p>Manage FTP connections, scheduled station ingestion, and locally stored files.</p>
         </div>
-        <div class="ftp-header-mark"><v-icon size="18" color="primary">mdi-cloud-download-outline</v-icon><span>DATA OPERATIONS</span></div>
       </header>
-
-      <!-- Compact overview with real counts from loaded API data. -->
-      <div class="ftp-overview" aria-label="Ingestion overview">
-        <div class="ftp-overview-item">
-          <span class="ftp-overview-icon ftp-overview-icon--blue"><v-icon size="20">mdi-server-network</v-icon></span>
-          <div><div class="ftp-overview-value">[[ loading.servers ? '…' : servers.length ]]</div><div class="ftp-overview-label">FTP servers</div></div>
-        </div>
-        <div class="ftp-overview-item">
-          <span class="ftp-overview-icon ftp-overview-icon--green"><v-icon size="20">mdi-sync</v-icon></span>
-          <div><div class="ftp-overview-value">[[ loading.jobs ? '…' : activeJobsCount ]] <small v-if="jobs.length">/ [[ jobs.length ]]</small></div><div class="ftp-overview-label">Active ingestion jobs</div></div>
-        </div>
-        <div class="ftp-overview-item">
-          <span class="ftp-overview-icon ftp-overview-icon--purple"><v-icon size="20">mdi-file-document-multiple-outline</v-icon></span>
-          <div><div class="ftp-overview-value">[[ loading.files ? '…' : (filePage === 1 && !files.length ? '—' : fileCountLabel) ]]</div><div class="ftp-overview-label">Files on current page</div></div>
-        </div>
-      </div>
 
       <v-tabs v-model="tab" class="ftp-tabs" show-arrows @change="onTabChange" color="primary" background-color="white">
         <v-tabs-slider color="primary"></v-tabs-slider>
@@ -384,7 +367,7 @@
             <div class="ftp-option-line"><div><strong>Ingestion active</strong><small>Allow scheduled processing.</small></div><v-switch v-model="jobDraft.is_active" inset dense hide-details color="success"></v-switch></div>
             <div class="ftp-option-line"><div><strong>Delete from FTP server</strong><small>Remove remote files after retrieval.</small></div><v-switch v-model="jobDraft.delete_from_server" inset dense hide-details color="primary"></v-switch></div>
             <div class="ftp-option-line"><div><strong>Binary transfer</strong><small>Transfer files as binary data.</small></div><v-switch v-model="jobDraft.is_binary_transfer" inset dense hide-details color="primary"></v-switch></div>
-            <div class="ftp-option-line"><div><strong>Override on conflict</strong><small>Replace existing observations on conflict.</small></div><v-switch v-model="jobDraft.override_data_on_conflict" inset dense hide-details color="primary"></v-switch></div>
+            <div class="ftp-option-line"><div><strong>Override on conflict</strong><small>Replace existing observations on every run. Observations validated by a climatologist are always protected.</small></div><v-switch v-model="jobDraft.override_data_on_conflict" inset dense hide-details color="primary"></v-switch></div>
             <div class="ftp-option-line"><div><strong>Process in chunks</strong><small>Process large files in batches.</small></div><v-switch v-model="jobDraft.process_in_chunks" inset dense hide-details color="primary" :disabled="jobDraft.is_highfrequency_data"></v-switch></div>
             <div class="ftp-option-line"><div><strong>High-frequency data</strong><small>Use the high-frequency processing path.</small></div><v-switch v-model="jobDraft.is_highfrequency_data" inset dense hide-details color="primary" :disabled="jobDraft.process_in_chunks"></v-switch></div>
           </div>
@@ -534,7 +517,7 @@
         loading: { servers: false, jobs: false, files: false, references: false },
         referencesError: '',
         serverSearch: '', jobSearch: '',
-        fileFilterExpanded: true,
+        fileFilterExpanded: false,
         serverDialog: false, serverDraft: newServer(), showPassword: false,
         testResult: null, testingId: null, saving: false, fieldErrors: {},
         serverDeleteOpen: false, serverDeleteTarget: null, serverDeletePreview: null, serverDeleteTyped: '',

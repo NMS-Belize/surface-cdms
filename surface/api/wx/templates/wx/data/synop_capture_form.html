@@ -29,7 +29,7 @@
                                     item-value="id"
                                     item-text="name"
                                     v-model="requestData.stationId"
-                                    :disabled="draft"
+                                    :disabled="draft || loading"
                                     required
                                     outlined
                                     dense
@@ -41,7 +41,7 @@
                             <div class="sc-date-field">
                                 <v-menu
                                     :close-on-content-click="false"
-                                    :disabled="draft"
+                                    :disabled="draft || loading"
                                     v-model="datepicker_menu"
                                     :nudge-right="40"
                                     transition="scale-transition"
@@ -49,8 +49,8 @@
                                 >
                                     <template v-slot:activator="{ on }">
                                         <v-text-field
-                                            :disabled="draft"
-                                            v-model="requestData.date"
+                                            :disabled="draft || loading"
+                                            v-model="requestData.date" readonly
                                             label="Reporting date"
                                             prepend-inner-icon="mdi-calendar-outline"
                                             v-on="on"
@@ -77,7 +77,7 @@
                                     depressed
                                     height="40"
                                     class="sc-action-btn"
-                                    :disabled="draft"
+                                    :disabled="draft || loading"
                                     :loading="loading"
                                     @click="fetchData()"
                                 >
@@ -109,7 +109,7 @@
 
                 <div v-if="draft" class="sc-draft-note">
                     <v-icon color="warning" size="17">mdi-alert-circle-outline</v-icon>
-                    <span>There are unsaved changes. Save your updates or discard them before selecting another station or date.</span>
+                    <span>There are unsaved changes. Save your updates or discard them before selecting another station or date.</span></span>
                 </div>
 
                 <!-- Only the toolbar presentation changes; all existing methods and permissions stay. -->
@@ -120,7 +120,7 @@
                             depressed
                             color="success"
                             class="sc-action-btn"
-                            :disabled="!(draft && valid)"
+                            :disabled="!draft || !valid || loading"
                             @click="updateData()"
                         >
                             <v-icon left small>mdi-content-save-outline</v-icon>
@@ -133,7 +133,7 @@
                             outlined
                             color="error"
                             class="sc-action-btn"
-                            :disabled="!hasSelection || loading"
+                            :disabled="!hasSelection || loading || draft"
                             @click="deleteSelectedRows"
                         >
                             <v-icon left small>mdi-delete-outline</v-icon>
@@ -147,7 +147,7 @@
                             outlined
                             color="primary"
                             class="sc-action-btn"
-                            :disabled="!wis2PublishControl.publishing"
+                            :disabled="draft || loading || !wis2PublishControl.publishing"
                             @click="handlePushClick()"
                         >
                             <v-icon left small>mdi-send-outline</v-icon>
@@ -178,6 +178,16 @@
                     </div>
                 </div>
 
+                <div v-if="!hideTable && protectedCount" class="sc-lock-note" role="status">
+                    <v-icon small color="#6A1B9A">mdi-lock</v-icon>
+                    <span><strong>[[ protectedCount ]] [[ protectedCount === 1 ? 'reading' : 'readings' ]] validated by a climatologist.</strong>
+                        Locked readings cannot be changed or cleared. Hours containing them cannot be deleted.
+                        Other readings remain editable with write access.</span>
+                </div>
+                <div v-if="captureNotice" role="alert" class="sc-draft-note">
+                    <v-icon color="warning" size="17">mdi-alert-circle-outline</v-icon>
+                    <span>[[ captureNotice ]]</span>
+                </div>
                 <!-- Publication workflow retains its original task and progress bindings. -->
                 <v-dialog v-model="dialogPushNow" max-width="650" persistent>
                     <v-card>
@@ -333,6 +343,25 @@
     .ag-header-group-cell-with-group {padding: 3px !important;}
     .ag-header-group-cell {padding: 3px !important;}
 
+
+    .sc-lock-note {
+        display:flex; align-items:center; gap:8px; padding:9px 12px;
+        margin:8px 0; color:#542077; background:#F7F1FC; font-size:13px;
+        border-left:3px solid #8E44B5; border-radius:4px;
+    }
+    .sc-page .ag-cell.sc-protected {
+        background-color:#F0E5FA !important; color:#49186A !important;
+        cursor:not-allowed; padding-left:18px !important;
+    }
+    .sc-page .ag-cell.sc-protected::before {
+        content:""; position:absolute; left:3px; top:50%; transform:translateY(-50%);
+        width:12px; height:14px;
+        background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath d='M4 8V6a4 4 0 0 1 8 0v2' fill='none' stroke='%236A1B9A' stroke-width='2'/%3E%3Crect x='1' y='7' width='14' height='10' rx='2' fill='%236A1B9A'/%3E%3C/svg%3E");
+    }
+    .sc-page .ag-cell.sc-locked-hour { background-color:#F7F1FC !important; }
+    .sc-page .sc-hour-icon { color:#6A1B9A; font-size:14px; }
+
+
 </style>
 
 <script>
@@ -424,6 +453,24 @@
     };
 
 
+    const canCapture = {% if request|has_any_feature_permission:"synop-capture-form:write" %}true{% else %}false{% endif %};
+    const canDeleteHour = {% if request|has_any_feature_permission:"synop-capture-form:delete" %}true{% else %}false{% endif %};
+    const protectedText = "Validated by a climatologist. This observation is read-only.";
+    const lockedHourText = "This hour contains validated observations. Whole-hour deletion and shared remarks are locked.";
+    const hourOf = row => Number(row.time.slice(0, 2));
+    const hasLocks = row => !!(row && row.__locked && Object.keys(row.__locked).length);
+    function protectedField(row, field) {
+        if (!row || !row.__locked) return false;
+        if (field === 'remarks' || field === 'observer') return hasLocks(row);
+        return row.__locked[String(field)] === true;
+    }
+    function lockReason(params) {
+        const field = params.colDef.field;
+        if (!hasLocks(params.data)) return '';
+        if (['remarks', 'observer'].includes(field) || params.colDef.colId === 'select') return lockedHourText;
+        return protectedField(params.data, field) ? protectedText : '';
+    }
+
     // AG Grid Contants
     // holds column definition
     const columnDefinitions = [
@@ -435,7 +482,11 @@
             width: 50,
             pinned: 'left',
             // show a checkbox in each row
-            checkboxSelection: params => params.node.rowPinned !== 'bottom',
+            checkboxSelection: p => canDeleteHour && !p.node.rowPinned && !hasLocks(p.data),
+            editable: false,
+            cellRenderer: p => hasLocks(p.data)
+                ? '<span class="mdi mdi-lock sc-hour-icon" role="img" aria-label="Hour protected from deletion"></span>'
+                : '',
             headerCheckboxSelection: false,
             lockPosition: true,
             sortable: false,
@@ -465,6 +516,7 @@
                 {
                     headerName: "{{item.name | safe}}",
                     headerClass: "{{item.col_class | safe}}",
+                    groupId: "synop-group-{{ forloop.counter }}",
                     children: [
                         {% if item.calc_action %}
                             {
@@ -479,6 +531,7 @@
                                 suppressNavigable: true, // prevent keyboard focus/tab into this cell
                                 // Replace cellRenderer + params with selector:
                                 cellRendererSelector: params => {
+                                    if (!canCapture || protectedField(params.data, '{{ item.id | safe }}')) return undefined;
                                     // pinned bottom rows have rowPinned==='bottom'
                                     if (params.node.rowPinned === 'bottom') {
                                         return undefined;
@@ -595,6 +648,7 @@
 
             // Build the actual text to display
             message() {
+                if (lockReason(this.params)) return lockReason(this.params);
                 const errs = this.params.data.__errors || {};
                 if (this.isError) {
                     return errs[this.params.colDef.colId];
@@ -641,6 +695,7 @@
         methods: {
             // Handler for when the user clicks the “Calculate” button
             buttonClicked() {
+                if (!canCapture || !this.params.context.allowCalculation(this.params.node.data, this.writeField)) return;
                 // 1) Grab the full row’s data object
                 const rowData = this.params.node.data;
                 const selectedDate = this.params.context.selectedStationData.date;
@@ -667,8 +722,6 @@
                                     this.updateRefresh(response.data.dataset);
                                 }
                                 else {
-                                    // set and refresh the cell
-                                    this.updateRefresh('');
 
                                     console.warn("Barometric change calculation failed: Missing sea level pressure data from 24 hours ago"); // Log warning
                                     this.params.context.snackbar("Barometric change calculation failed: Missing sea level pressure data from 24 hours ago", false); // show the snack bar
@@ -676,8 +729,6 @@
 
                             })
                             .catch(error => {
-                                // set and refresh the cell
-                                this.updateRefresh('');
 
                                 console.warn("Error occurred updating the 24 Hr barometric change column:", error); // Log any errors
                                 this.params.context.snackbar("Error occurred updating the 24 Hr barometric change column.", true); // show the snack bar
@@ -685,8 +736,6 @@
 
                         }
                         else {
-                            // set and refresh the cell
-                            this.updateRefresh('');
 
                             console.warn("Ensure the value in 'Pressue at Sea Level' column is a number"); // Log warning
                             this.params.context.snackbar("Ensure the value in 'Pressue at Sea Level' column is a number", true); // show the snack bar
@@ -711,8 +760,6 @@
                                     this.updateRefresh(response.data.dataset);
                                 }
                                 else {
-                                    // set and refresh the cell
-                                    this.updateRefresh('');
 
                                     console.warn("24hr Precipitation calculation failed: Missing precipitation data"); // Log warning
                                     this.params.context.snackbar("24hr Precipitation calculation failed: Missing precipitation data", false); // show the snack bar
@@ -720,8 +767,6 @@
 
                             })
                             .catch(error => {
-                                // set and refresh the cell
-                                this.updateRefresh('');
 
                                 console.warn("Error occurred updating the 24hr Precipitation column:", error); // Log any errors
                                 this.params.context.snackbar("Error occurred updating the 24hr Precipitation column.", true); // show the snack bar
@@ -729,8 +774,6 @@
 
                         }
                         else {
-                            // set and refresh the cell
-                            this.updateRefresh('');
 
                             console.warn("Ensure the value in 'Precipitation (mm.)' column is a number"); // Log warning
                             this.params.context.snackbar("Ensure the value in 'Precipitation (mm.)' column is a number", true); // show the snack bar
@@ -751,6 +794,7 @@
         
             // update the cell and refresh the cell
             updateRefresh(new_value) {
+                if (!canCapture || !this.params.context.allowCalculation(this.params.node.data, this.writeField)) return;
                 this.params.node.setDataValue(this.writeField, new_value.toString()); // Update the corresponding cell
 
                 // Refresh only that one cell so the new value is displayed immediately
@@ -904,11 +948,14 @@
                     
                     hideTable: true,
                     colDefs: columnDefinitions,
+                    protectedCount: 0,
+                    captureNotice: '',
+                    loadVersion: 0,
                     stationList: stationArr, 
 
                     requestData: {
                         date: "{{date|safe}}",
-                        stationId: {{ station_id }},
+                        stationId: /^\d+$/.test("{{ station_id|escapejs }}") ? Number("{{ station_id|escapejs }}") : null,
                         interval: 3600
                     },
 
@@ -944,10 +991,15 @@
                             selectedStationData: null,
                             snackbar: this.setSnackbar.bind(this),
                             markAsDraft: this.markAsDraft.bind(this),
+                            allowCalculation: (row, field) => !this.loading && !this.hideTable &&
+                                this.rowData.includes(row) && !protectedField(row, field),
                         },
 
                         onCellEditingStopped: this.onCellEditingStopped, // wire up the editing hook:
                         rowSelection:"multiple",
+                        isRowSelectable: node => canDeleteHour && !node.rowPinned && !!node.data && !hasLocks(node.data),
+                        suppressRowClickSelection: true,
+                        stopEditingWhenCellsLoseFocus: true,
                         onSelectionChanged: this.onSelectionChanged, // tell us whenever selection changes
                         alwaysShowHorizontalScroll: true, // horizontal scroll should be always visible
 
@@ -997,6 +1049,8 @@
                         resizable: false,
                         suppressSizeToFit: true, // Allows overflow
                         cellClassRules: {
+                            'sc-protected': p => protectedField(p.data, p.colDef.field),
+                            'sc-locked-hour': p => p.colDef.colId === 'select' && hasLocks(p.data),
                             'invalid-cell': (params) => {
                             const errs = params.data.__errors || {};
                             return !!errs[params.colDef.colId];
@@ -1008,6 +1062,7 @@
 
                         // pick up error/info text
                         tooltipValueGetter: params => {
+                            if (lockReason(params)) return lockReason(params);
                             const errs = params.data.__errors || {};
 
                             if (errs[params.colDef.colId]) {
@@ -1018,7 +1073,16 @@
                         },
 
                         // only allow edits on non-pinned rows (non statistic rows):
-	                    editable: params => params.node.rowPinned !== 'bottom',
+                        editable: p => canCapture && !this.loading && !this.hideTable && !p.node.rowPinned &&
+                            !!p.data && !!p.colDef.field && !protectedField(p.data, p.colDef.field),
+                        valueSetter: p => {
+                            const field = p.colDef.field;
+                            if (!canCapture || this.hideTable || !field || ['time','observer'].includes(field) ||
+                                p.node.rowPinned || this.loading || protectedField(p.data, field) ||
+                                p.data[field] === p.newValue) return false;
+                            this.$set(p.data, field, p.newValue);
+                            return true;
+                        },
 
                         // tell AG-Grid to use custom component
                         tooltipComponent: 'custom-tooltip',
@@ -1387,7 +1451,7 @@
                                     });
                                 } 
                                 catch (_) {
-                                    isEditable = true; // fail-open
+                                    isEditable = false;
                                 }
                             }
 
@@ -1538,17 +1602,6 @@
                 },
 
 
-                // clears previous data in the table and preps it to recieve new data
-                resetData(){
-                    this.gridData.forEach(rowObj => {
-                        // remove every key on the existing object
-                        Object.keys(rowObj).forEach(key => {
-                            delete rowObj[key];
-                        });
-                    });
-                },
-
-
                 // load the data unto the table
                 loadGridData() {
                     // 1) Build the 24 hourly rows
@@ -1576,74 +1629,76 @@
 
 
                 // fetches the data
-                fetchData() {    
-                    this.loading = true;
-      
-                    const { stationId, interval, date } = this.requestData;
-                    const month = moment(date).month() + 1 // moment has a zero based index for months
-
-                    if (stationId===null){
-                      this.loading = false;
-                      return
+                async fetchData() {
+                    const version = ++this.loadVersion;
+                    const snapshot = { ...this.requestData };
+                    const { stationId, date } = snapshot;
+                    if (stationId == null || !date) {
+                        this.hideTable = true;
+                        this.loading = false;
+                        return false;
                     }
-
-                    const url = `/wx/reports/synop/load/?station_id=${stationId}&date=${date}`
-
-                    // get the data
-                    axios.get(url).then(response => {
-                        this.requestedData = Object.assign({}, this.requestData);
-
-                        this.resetData(); // clear the previous data
-
-                        const response_data = response.data[0];
-
-                        timezoneDetails.offsetMinutes = response.data[1]; // Retrieveing the station timezone offset in minutes
-                        timezoneDetails.offsetStr = response.data[2]; // Retrieveing the station timezone offset "string"
-
-                        this.wis2PublishControl = response.data[3];
-                        
-                        // looping through the response and assigning it to gridData
-                        for(i=0; i< response_data.length; i++){
-                            row = parseInt(response_data[i][0].substr(11, 2));
-
-                            this.gridData[row][response_data[i][1]] =  response_data[i][2];
-                            this.gridData[row]['remarks'] =  response_data[i][3];
-
-                            // observer without the logged in user set by default
-                            this.gridData[row]['observer'] =  response_data[i][4];
-
+                    this.loading = true;
+                    this.captureNotice = '';
+                    try {
+                        const { data } = await axios.get('/wx/reports/synop/load/', {
+                            params: {station_id: stationId, date}
+                        });
+                        if (version !== this.loadVersion) return false;
+                        const [rows, offset, offsetText, publish, protection] = data;
+                        if (!protection || !Array.isArray(protection.validated)) {
+                            throw new Error('Missing validation status');
                         }
-
-                        //  now that we have the data, we must load it into the table
+                        const grid = Array.from({length:24}, () => ({__locked:{}, __remarks:{}}));
+                        protection.validated.forEach(([hour, id]) => {
+                            grid[hour].__locked[String(id)] = true;
+                        });
+                        // Shared fields on a mixed hour display the protected record first.
+                        const metadata = new Map();
+                        for (const [stamp, id, value, remarks, observer] of rows) {
+                            const hour = Number(stamp.slice(11,13));
+                            const row = grid[hour];
+                            row[id] = value;
+                            row.__remarks[id] = remarks;
+                            const priority = (protectedField(row, id) ? 0 : 1);
+                            const previous = metadata.get(hour);
+                            if (!previous || priority < previous.priority ||
+                                (priority === previous.priority && Number(id) < previous.id)) {
+                                metadata.set(hour, {priority, id:Number(id)});
+                                row.remarks = remarks;
+                                row.observer = observer;
+                            }
+                        }
+                        this.protectedCount = protection.validated.length;
+                        this.requestedData = snapshot;
+                        this.gridData = grid;
+                        timezoneDetails.offsetMinutes = offset;
+                        timezoneDetails.offsetStr = offsetText;
+                        this.wis2PublishControl = publish;
+                        this.gridOptions.context.selectedStationData = snapshot;
+                        this.updatedHours.clear();
+                        this.selectedCount = 0;
+                        this.gridApi.deselectAll();
+                        this.hideTable = false;
                         this.loadGridData();
-
-                        // 1) update the grid’s context (selected station)
-                        this.gridOptions.context.selectedStationData = this.requestData;
-
-                        // 2) force all cells to re-render, so they pick up the new context 
-                        this.gridApi.refreshCells({ force: true }); 
-                        // or: this.gridApi.redrawRows();
-              
-                        // draft and loading
+                        this.gridApi.refreshCells({force:true});
                         this.draft = false;
-                        this.loading = false;
-                    }).catch(error => {
-                        this.gridApi.showNoRowsOverlay(); // don't show the table
-
-                        // Error alert snack bar
-                        this.snackbar = { show: true, message: 'Error fetching table data', color: 'red' };
-
-                        // draft and loading
-                        this.draft = false;
-                        this.loading = false;
-                    });
-
-                    // get the Global QC range threshold
-                    axios.get(`/api/range_threshold/`).then(response => {
-
-                        // save the output to columRanges in the format {var_id:{max:xx, min:xx}}
-                        this.columnRanges = response.data;
-                    });
+                        this.valid = false;
+                        axios.get('/api/range_threshold/').then(res => {
+                            if (version === this.loadVersion) this.columnRanges = res.data;
+                        }).catch(() => this.setSnackbar('Could not refresh QC thresholds.', true));
+                        return true;
+                    } catch (err) {
+                        if (version === this.loadVersion) {
+                            this.hideTable = true;
+                            this.captureNotice = 'Could not load observations and validation status. Reload before editing.';
+                            this.draft = false;
+                            this.valid = false;
+                        }
+                        return false;
+                    } finally {
+                        if (version === this.loadVersion) this.loading = false;
+                    }
                 },
 
 
@@ -1710,7 +1765,7 @@
 
                     // ————— Future‐time check (new) —————
                     // Grab the date the user loaded (YYYY-MM-DD)
-                    const selectedDate = this.requestData.date;
+                    const selectedDate = this.requestedData.date;
 
                     // Grab the row’s hour string ("HH:mm")
                     const timeStr = data.time;
@@ -1740,7 +1795,9 @@
                 // hide / show errors based on cell validataion
                 onCellValueChanged(params) {
                     // record that this row was changed:
-                    this.updatedHours.add(params.node.rowIndex);
+                    if (!canCapture || protectedField(params.data, params.colDef.field)) return;
+                    // A displayed index changes when the grid is sorted or filtered.
+                    this.updatedHours.add(hourOf(params.data));
 
                     const { colDef, newValue, data } = params;
                     const raw = newValue == null
@@ -1810,7 +1867,7 @@
                                 raw !== undefined &&
                                 raw !== null &&
                                 raw !== '' &&
-                                raw !== -99.9
+                                Number(raw) !== -99.9
                             )
                             .map(Number)                    // now safe to coerce
                             .filter(v => Number.isFinite(v));
@@ -1871,194 +1928,183 @@
 
                 // save the form
                 async updateData() {
-                    // 1) Don’t proceed if there are validation errors
-                    if (!this.valid) return;
+                    if (!canCapture || this.loading || this.hideTable) return;
+                    this.gridApi.stopEditing();
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    if (this.loading || this.hideTable || !this.valid || !this.draft) return;
+                    const {stationId, date} = this.requestedData;
+                    const params = {station_id:stationId, date};
+                    const table = {};
+                    const clears = {};
+                    const expected = [];
+                    const observer = "{{ request.user.username|escapejs }} - {{ request.user.first_name|escapejs }} {{ request.user.last_name|escapejs }}";
 
-                    // 2) Show the loading spinner
-                    this.loading = true;
-
-                    // 3) Build up only the rows the user edited
-                    const formattedData = {};
-                    const formattedEmptyCols = {};
-
-                    this.updatedHours.forEach(rowIndex => {
-                        const original = this.rowData[rowIndex];
-                        const cleanRow = {};
-                        const emptyCols = [];
-
-                        // 4) Only include non-empty numerics (cast to Number), 
-                        //    and fill-empty codes with "/"
-                        this.variableIds.forEach(colId => {
-                            const isNumeric = this.colIdsNumType.includes(colId);
-                            const rawVal   = original[colId];
-
-                            if (rawVal == null || rawVal === "") {
-                                // empty cell
-                                if (!isNumeric) {
-                                    // code/dropdown then fill slash
-                                    cleanRow[colId] = "/";
+                    for (const hour of this.updatedHours) {
+                        const row = this.rowData[hour];
+                        const before = this.gridData[hour];
+                        const values = {};
+                        const removed = [];
+                        for (const id of new Set(this.variableIds)) {
+                            if (protectedField(row, id)) continue;
+                            const raw = row[id];
+                            const numeric = this.colIdsNumType.includes(id);
+                            const blank = raw == null || raw === '';
+                            // On a mixed hour only send fields actually edited.
+                            if (hasLocks(row) && raw === before[id]) continue;
+                            if (blank && numeric) {
+                                if (Object.prototype.hasOwnProperty.call(before, id)) {
+                                    removed.push(id);
+                                    expected.push({hour,id,clear:true});
                                 }
-                                else {
-                                    // storing the col ids for row entries with empty values
-                                    emptyCols.push(colId)
-                                }
-                            } 
-                            // else numeric just skip entirely
-                            else {
-                                // user actually entered something
-
-                                let val = rawVal;
-
-                                if (isNumeric && typeof val === "string") {
-                                    const n = Number(val);
-                                    // if parsing fails, fall back MISSING_VALUE ("Note this feature has been disabled as MISSING_VALUE is set to null")
-                                    val = Number.isFinite(n) ? n : this.MISSING_VALUE;
-                                }
-
-                                cleanRow[colId] = val;
+                                continue;
                             }
-                        });
-
-                        // 5) extra fields to send
-                        cleanRow.remarks  = original.remarks;
-
-                        // Setting the logged in user as the observer
-                        cleanRow.observer = "{{ request.user.username|escapejs }} - {{ request.user.first_name|escapejs }} {{ request.user.last_name|escapejs }}";
-
-                        // 6) stash under the row index
-                        formattedData[rowIndex] = cleanRow;
-
-                        // stash the empty col id's under a row index as well
-                        formattedEmptyCols[rowIndex] = emptyCols;
-
-                    });
-
-                    // 8) POST up to Django
-                    const { stationId, date } = this.requestedData;
-
-                    const url = `/wx/reports/synop/update/?station_id=${stationId}&date=${date}`;
-
-                    try {
-
-                        // send data to the back for saving
-                        const response = await axios.post(url, {
-                            date:  date,
-                            table: formattedData
-                        });
-
-                        // Extract the taskId from the response body
-                        const taskId = response.data.taskId;
-
-                        // Call the polling task
-                        this.pollUpdateData(taskId, stationId, date, formattedEmptyCols);
-                        
-
-                    } 
-                    catch (err) {
-                        console.error("Save operation failed:", err);
-                        this.snackbar = { show: true, message: 'Save operation failed', color: 'red' };
-                    } 
-                },
-
-
-                // poll update task
-                pollUpdateData(taskId, stationId, date, formattedEmptyCols) {
-
-                    const interval = setInterval(async () => {
-                        try {
-                            const res = await axios.get(`/api/task/${taskId}/`);
-
-                            // task completed successfully
-                            if (res.data.status === "completed") {
-                                clearInterval(interval);
-
-                                const url_empty_col = `/wx/reports/synop/capture/update/empty_cols`
-                                                    + `?station_id=${stationId}`
-                                                    + `&date=${date}`;
-
-                                await axios.post(url_empty_col, {
-                                    empty_cols_data: formattedEmptyCols
-                                });
-
-                                this.draft = false;
-                                this.updatedHours.clear();
-
-                                await this.fetchData();
-
-                                this.snackbar = { show: true, message: 'Save operation successful', color: 'green' };
-                                this.loading = false;
-                            } 
-                            // task failed
-                            else if (res.data.status === "failed") {
-                                clearInterval(interval);
-                                this.snackbar = { show: true, message: 'Save operation failed', color: 'red' };
-                                this.loading = false;
-                            }
-
-                        } catch (err) {
-                            clearInterval(interval);
-                            console.error(err);
-                            this.snackbar = { show: true, message: 'Polling failed', color: 'red' };
-                            this.loading = false;
+                            values[id] = blank ? '/' : (numeric ? Number(raw) : raw);
+                            expected.push({hour,id,numeric,value:values[id]});
                         }
-                    }, 2000);
+                        if (removed.length) clears[hour] = removed;
+                        if (Object.keys(values).length) {
+                            table[hour] = {...values, remarks:row.remarks, observer};
+                            if (hasLocks(row)) {
+                                // Do not copy a protected reading's note to a different variable.
+                                table[hour].remarks = null;
+                                table[hour].remarks_by_variable = {};
+                                for (const id of Object.keys(values)) {
+                                    table[hour].remarks_by_variable[id] = before.__remarks[id] ?? null;
+                                }
+                            }
+                        }
+                    }
+                    if (!expected.length) {
+                        this.setSnackbar('No editable observations to save.', true);
+                        return;
+                    }
 
+                    this.loading = true;
+                    this.captureNotice = '';
+                    this.snackbar.show = false;
+                    let submitted = false;
+                    try {
+                        if (Object.keys(table).length) {
+                            const {data} = await axios.post('/wx/reports/synop/update/', {date,table}, {params});
+                            submitted = true;
+                            if (!data.taskId) throw new Error('Missing task ID');
+                            await this.pollUpdateData(data.taskId);
+                        }
+                        if (Object.keys(clears).length) {
+                            await axios.post('/wx/reports/synop/capture/update/empty_cols',
+                                {empty_cols_data:clears}, {params});
+                        }
+                        if (!await this.fetchData()) return;
+                        // Task completion alone does not prove that each write succeeded.
+                        const changed = expected.filter(item => {
+                            const row = this.gridData[item.hour];
+                            if (protectedField(row, item.id)) return true;
+                            if (item.clear) return Object.prototype.hasOwnProperty.call(row, item.id);
+                            const actual = row[item.id];
+                            if (actual == null || actual === '') return true;
+                            return item.numeric ? Number(actual) !== item.value : String(actual) !== String(item.value);
+                        });
+                        if (changed.length) {
+                            const locked = changed.some(item => protectedField(this.gridData[item.hour], item.id));
+                            this.captureNotice = locked
+                                ? 'Validation changed during saving. Protected readings were kept. Review the reloaded values.'
+                                : 'Some requested values could not be confirmed. Review the reloaded observations.';
+                            return;
+                        }
+                        this.snackbar = {show:true, message:'Changes saved.', color:'green'};
+                    } catch (err) {
+                        if (err.response && err.response.status === 409) {
+                            // Keep unrelated draft edits when the server rejected the request before queueing.
+                            const edits = [];
+                            for (const hour of this.updatedHours) {
+                                for (const id of [...this.variableIds, 'remarks']) {
+                                    const value = this.rowData[hour][id];
+                                    if (value !== this.gridData[hour][id]) edits.push({hour,id,value});
+                                }
+                            }
+                            if (!await this.fetchData()) return;
+                            for (const {hour,id,value} of edits) {
+                                const row = this.rowData[hour];
+                                if (!protectedField(row,id) && row[id] !== value) {
+                                    if (value === undefined) this.$delete(row,id);
+                                    else this.$set(row,id,value);
+                                    this.updatedHours.add(hour);
+                                }
+                            }
+                            if (this.updatedHours.size) {
+                                this.markAsDraft();
+                                this.gridApi.refreshCells({force:true});
+                                const stats = this.calculateStatistics();
+                                this.gridApi.setGridOption('pinnedBottomRowData',
+                                    ['sum','avg','min','max','count','stddev'].map(key => ({...stats[key]})));
+                            }
+                            this.captureNotice = 'Validation changed. Locked readings were reloaded. Review any remaining edits before saving again.';
+                        } else {
+                            this.captureNotice = submitted
+                                ? 'The save could not be confirmed. Some changes may have been saved. Reload before retrying.'
+                                : 'Could not save changes. Review your entries and try again.';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
                 },
 
+                async pollUpdateData(taskId) {
+                    // Wait for each response before starting the next poll.
+                    while (true) {
+                        await new Promise(resolve => setTimeout(resolve, 2000));
+                        const {data} = await axios.get('/api/task/' + taskId + '/');
+                        if (data.status === 'completed') return;
+                        if (data.status === 'failed') throw new Error('SYNOP task failed');
+                    }
+                },
 
-                // execute on selection change
                 onSelectionChanged() {
-                    // pull the count into a reactive var
-                    this.selectedCount = this.gridApi.getSelectedNodes().length;
+                    this.selectedCount = this.gridApi ? this.gridApi.getSelectedNodes().length : 0;
                 },
 
-
-                // for row deletion
                 deleteSelectedRows() {
-                    // gather hours
+                    if (!canDeleteHour || this.loading || this.draft || this.hideTable) return;
                     const nodes = this.gridApi.getSelectedNodes();
-                    if (!nodes.length) return;
-
-                    this.pendingDeleteHours = nodes.map(n =>
-                    Number(n.data.time.split(':')[0])
-                    );
-
-                    // open confirmation dialog
+                    if (!nodes.length || nodes.some(n => hasLocks(n.data))) return;
+                    this.pendingDeleteHours = nodes.map(n => hourOf(n.data));
                     this.confirmDeleteDialog = true;
                 },
 
-                
-                confirmDelete() {
-                    // user confirmed: actually delete
+                async confirmDelete() {
                     this.confirmDeleteDialog = false;
+                    if (!canDeleteHour || this.loading || this.draft || this.hideTable) return;
+                    const hours = this.pendingDeleteHours.slice();
+                    if (!hours.length || hours.some(h => hasLocks(this.rowData[h]))) return;
+                    const {stationId, date} = this.requestedData;
                     this.loading = true;
-
-                    const { stationId, date } = this.requestedData;
-
-                    const calls = this.pendingDeleteHours.map(hour => {
-                        const url = `/wx/reports/synop/delete/`
-                                    + `?station_id=${stationId}`
-                                    + `&date=${date}`
-                                    + `&hour=${hour}`;
-
-                        return axios.post(url, { variable_ids: this.variableIds });
-                    });
-
-                    Promise.all(calls)
-                    .then(results => {
-                        this.snackbar = { show: true, message: `Deleted ${results.length} row(s).`, color: 'green' };
-                    })
-                    .catch(err => {
-                        console.error("Bulk delete error:", err);
-                        this.snackbar = { show: true, message: "Error deleting rows. Check console", color: 'red' };
-                    })
-                    .finally(() => {
+                    this.snackbar.show = false;
+                    let count = 0, blocked = 0, failed = 0;
+                    try {
+                        for (const hour of hours) {
+                            try {
+                                const {data} = await axios.post('/wx/reports/synop/delete/',
+                                    {variable_ids:this.variableIds}, {params:{station_id:stationId,date,hour}});
+                                if (!Number.isInteger(data.deleted_rows)) throw new Error('Unknown delete result');
+                                count += data.deleted_rows;
+                            } catch (err) {
+                                if (err.response && err.response.status === 409) blocked++;
+                                else failed++;
+                            }
+                        }
+                        if (!await this.fetchData()) return;
+                        const summary = count ? 'Deleted ' + count + ' observation(s).' : 'No deletions confirmed.';
+                        if (blocked || failed) {
+                            this.captureNotice = summary +
+                                (blocked ? ' Kept ' + blocked + ' hour(s) containing validated readings.' : '') +
+                                (failed ? ' Could not confirm ' + failed + ' hour(s). Review the reloaded data.' : '');
+                        } else {
+                            this.snackbar = {show:true, message:summary, color:count ? 'green' : 'info'};
+                        }
+                    } finally {
                         this.loading = false;
-                        this.fetchData();
-                        this.gridApi.deselectAll();
-                    });
+                    }
                 },
-
 
                 // toggle themes (compact, open)
                 toggleTheme() {
@@ -2085,11 +2131,10 @@
                 exportToCSV() {
                     this.gridApi.exportDataAsCsv({
                         fileName: `synop-capture-file-${this.requestData.date}.csv`,
-                        columnKeys: ["tz","4041","4062","4056","1001","55","50","10","19","18","30","60","61",
-                                        "4057","0_1","4055","4043","1002","1003","1004","4005","1006","1007","1008",
-                                        "4044","4045","4046","4047","16_1","14_1","1009","1010","4058","1012","1013",
-                                        "4059","1015","1016","4060","1018","1019","4061","4006","remarks","observer"
-                                    ],
+                        // Use the configured fields, excluding checkbox and Calculate columns.
+                        columnKeys: this.gridApi.getAllDisplayedColumns()
+                            .filter(column => column.getColDef().field)
+                            .map(column => column.getColId()),
                         allColumns: false,
                         onlySelected: false,
                         suppressQuotes: false,
@@ -2107,6 +2152,11 @@
             },
             watch: {
                 // watch the station selector and if it changes immediately call fetch data
+                'requestData.date': function () {
+                    this.hideTable = true;
+                    this.loadVersion++;
+                    this.loading = false;
+                },
                 'requestData.stationId': function (newValue, oldValue) {
 
                     this.hideTable = newValue==null
@@ -2115,7 +2165,7 @@
 
             },
             mounted() {
-                // mounted stuff goes here
+                if (this.requestData.stationId != null) this.$nextTick(() => this.fetchData());
                 this.rawReadings = [
                     { t: '9:00',  v: 12.3 },
                     { t: '10:00', v: 15.6 },
@@ -2128,7 +2178,7 @@
                 this.updateChart()
             },
             beforeDestroy () {
-                this.gridApi.destroy() // release event listeners if stored
+                if (this.gridApi && (!this.gridApi.isDestroyed || !this.gridApi.isDestroyed())) this.gridApi.destroy();
             },
         });
     })();
