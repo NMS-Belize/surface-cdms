@@ -81,12 +81,7 @@ app.conf.beat_schedule = {
         'options': {
             'queue': 'maintenance'
         },
-    },
-    ## Wava data simulator
-    'gen_hf_data': {
-        'task': 'wx.tasks.gen_toa5_file',
-        'schedule': 900
-    },    
+    },  
     ## wis2box publish clean up (runs every 5 min)
     'wis2box_cleanup': {
         'task': 'wx.tasks.wis2publish_cleanup',

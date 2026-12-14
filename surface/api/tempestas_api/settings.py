@@ -303,9 +303,6 @@ CELERY_TASK_ROUTES = {
     'wx.tasks.dcp_tasks_scheduler': {
         'queue': 'maintenance',
     },
-    'wx.tasks.gen_toa5_file': {
-        'queue': 'maintenance',
-    },
     'wx.tasks.interpolation_img_cleanup': {
         'queue': 'maintenance',
     },

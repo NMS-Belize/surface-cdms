@@ -95,6 +95,7 @@ from wx.backup_recovery import (
     BackupLogHeartbeat,
     reconcile_stale_backup_logs,
 )
+from sqlalchemy import create_engine
 
 NOT_CHECKED = QualityFlagEnum.NOT_CHECKED.id
 SUSPICIOUS = QualityFlagEnum.SUSPICIOUS.id
@@ -108,23 +109,6 @@ db_logger = get_task_logger('db')
 def get_connection():
     return psycopg2.connect(settings.SURFACE_CONNECTION_STRING)
 
-############################################################
-
-
-from wx.wave_data_generator import gen_dataframe_and_filename, format_and_send_data
-from wx.models import FTPServer
-
-@shared_task
-def gen_toa5_file():
-    logger.info('Inside dcp_tasks_scheduler')
-    df, filename = gen_dataframe_and_filename()
-    format_and_send_data(df, filename)
-
-
-############################################################
-
-
-from sqlalchemy import create_engine
 
 ENGINE = create_engine(
     f"postgresql+psycopg2://{settings.SURFACE_DB_USER}:{settings.SURFACE_DB_PASSWORD}@{settings.SURFACE_DB_HOST}:5432/{settings.SURFACE_DB_NAME}",
