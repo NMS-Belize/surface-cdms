@@ -2531,7 +2531,12 @@ def get_qc_list(request):
         sql_string += " ORDER BY value.datetime "
 
 
-        task = tasks.get_qc_data.delay(sql_string, where_parameters, response, station_id)
+        task = tasks.get_qc_data.delay(
+            sql_string, where_parameters, response, station_id,
+            can_view_validation=bool(has_any_feature_permission(
+                request, "quality-control-climatologist:read"
+            )),
+        )
 
         return JsonResponse({"task_id": task.id})
 
@@ -2541,9 +2546,15 @@ def get_qc_list(request):
 def _submit_qc(request, single):
     if request.method != "PATCH":
         return JsonResponse({"message": "PATCH required."}, status=405)
-    if not has_any_feature_permission(request, "quality-control:write"):
+    can_review = bool(has_any_feature_permission(request, "quality-control:write"))
+    can_validate = bool(
+        has_any_feature_permission(request, "quality-control-climatologist:read")
+        and has_any_feature_permission(request, "quality-control-climatologist:write")
+    )
+    if single and not can_validate:
+        return JsonResponse({"message": "Climatologist permission required."}, status=403)
+    if not (can_review or can_validate):
         return JsonResponse({"message": "Write permission required."}, status=403)
-    allowed = bool(has_any_group_access(request, "5,7"))
     try:
         sid = int(request.GET["station_id"])
         vid = int(request.GET["variable_id"])
@@ -2553,14 +2564,19 @@ def _submit_qc(request, single):
         if not isinstance(body, dict) or set(body) != {"rows"}:
             raise ValueError("Expected review rows. Reload the validation page.")
         rows = body["rows"]
-        _review.check_request(rows, single, allowed, set(QualityFlag.objects.values_list("pk", flat=True)))
+        _review.check_request(
+            rows, single, can_validate, set(QualityFlag.objects.values_list("pk", flat=True)),
+            can_review=can_review,
+        )
     except PermissionError as error:
         return JsonResponse({"message": str(error)}, status=403)
     except (TypeError, KeyError, OverflowError):
         return JsonResponse({"message": "Invalid observation request."}, status=400)
     except ValueError as error:
         return JsonResponse({"message": str(error)}, status=400)
-    task = tasks.save_qc_reviews.delay(sid, vid, rows, single=single, can_validate=allowed)
+    task = tasks.save_qc_reviews.delay(
+        sid, vid, rows, single=single, can_validate=can_validate, can_review=can_review,
+    )
     return JsonResponse({"task_id": task.id})
 
 
@@ -2572,6 +2588,7 @@ def update_qc_list(request):
 @wx_mapped_permission_required
 def qc_validate_bulk(request):
     return _submit_qc(request, single=False)
+
 
 
 @api_view(['GET'])

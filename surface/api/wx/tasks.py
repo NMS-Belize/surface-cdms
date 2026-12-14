@@ -6225,8 +6225,9 @@ def get_station_offset_min(station_id):
 # Data Validation helpers
 
 # Get data for the QC manual checks
+# Replace only the two named tasks. Keep fill_missing_data and existing imports.
 @shared_task
-def get_qc_data(sql_string, where_parameters, response, station_id):
+def get_qc_data(sql_string, where_parameters, response, station_id, can_view_validation=False):
     with connection.cursor() as cursor:
 
         cursor.execute(sql_string, where_parameters)
@@ -6235,7 +6236,6 @@ def get_qc_data(sql_string, where_parameters, response, station_id):
         for row in rows:
             obj = {
                 'measured': row[1],
-                'consisted': row[2],
                 'automatic_flag': row[3],
                 'manual_flag': row[4],
                 'station_id': row[5],
@@ -6245,12 +6245,12 @@ def get_qc_data(sql_string, where_parameters, response, station_id):
                 'qc_step_quality_flag': row[9],
                 'qc_persist_quality_flag': row[10],
                 'proposed_value': row[11],
-                'validated_flag': row[12],
-                'validated_remarks': row[13],
                 'is_validated': row[14], 'is_daily': row[15], 'version': row[16],
                 'datetime': row[0].isoformat(),
             }
 
+            if can_view_validation:
+                obj.update(consisted=row[2], validated_flag=row[12], validated_remarks=row[13])
             response['results'].append(obj)
 
         response['station_utc_offset'] = get_station_offset_min(station_id)
@@ -6259,6 +6259,7 @@ def get_qc_data(sql_string, where_parameters, response, station_id):
 
 
 MAX_EXPECTED_QC_INSERT_MISSING_RECORDS = 1000
+
 
 # qc_validate_fill_missing helper fxn
 @shared_task(bind=True)
@@ -6361,16 +6362,15 @@ def fill_missing_data(
     }
 
 
-
 @shared_task
-def save_qc_reviews(station_id, variable_id, rows, single=False, can_validate=False):
+def save_qc_reviews(station_id, variable_id, rows, single=False, can_validate=False, can_review=False):
     """One transaction, ordered locks, set-based updates per Timescale chunk."""
     from collections import defaultdict
     from wx.models import QualityFlag
     from psycopg2.extras import execute_values
 
     _review.check_request(rows, single, can_validate,
-                          set(QualityFlag.objects.values_list("pk", flat=True)))
+                          set(QualityFlag.objects.values_list("pk", flat=True)), can_review=can_review)
     requests = {_review.instant(row["datetime"]): row for row in rows}
     skipped, saved, summaries = [], [], []
     keys = ("datetime", "manual_flag", "proposed_value", "remarks",
@@ -6413,7 +6413,7 @@ def save_qc_reviews(station_id, variable_id, rows, single=False, can_validate=Fa
                 touched.add(dt)
                 try:
                     change = _review.prepare(current, requests[dt], settings.MISSING_VALUE,
-                                             single, can_validate)
+                                             single, can_validate, can_review=can_review)
                 except ValueError as error:
                     skip(dt, str(error))
                     continue
@@ -6465,6 +6465,9 @@ def save_qc_reviews(station_id, variable_id, rows, single=False, can_validate=Fa
                 WHERE s.id=%s ON CONFLICT DO NOTHING
             """, (summaries, station_id))
     return {"saved": saved, "skipped": skipped, "updated_rows": len(saved)}
+
+
+
 
 # ###########################################################################################################
 

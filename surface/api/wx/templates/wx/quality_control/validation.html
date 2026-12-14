@@ -184,13 +184,13 @@
                     @click="chartOpen=!chartOpen" :disabled="!rawDataList.length"
                   >[[ chartOpen?'Hide chart':'Show chart' ]]</v-btn>
                   
-                  <template v-if="write">
+                  <template v-if="canReview">
                     <v-btn small color="blue-grey" :dark="dirty.length==0" depressed :disabled="dirty.length>0" @click="insertMissingDialog=true">Fill Missing</v-btn>
 
                     <v-btn small depressed color="primary" :disabled="!targets.length" @click="openBulk(false)">Bulk Review</v-btn>
                     
-                    <v-btn v-if="admin" small depressed color="purple" class="white--text" :disabled="!targets.length" @click="openBulk(true)">Bulk Validation</v-btn>
                   </template>
+                  <v-btn v-if="canValidate" small depressed color="purple" class="white--text" :disabled="!targets.length" @click="openBulk(true)">Bulk Validation</v-btn>
                 </div>
               </div>
 
@@ -235,14 +235,14 @@
 
               <v-select label="Validation status" aria-label="Validation status"
                         :value="filters.status || 'All'"
-                        :items="admin ? ['All', 'Validated', 'Not validated', 'Pending save'] : ['All', 'Validated', 'Not validated']"
+                        :items="canValidate ? ['All', 'Validated', 'Not validated', 'Pending save'] : ['All', 'Validated', 'Not validated']"
                         @change="filters.status = $event === 'All' ? '' : $event"
                         outlined dense hide-details>
               </v-select>
 
               <div class="dv-filter-tools">
                 <v-switch 
-                  v-if="write" v-model="filters.modified" label="Modified only"
+                  v-if="canEdit" v-model="filters.modified" label="Modified only"
                   class="ma-0 pa-0" dense hide-details inset color="primary"
                 ></v-switch>
 
@@ -257,7 +257,7 @@
                 <span role="status" style="font-weight: bolder;">[[ filtered.length ]] of [[ rawDataList.length ]] matching</span>
               </div>
             </div>
-            <div class="dv-strip" v-if="write && rawDataList.length">
+            <div class="dv-strip" v-if="canEdit && rawDataList.length">
               <span style="font-weight: bolder;">[[ targets.length ]] selected</span>
               
               <v-btn 
@@ -302,7 +302,7 @@
                 :page.sync="page"
                 :items-per-page.sync="size"
                 :footer-props="{ 'items-per-page-options': [10, 25, 50, 100] }"
-                :show-select="write"
+                :show-select="canEdit"
                 :value="targets"
                 @input="selectRows"
                 :item-class="getRowClass"
@@ -431,7 +431,7 @@
                 </template>
 
                 <template v-slot:item.is_validated="{ item }">
-                  <v-btn v-if="admin" icon small :title="statusText(item)" :aria-label="statusText(item)"
+                  <v-btn v-if="canValidate" icon small :title="statusText(item)" :aria-label="statusText(item)"
                          :color="item.old.is_validated ? 'purple' : item.is_validated ? 'amber darken-3' : 'grey'"
                          @click="item.old.is_validated ? unlock = item : toggleValidation(item)">
                     <v-icon>[[ item.is_validated ? 'mdi-check-decagram' : 'mdi-check-decagram-outline' ]]</v-icon>
@@ -916,8 +916,9 @@
           {% endfor %}
         ],
 
-        write: {% if request|has_any_feature_permission:"quality-control:write" %}true{% else %}false{% endif %},
-        admin: {% if request|has_any_group_access:"5,7" and request|has_any_feature_permission:"quality-control:write" %}true{% else %}false{% endif %},
+        canReview: {% if request|has_any_feature_permission:"quality-control:write" %}true{% else %}false{% endif %},
+        climatologistWrite: {% if request|has_any_feature_permission:"quality-control-climatologist:write" %}true{% else %}false{% endif %},
+        canViewValidation: {% if request|has_any_feature_permission:"quality-control-climatologist:read" %}true{% else %}false{% endif %},
 
  filters: emptyFilters(),
       selected: [],
@@ -996,14 +997,12 @@
             sortable: true,
             value: "is_validated",
           },
-          {% if request|has_any_feature_permission:"quality-control:write" %}
           {
             text: "Undo",
             align: "center",
             sortable: false,
             value: "action",
           }
-          {% endif %}
         ],
 
       groups: [
@@ -1040,7 +1039,23 @@
       ],
       filter: { isActive: true, isAutomatic: true, stationAdminRegion: null, stationWatershed: null },
     },
+    created() {
+      if (!this.canEdit) this.headers = this.headers.filter(column => column.value !== 'action');
+      // Permissions remain fixed for this page load. Keep the lock state for manual review.
+      if (!this.canViewValidation) {
+        const hidden = ['consisted', 'validated_flag', 'validated_remarks', 'is_validated'];
+        this.headers = this.headers.filter(column => !hidden.includes(column.value));
+        this.flagFilters = this.flagFilters.filter(filter => filter.key !== 'validated_flag');
+        this.series = this.series.filter(line => line.field !== 'consisted');
+      }
+    },
     computed: {
+      canValidate() {
+        return this.canViewValidation && this.climatologistWrite;
+      },
+      canEdit() {
+        return this.canReview || this.canValidate;
+      },
       chartRow() {
         return this.chartKey && this.rawDataList.find(row => row.datetime === this.chartKey);
       },
@@ -1308,6 +1323,11 @@
             for (const key of ['measured', 'proposed_value', 'consisted']) {
               if (r[key] != null) r[key] = Number(r[key]);
             }
+            if (!this.canViewValidation) {
+              delete r.consisted;
+              delete r.validated_flag;
+              delete r.validated_remarks;
+            }
             r.isSelectable = !r.is_validated;
             r.old = this.snapshot(r);
             return r;
@@ -1321,6 +1341,7 @@
         }
       },
       async fillMissing() {
+        if (!this.canReview) return;
         if (this.dirty.length || this.loading) return;
         this.loading = true;
         this.insertMissingDialog = false;
@@ -1429,7 +1450,7 @@
           : flag);
       },
       editable(r, g) {
-        return !r.old.is_validated && (g.final ? this.admin : this.write);
+        return !r.old.is_validated && (g.final ? this.canValidate : this.canReview);
       },
       disabledValue(r, g) {
         return g.final ? r.validated_flag === 5 : [null, 1, 4].includes(r.manual_flag);
@@ -1519,7 +1540,7 @@
         } else if (this.changed(r, 'proposed_value')) {
           r.proposed_value = this.number(r.proposed_value);
         }
-        if (!this.admin) return;
+        if (!this.canValidate) return;
         if (this.changed(r, 'consisted')) this.copy(r, r.consisted);
         if (r.validated_flag === 5 && this.changed(r, 'validated_remarks')) r.consisted = this.missing;
         if (r.validated_flag === 5 && (this.changed(r, 'validated_flag') || r.is_validated))
@@ -1533,6 +1554,7 @@
         }
       },
       toggleValidation(r) {
+        if (!this.canValidate) return;
         const work = { ...r, is_validated: !r.is_validated };
         try {
           this.normalize(work);
@@ -1542,6 +1564,7 @@
         }
       },
       openBulk(final) {
+        if (final ? !this.canValidate : !this.canReview) return;
         this.bulk = {
           final,
           flag: null,
@@ -1554,6 +1577,7 @@
         this.bulkDialog = true;
       },
       applyBulk() {
+        if (this.bulk.final ? !this.canValidate : !this.canReview) return;
         const b = this.bulk,
           g = this.group;
         if (b.source === 'Specific') {
@@ -1621,6 +1645,7 @@
         if (!this.report) this.toast(message);
       },
       async save(single = null) {
+        if (!this.canEdit || (single && !this.canValidate)) return;
         if (this.loading) return;
         this.unlock = null;
         this.loading = true;
@@ -1856,7 +1881,7 @@
               point:{
                 events:{
                   click(event) {
-                    // All three series retain null slots, so index always addresses
+                    // All visible series retain null slots, so index always addresses
                     // the original query, even after a zoom or table sort.
                     navigate(event, this);
                   }
@@ -2133,6 +2158,7 @@
       },
 
       openRemarksPreview(item, field) {
+        if (field === 'validated_remarks' && !this.canViewValidation) return;
         this.remarksPreviewTitle = field === 'validated_remarks' ? 'Validated Remarks' : 'Remarks';
 
         this.remarksPreviewText = item[field] || '';

@@ -1,4 +1,4 @@
-"""Shared rules for the SURFACE data validation (observation review) page."""
+"""Shared rules for the SURFACE observation review page."""
 import math
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -29,7 +29,14 @@ def instant(text):
         raise ValueError("Invalid observation timestamp.")
 
 
-def check_request(rows, single, can_validate, flags):
+def check_fields(changes, *, can_review, can_validate):
+    if MANUAL.intersection(changes) and not can_review:
+        raise PermissionError("Manual review write permission required.")
+    if FINAL.intersection(changes) and not can_validate:
+        raise PermissionError("Climatologist read and write permissions required.")
+
+
+def check_request(rows, single, can_validate, flags, *, can_review=False):
     if not isinstance(rows, list) or not rows:
         raise ValueError("Select at least one observation.")
     seen = set()
@@ -45,8 +52,7 @@ def check_request(rows, single, can_validate, flags):
         changes = row["changes"]
         if not isinstance(changes, dict) or not changes or changes.keys() - MANUAL - FINAL:
             raise ValueError("Invalid review fields.")
-        if FINAL.intersection(changes) and not can_validate:
-            raise PermissionError("Validation permission required.")
+        check_fields(changes, can_review=can_review, can_validate=can_validate)
         if single:
             if len(rows) != 1 or set(changes) != {"is_validated"} or changes["is_validated"] is not False:
                 raise ValueError("Only an individual unvalidation is allowed here.")
@@ -67,11 +73,10 @@ def check_request(rows, single, can_validate, flags):
                     raise ValueError("Enter a finite number or leave the value blank.")
 
 
-def prepare(current, request, missing, single=False, can_validate=False):
+def prepare(current, request, missing, single=False, can_validate=False, *, can_review=False):
     """Run against locked database state. ValueError identifies a skipped row."""
     delta = request["changes"].copy()
-    if FINAL.intersection(delta) and not can_validate:
-        raise PermissionError("Validation permission required.")
+    check_fields(delta, can_review=can_review, can_validate=can_validate)
     if current["is_validated"] and not single:
         raise ValueError("Already validated")
     if request["version"] != current["version"]:

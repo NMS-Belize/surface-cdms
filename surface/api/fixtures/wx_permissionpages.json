@@ -346,5 +346,17 @@
             "description": "View, initiate and configure database backups. This is a sub page of the 'System Management' page.",
 		    "category_id": 9
         }
+    },
+    {
+        "model": "wx.wxpermissionpages",
+        "pk": 33,
+        "fields": {
+            "created_at": "2026-03-04T00:00:00Z",
+            "updated_at": "2026-03-04T00:00:00Z",
+            "name": "Data Validation - Climatologist Validation",
+            "url_name": "quality-control-climatologist",
+            "description": "View and change final validation decisions within Data Validation. This is a sub page of the 'Data Validation' page.",
+		    "category_id": 6
+        }
     }
 ]

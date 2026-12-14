@@ -350,9 +350,12 @@ ENDPOINT_PARENT_PAGE = {
     #   quality-control (GET page)
     "get-qc-description": ("quality-control", "read"),
     "get-quality-control": ("quality-control", "read"),
-    "update-quality-control": ("quality-control", "write"),
-    "bulk-update-quality-control": ("quality-control", "write"),
+    "update-quality-control": ("quality-control", "read"),
+    "bulk-update-quality-control": ("quality-control", "read"),
     "fill-missing-quality-control": ("quality-control", "write"),
+    # note that there is also a pattern exposed which controls the climatologist validation access
+    # quality-control-climatologist
+    # it is not controlling any view directly so it is not included here
 
 
     # -------------------------------------------------------------------------
