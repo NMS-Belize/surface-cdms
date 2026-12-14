@@ -107,6 +107,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from base64 import b64encode
 
+from wx import capture_stations
 from wx.models import QualityFlag, WxPermissionPages, WxGroupPageAccess
 from wx.models import HighFrequencyData, MeasurementVariable
 from wx.tasks import fft_decompose, export_station_to_oscar, export_station_to_oscar_wigos, data_inventory_month_view, save_monthly_form, save_synop_form
@@ -2379,6 +2380,8 @@ class QualityFlagList(viewsets.ReadOnlyModelViewSet):
     serializer_class = serializers.QualityFlagSerializer
     queryset = QualityFlag.objects.all().order_by("name")
 
+
+
 # #######################################################################################################################
 # Data validation page
 class QualityControlView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
@@ -3014,6 +3017,8 @@ def qc_validate_bulk(request):
     return JsonResponse({"task_id": task.id}, status=status.HTTP_200_OK)
 
 # #######################################################################################################################
+
+
 
 @csrf_exempt
 def interpolate_endpoint(request):
@@ -12484,13 +12489,11 @@ class SynopCaptureView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateVi
         context = super().get_context_data(**kwargs)
 
         # get synop station information
-        context['station_list'] = Station.objects.filter(is_active=True, is_synoptic=True, is_automatic=False, is_reference=False).values('id', 'name', 'code')
+        capture_stations.set_station_context(context, Station, self.request, synoptic=True)
         # retrieves the ag_grid_config, the id's of columns which should be numbers and a dict of col id's mapped to wmocodevalues
         context['ag_grid_config'], context['num_validate_ids'], context['variable_ids'] = get_synop_capture_config()
 
         # Get parameters from request or set default values
-        station_id = self.request.GET.get('station_id', 'null')
-        context['station_id'] = station_id
          # context['date'] = date
 
         # changing the date so that if reflects that users timezone
@@ -12640,7 +12643,6 @@ def get_synop_capture_config():
     return context, num_validate_ids, variable_ids
 
 
-
 def _synop_locked(cursor, station_id, targets, *, whole_hour=False, for_delete=False):
     """Check exact aware timestamps. For deletes, hold row locks through commit."""
     if not targets:
@@ -12735,6 +12737,8 @@ def synop_capture_update_empty_col(request):
     try:
         station_id = int(station_id)
         station = Station.objects.get(id=station_id)
+        if not capture_stations.eligible(station, synoptic=True):
+            return capture_stations.rejected(synoptic=True)
     except (TypeError, ValueError):
         return JsonResponse(
             {"message": "Invalid station_id."},
@@ -12959,6 +12963,9 @@ def synop_capture_update_empty_col(request):
         settings.SURFACE_CONNECTION_STRING
     ) as conn:
         with conn.cursor() as cursor:
+            if not capture_stations.lock_eligible(
+                    cursor, station_id, station.utc_offset_minutes, synoptic=True):
+                return capture_stations.rejected(synoptic=True)
             # Validate all hours before the first delete so a conflict cannot
             # commit part of this clear request. Only requested fields matter.
             targets = {}
@@ -13222,7 +13229,9 @@ def synop_pressure_calc(request):
         pressure_value = float(data.get('pressure_value')) 
         date_value = data.get('date')
 
-        station = Station.objects.get(pk=station_id[0]) 
+        station = Station.objects.get(pk=station_id[0])
+        if not capture_stations.eligible(station, synoptic=True):
+            return capture_stations.rejected(synoptic=True)
 
         station_tz = pytz.FixedOffset(station.utc_offset_minutes)
 
@@ -13269,7 +13278,6 @@ def synop_pressure_calc(request):
     return JsonResponse({'dataset': pressure_difference}, status=status.HTTP_200_OK)
 
 
-
 @csrf_exempt
 @wx_mapped_permission_required
 def synop_precip_calc(request):
@@ -13288,6 +13296,8 @@ def synop_precip_calc(request):
 
         # Fetch the station so we can use its configured UTC offset.
         station = Station.objects.get(pk=station_id)
+        if not capture_stations.eligible(station, synoptic=True):
+            return capture_stations.rejected(synoptic=True)
 
         # Build the station's fixed timezone from its UTC offset.
         #
@@ -13378,7 +13388,6 @@ def synop_precip_calc(request):
     return JsonResponse({'dataset': precip_24_hr}, status=status.HTTP_200_OK)
 
 
-
 @api_view(['POST'])
 @wx_mapped_permission_required
 def synop_update(request):
@@ -13393,6 +13402,8 @@ def synop_update(request):
         day = datetime.datetime.strptime(date_str, '%Y-%m-%d')
 
         station = get_object_or_404(Station, id=station_id)
+        if not capture_stations.eligible(station, synoptic=True):
+            return capture_stations.rejected(synoptic=True)
 
         variables = Variable.objects.in_bulk()
 
@@ -13475,7 +13486,6 @@ def synop_update(request):
         return JsonResponse({"error": "Failed to start synop update task"}, status=500)
 
 
-
 def get_synop_data(station, date, utc_offset_minutes=0, *, capture=False):
     datetime_offset = pytz.FixedOffset(utc_offset_minutes)
     request_datetime = datetime_offset.localize(date)
@@ -13549,6 +13559,8 @@ def synop_load(request):
     try:
         date = datetime.datetime.strptime(request.GET['date'], '%Y-%m-%d')
         station = Station.objects.get(id=request.GET['station_id'])
+        if not capture_stations.eligible(station, synoptic=True):
+            return capture_stations.rejected(synoptic=True)
     except ValueError as e:
         logger.error(repr(e))
         return HttpResponse(status=status.HTTP_400_BAD_REQUEST)
@@ -13642,6 +13654,8 @@ def synop_delete(request):
     # 2. Build the selected station-local datetime
     # ---------------------------------------------------------------------
     station = get_object_or_404(Station, id=station_id)
+    if not capture_stations.eligible(station, synoptic=True):
+        return capture_stations.rejected(synoptic=True)
 
     station_tz = pytz.FixedOffset(station.utc_offset_minutes)
 
@@ -13765,6 +13779,9 @@ def synop_delete(request):
 
     with psycopg2.connect(settings.SURFACE_CONNECTION_STRING) as conn:
         with conn.cursor() as cursor:
+            if not capture_stations.lock_eligible(
+                    cursor, station_id, station.utc_offset_minutes, synoptic=True):
+                return capture_stations.rejected(synoptic=True)
             # An hour with any validated SYNOP observation is never bulk-deleted.
             locked = _synop_locked(cursor, station_id, {request_datetime: set(variable_id_list)},
                                    whole_hour=True, for_delete=True)
@@ -13998,13 +14015,37 @@ def synop_delete(request):
         },
         status=status.HTTP_200_OK
     )
+
+
+@csrf_exempt
+@wx_mapped_permission_required
+def push_to_wis2box(request):
+    if request.method == "POST":
+        try:
+            data = json.loads(request.body)
+            station_id = int(data.get("stationId"))
+
+            if not station_id:
+                return JsonResponse({}, status=400)
+
+            if not Station.objects.filter(
+                    pk=station_id, **capture_stations.criteria(synoptic=True)).exists():
+                return capture_stations.rejected(synoptic=True)
+            # attempt station push to wis2box
+            wis2push_task = tasks.wis2publish_task_now.delay(station_id)
+
+            return JsonResponse({"celery_task_id":wis2push_task.id}, status=200)
+        except Exception as e:
+            return JsonResponse({e}, status=500)
+
+    return JsonResponse({}, status=405)  # Method Not Allowed
+
 # ###############################################################################################################################
 
 
 
 # ###############################################################################################################################
 # Monthly capture form page
-
 
 class MonthlyFormView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
     template_name = "wx/data/monthly_form.html"
@@ -14013,14 +14054,12 @@ class MonthlyFormView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateVie
         context = super().get_context_data(**kwargs)
 
         # get station information
-        context['station_list'] = Station.objects.filter(is_automatic=False, is_active=True, is_reference=False).values('id', 'name', 'code')
+        capture_stations.set_station_context(context, Station, self.request, synoptic=False)
 
         # retrieves the ag_grid_config, the id's of columns which should be numbers and a dict of col id's mapped to wmocodevalues
         context['ag_grid_config'], context['num_validate_ids'], context['variable_ids'] = get_monthly_capture_config()
 
         # Get parameters from request or set default values
-        station_id = self.request.GET.get('station_id', 'null')
-        context['station_id'] = station_id
         # context['date'] = date
 
         # changing the date so that if reflects that users timezone
@@ -14034,8 +14073,6 @@ class MonthlyFormView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateVie
         context['timezone_offset'] = offset
 
         return context
-
-
 
 
 def get_monthly_capture_config():
@@ -14134,7 +14171,6 @@ def get_monthly_capture_config():
     return context, num_validate_ids, variable_ids
 
 
-
 @api_view(['GET'])
 @wx_mapped_permission_required
 def MonthlyFormLoad(request):
@@ -14151,6 +14187,8 @@ def MonthlyFormLoad(request):
         return JsonResponse({}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     station = Station.objects.get(id=station_id)
+    if not capture_stations.eligible(station, synoptic=False):
+        return capture_stations.rejected(synoptic=False)
 
     # First day of next month
     if start_date.month == 12:
@@ -14166,6 +14204,7 @@ def MonthlyFormLoad(request):
     )
 
     return JsonResponse(response, status=status.HTTP_200_OK, safe=False)
+
 
 def get_monthly_data(station, start_date, next_month, utc_offset_minutes=0, *, capture=False):
     """
@@ -14239,6 +14278,19 @@ def get_monthly_data(station, start_date, next_month, utc_offset_minutes=0, *, c
             )
 
             data = cursor.fetchall()
+            # A non-daily validated reading locks the cell without supplying
+            # a daily measurement, code, observer or remarks.
+            intraday = set()
+            if capture:
+                cursor.execute("""
+                    SELECT DISTINCT
+                        EXTRACT(DAY FROM (datetime AT TIME ZONE 'UTC') +
+                            (%s * interval '1 minute'))::int, variable_id
+                    FROM raw_data
+                    WHERE station_id=%s AND datetime >= %s AND datetime < %s
+                      AND is_daily IS NOT TRUE AND is_validated IS TRUE
+                """, [utc_offset_minutes, station.id, local_month_start, local_next_month])
+                intraday = set(cursor.fetchall())
 
     timezoneOffsetStr = str(datetime.timedelta(minutes=utc_offset_minutes))
     days_in_month = calendar.monthrange(start_date.year, start_date.month)[1]
@@ -14249,10 +14301,13 @@ def get_monthly_data(station, start_date, next_month, utc_offset_minutes=0, *, c
         codes = set(Variable.objects.filter(
             pk__in={row[1] for row in data}, variable_type__iexact="code"
         ).values_list("pk", flat=True))
-        locks = [[row[0], row[1]] for row in data if row[5]]
+        daily_locks = {(row[0], row[1]) for row in data if row[5]}
+        locks = sorted(daily_locks | intraday)
         rows = [(d, v, code if v in codes else measured, note, observer)
                 for d, v, measured, note, observer, locked, code in data]
-        return rows, utc_offset_minutes, timezoneOffsetStr, days_in_month, {"validated": locks}
+        return rows, utc_offset_minutes, timezoneOffsetStr, days_in_month, {
+            "validated": locks, "intraday_only": sorted(intraday - daily_locks)
+        }
     return [row[:5] for row in data], utc_offset_minutes, timezoneOffsetStr, days_in_month
 
 
@@ -14268,7 +14323,7 @@ def _monthly_conflicts(cursor, station_id, targets, *, deleting=False, whole_day
         offset = targets[0][2].tzinfo
         cursor.execute("""
             SELECT datetime, variable_id FROM raw_data
-            WHERE station_id = %s AND is_daily = TRUE AND is_validated IS TRUE
+            WHERE station_id = %s AND is_validated IS TRUE
               AND datetime >= %s AND datetime < %s AND variable_id = ANY(%s)
         """, [station_id, min(t[2] for t in targets), max(t[3] for t in targets),
               sorted(set().union(*wanted.values()))])
@@ -14279,7 +14334,7 @@ def _monthly_conflicts(cursor, station_id, targets, *, deleting=False, whole_day
     for local_date, ids, start, end in sorted(targets):
         query = """
             SELECT variable_id, is_validated FROM raw_data
-            WHERE station_id = %s AND is_daily = TRUE
+            WHERE station_id = %s AND (is_daily IS TRUE OR is_validated IS TRUE)
               AND datetime >= %s AND datetime < %s
         """
         args = [station_id, start, end]
@@ -14311,6 +14366,10 @@ def _monthly_delete_batch(station_id, targets, *, whole_days):
     dates = []
     with closing(psycopg2.connect(settings.SURFACE_CONNECTION_STRING)) as conn, conn:
         with conn.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(742016, %s)", [int(station_id)])
+            offset = int(targets[0][2].utcoffset().total_seconds() // 60)
+            if not capture_stations.lock_eligible(cursor, station_id, offset, synoptic=False):
+                return {}, None
             conflicts = _monthly_conflicts(
                 cursor, station_id, targets, deleting=True, whole_days=whole_days
             )
@@ -14381,8 +14440,6 @@ def _monthly_delete_batch(station_id, targets, *, whole_days):
     return deleted, []
 
 
-
-
 @api_view(['POST'])
 @wx_mapped_permission_required
 def MonthlyFormUpdate(request):
@@ -14400,6 +14457,9 @@ def MonthlyFormUpdate(request):
         month_start = datetime.datetime.strptime(date_str, '%Y-%m')
 
         station = get_object_or_404(Station, id=station_id)
+        if not capture_stations.eligible(station, synoptic=False):
+            return capture_stations.rejected(synoptic=False)
+
 
         variables = Variable.objects.in_bulk()
 
@@ -14505,8 +14565,7 @@ def MonthlyFormUpdate(request):
                 status=status.HTTP_200_OK
             )
 
-        # Reject stale edits before queueing. The existing daily writer also
-        # checks is_validated at the instant of an ON CONFLICT update.
+        # Check every frequency now. The worker rechecks under row locks.
         by_day = {}
         for record in records_list:
             by_day.setdefault(record[3], set()).add(int(record[1]))
@@ -14534,7 +14593,6 @@ def MonthlyFormUpdate(request):
             {"error": "Failed to start monthly update task"},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
-
 
 
 @api_view(['POST'])
@@ -14602,6 +14660,8 @@ def MonthlyFormDelete(request):
 
     try:
         station = Station.objects.get(id=station_pk)
+        if not capture_stations.eligible(station, synoptic=False):
+            return capture_stations.rejected(synoptic=False)
     except Station.DoesNotExist:
         return JsonResponse(
             {'success': False, 'message': 'Station not found.'},
@@ -14620,6 +14680,8 @@ def MonthlyFormDelete(request):
                for _, local_date, start, end in day_ranges]
     try:
         deleted_by_day, conflicts = _monthly_delete_batch(station_pk, targets, whole_days=True)
+        if conflicts is None:
+            return capture_stations.rejected(synoptic=False)
         if conflicts:
             return _monthly_conflict_response(conflicts)
         deleted_total = sum(deleted_by_day.values())
@@ -14724,6 +14786,8 @@ def monthly_capture_update_empty_col(request):
     # ---------------------------------------------------------------------
     try:
         station = Station.objects.get(id=station_id)
+        if not capture_stations.eligible(station, synoptic=False):
+            return capture_stations.rejected(synoptic=False)
     except Station.DoesNotExist:
         return JsonResponse(
             {"success": False, "message": "Station not found"},
@@ -14773,6 +14837,8 @@ def monthly_capture_update_empty_col(request):
 
     try:
         deleted_by_day, conflicts = _monthly_delete_batch(station.id, normalized_days, whole_days=False)
+        if conflicts is None:
+            return capture_stations.rejected(synoptic=False)
         if conflicts:
             return _monthly_conflict_response(conflicts)
         deleted_total = sum(deleted_by_day.values())

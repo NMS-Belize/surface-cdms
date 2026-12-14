@@ -6545,166 +6545,59 @@ def get_qc_data(sql_string, where_parameters, response, station_id):
     return response
 
 
-# IMPORTANT:
-# Monthly capture replaces all existing raw_data rows for the same
-# station + variable(s) + displayed local day before inserting the new
-# daily/manual value.
-#
-# This intentionally does NOT filter by is_daily because this form is
-# used for manual daily stations, and any higher-frequency rows present
-# for these stations are treated as replaceable/test/noise data.
-def delete_existing_monthly_daily_rows(records_list, utc_offset_minutes):
-    """
-    Remove existing records for the affected station, variables,
-    and station-local days before inserting their replacements.
-
-    Uses UTC-aware bounds for efficient datetime index filtering.
-    """
-    if not records_list:
-        return
-
-    station_tz = timezone(
-        timedelta(minutes=int(utc_offset_minutes))
-    )
-
-    delete_groups = {}
-
-    for record in records_list:
-        station_id = int(record[0])
-        variable_id = int(record[1])
-        data_datetime = record[3]
-
-        # Monthly records are expected to have station-local timestamps.
-        if data_datetime.tzinfo is None:
-            data_datetime = data_datetime.replace(tzinfo=station_tz)
-
-        local_date = data_datetime.astimezone(station_tz).date()
-
-        key = (station_id, local_date)
-        delete_groups.setdefault(key, set()).add(variable_id)
-
-    delete_query = """
-        DELETE FROM raw_data
-        WHERE station_id = %s
-          AND variable_id = ANY(%s)
-          AND datetime >= %s
-          AND datetime < %s
-    """
-
-    deleted_total = 0
-
-    with psycopg2.connect(settings.SURFACE_CONNECTION_STRING) as conn:
-        with conn.cursor() as cursor:
-
-            for (station_id, local_date), variable_ids in delete_groups.items():
-
-                # Build the station-local day's UTC boundaries.
-                local_start = datetime.combine(
-                    local_date,
-                    datetimetime.min,
-                    tzinfo=station_tz,
-                )
-
-                local_end = local_start + timedelta(days=1)
-
-                cursor.execute(
-                    delete_query,
-                    [
-                        station_id,
-                        list(variable_ids),
-                        local_start.astimezone(timezone.utc),
-                        local_end.astimezone(timezone.utc),
-                    ]
-                )
-
-                deleted_total += cursor.rowcount
-
-
-# Process saving of the monthly form
 @shared_task(bind=True)
-def save_monthly_form(self, records_list, first_day, station_id, override_data_on_conflict, utc_offset_minutes):
+def save_monthly_form(self, records_list, first_day, station_id,
+                      override_data_on_conflict, utc_offset_minutes):
+    from wx.monthly_capture import replace_monthly_cells
+
+    # The capture view always sends True. Never turn an unexpected False
+    # into permission to delete existing observations.
+    if records_list and override_data_on_conflict is not True:
+        raise ValueError("Monthly replacement requires explicit overwrite.")
     try:
-        first_day = pandas.to_datetime(first_day)
-
-        fixed_records = []
-
-        for record in records_list:
-            record = list(record)
-
-            # index 3 = data_datetime
-            dt = record[3]
-
-            if isinstance(dt, str):
-                record[3] = pandas.to_datetime(dt)
-
-            fixed_records.append(tuple(record))
-
-        # If there are no records, do not call insert_rd_daily.
-        # This can happen if the user only cleared cells or only changed remarks
-        # on a row that has no measurement values to save.
-        if not fixed_records:
-            logger.info(
-                "Monthly form save skipped insert because records_list is empty | first_day=%s | station_id=%s",
-                first_day,
-                station_id,
-            )
-            return {
-                "inserted": 0,
-                "message": "No monthly records to insert."
-            }
-
-        delete_existing_monthly_daily_rows(
-            fixed_records,
-            utc_offset_minutes
-        )
-
-        insert_rd_daily(
-            raw_data_list=fixed_records,
-            date=first_day,
-            station_id=station_id,
-            override_data_on_conflict=True,
-            utc_offset_minutes=utc_offset_minutes
-        )
-
-        return {
-            "inserted": len(fixed_records),
-            "message": "Monthly records saved successfully."
-        }
-
-    except Exception as e:
-        logger.error(f"Monthly form save task failed: {repr(e)}")
-        raise e
+        return replace_monthly_cells(
+            records_list, first_day, station_id, utc_offset_minutes)
+    except Exception:
+        logger.exception("Monthly save failed for station %s, month %s",
+                         station_id, first_day)
+        raise
 
 
-# Process saving of the synop form
 @shared_task(bind=True)
 def save_synop_form(self, records_list, day, station_id, station_utc_offset):
+    from dateutil.parser import isoparse
+    from django.db import connection, transaction
+    from wx import capture_stations
+
+    fixed_records = []
+    for record in records_list:
+        row = list(record)
+        if len(row) != 18 or int(row[0]) != int(station_id) or row[14] is not False:
+            raise ValueError("Expected hourly observations for one SYNOP station.")
+        if isinstance(row[3], str):
+            row[3] = isoparse(row[3])
+        fixed_records.append(tuple(row))
+
+    if not fixed_records:
+        return
+
     try:
-        # Convert datetime strings back to datetime objects
-        fixed_records = []
-
-        for record in records_list:
-            record = list(record)
-
-            # index 3 = data_datetime
-            dt = record[3]
-
-            if isinstance(dt, str):
-                record[3] = dateutil.parser.isoparse(dt)
-
-            fixed_records.append(tuple(record))
-
-        insert_rd_synop(
-            raw_data_list=fixed_records,
-            date=day,
-            station_id=station_id,
-            override_data_on_conflict=True,
-            utc_offset_minutes=station_utc_offset
-        )
-
-    except Exception as e:
-        logger.error(f"Task failed: {repr(e)}")
-        raise e
+        # Hold a shared lock on the station while the existing decoder writes
+        # using its own connection. This does not wrap that writer's commit.
+        with transaction.atomic(using=connection.alias), connection.cursor() as cursor:
+            if not capture_stations.lock_eligible(
+                    cursor, station_id, station_utc_offset, synoptic=True):
+                raise ValueError("SYNOP station eligibility or UTC offset changed. Reload before saving.")
+            insert_rd_synop(
+                raw_data_list=fixed_records,
+                date=day,
+                station_id=station_id,
+                override_data_on_conflict=True,
+                utc_offset_minutes=station_utc_offset,
+            )
+    except Exception:
+        logger.exception("SYNOP save failed for station %s, day %s", station_id, day)
+        raise
 
 
 def convert_utc_to_offset(utc_dt, offset_minutes):

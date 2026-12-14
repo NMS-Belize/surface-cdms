@@ -16,7 +16,7 @@
                 <section class="sc-query-panel" aria-label="Synoptic capture search options">
                     <div class="sc-query-heading">
                         <h2>Load synoptic observations</h2>
-                        <p>Choose a synoptic station and reporting date to open its capture sheet.</p>
+                        <p>Choose an active manual synoptic station. Use Daily Capture for non-synoptic stations.</p>
                     </div>
 
                     <form enctype="multipart/form-data" method="POST">
@@ -179,7 +179,7 @@
                 </div>
 
                 <div v-if="!hideTable && protectedCount" class="sc-lock-note" role="status">
-                    <v-icon small color="#6A1B9A">mdi-lock</v-icon>
+                    <v-icon small color="teal darken-3">mdi-lock</v-icon>
                     <span><strong>[[ protectedCount ]] [[ protectedCount === 1 ? 'reading' : 'readings' ]] validated by a climatologist.</strong>
                         Locked readings cannot be changed or cleared. Hours containing them cannot be deleted.
                         Other readings remain editable with write access.</span>
@@ -346,23 +346,21 @@
 
     .sc-lock-note {
         display:flex; align-items:center; gap:8px; padding:9px 12px;
-        margin:8px 0; color:#542077; background:#F7F1FC; font-size:13px;
-        border-left:3px solid #8E44B5; border-radius:4px;
+        margin:8px 0; color:#244940; background:#edf6f3; font-size:13px;
+        border-left:3px solid #357966; border-radius:4px;
     }
     .sc-page .ag-cell.sc-protected {
-        background-color:#F0E5FA !important; color:#49186A !important;
+        background-color:#e6f3ee !important; color:#164c40 !important;
         cursor:not-allowed; padding-left:18px !important;
     }
     .sc-page .ag-cell.sc-protected::before {
         content:""; position:absolute; left:3px; top:50%; transform:translateY(-50%);
         width:12px; height:14px;
-        background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath d='M4 8V6a4 4 0 0 1 8 0v2' fill='none' stroke='%236A1B9A' stroke-width='2'/%3E%3Crect x='1' y='7' width='14' height='10' rx='2' fill='%236A1B9A'/%3E%3C/svg%3E");
+        background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath d='M4 8V6a4 4 0 0 1 8 0v2' fill='none' stroke='%23246654' stroke-width='2'/%3E%3Crect x='1' y='7' width='14' height='10' rx='2' fill='%23246654'/%3E%3C/svg%3E");
     }
-    .sc-page .ag-cell.sc-locked-hour { background-color:#F7F1FC !important; }
-    .sc-page .sc-hour-icon { color:#6A1B9A; font-size:14px; }
+    .sc-page .ag-cell.sc-locked-hour { background-color:#edf6f3 !important; }
+    .sc-page .sc-hour-icon { color:#246654; font-size:14px; }
 
-
-</style>
 
 <script>
 
@@ -949,7 +947,7 @@
                     hideTable: true,
                     colDefs: columnDefinitions,
                     protectedCount: 0,
-                    captureNotice: '',
+                    captureNotice: "{{ capture_station_notice|escapejs }}",
                     loadVersion: 0,
                     stationList: stationArr, 
 
@@ -1691,7 +1689,9 @@
                     } catch (err) {
                         if (version === this.loadVersion) {
                             this.hideTable = true;
-                            this.captureNotice = 'Could not load observations and validation status. Reload before editing.';
+                            this.captureNotice = err.response?.status === 422
+                                ? err.response.data.message
+                                : 'Could not load observations and validation status. Reload before editing.';
                             this.draft = false;
                             this.valid = false;
                         }
@@ -2013,7 +2013,9 @@
                         }
                         this.snackbar = {show:true, message:'Changes saved.', color:'green'};
                     } catch (err) {
-                        if (err.response && err.response.status === 409) {
+                        if (err.response?.status === 422) {
+                            this.captureNotice = err.response.data.message + ' Reload the station list.';
+                        } else if (err.response && err.response.status === 409) {
                             // Keep unrelated draft edits when the server rejected the request before queueing.
                             const edits = [];
                             for (const hour of this.updatedHours) {

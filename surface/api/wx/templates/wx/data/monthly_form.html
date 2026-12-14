@@ -16,7 +16,7 @@
                 <section class="mc-query-panel" aria-label="Daily capture search options">
                     <div class="mc-query-heading">
                         <h2>Load Daily observations</h2>
-                        <p>Select a manual station and reporting month to open its capture sheet.</p>
+                        <p>Choose an active manual, non-synoptic station. Use SYNOP Capture for synoptic stations.</p>
                     </div>
 
                     <form enctype="multipart/form-data" method="POST">
@@ -169,9 +169,9 @@
 
                 <div v-if="!hideTable && protectedCount" class="mc-lock-note" role="status">
                     <v-icon small color="#6A1B9A">mdi-lock</v-icon>
-                    <span><strong>[[ protectedCount ]] [[ protectedCount === 1 ? 'reading' : 'readings' ]] validated by a climatologist.</strong>
+                    <span><strong>[[ protectedCount ]] [[ protectedCount === 1 ? 'cell' : 'cells' ]] locked by climatologist validation.</strong>
                         Locked readings cannot be changed or cleared. Days containing them cannot be deleted.
-                        Other readings remain editable with write access.</span>
+                        A validated reading at another time on the same day also locks its cell.</span>
                 </div>
                 <div v-if="captureNotice" role="alert" class="mc-draft-note">
                     <v-icon color="warning" size="17">mdi-alert-circle-outline</v-icon>
@@ -355,6 +355,9 @@
         const field = params.colDef.field;
         if (!hasLocks(params.data)) return '';
         if (['remarks', 'observer'].includes(field) || params.colDef.colId === 'select') return lockedDayText;
+        if (params.data.__intraday && params.data.__intraday[String(field)]) {
+            return 'Locked by a validated non-daily reading for this variable on this local day. Only daily values are shown.';
+        }
         return protectedField(params.data, field) ? protectedText : '';
     }
 
@@ -551,7 +554,7 @@
                     snackbar: { show: false, message: '', color: '' },
                     hideTable: true,
                     protectedCount: 0,
-                    captureNotice: '',
+                    captureNotice: "{{ capture_station_notice|escapejs }}",
                     loadVersion: 0,
                     colDefs: columnDefinitions,
                     stationList: stationArr, 
@@ -1034,10 +1037,13 @@
                             throw new Error('Invalid month length');
                         }
                         const grid = Array.from({length:daysInMonth}, (_, i) => ({
-                            day:i+1, __locked:{}, __remarks:{}
+                            day:i+1, __locked:{}, __remarks:{}, __intraday:{}
                         }));
                         protection.validated.forEach(([day, id]) => {
                             grid[day - 1].__locked[String(id)] = true;
+                        });
+                        (protection.intraday_only || []).forEach(([day, id]) => {
+                            grid[day - 1].__intraday[String(id)] = true;
                         });
                         // Shared fields on a mixed day display the protected record first.
                         const metadata = new Map();
@@ -1046,7 +1052,7 @@
                             const row = grid[day - 1];
                             row[id] = value;
                             row.__remarks[id] = remarks;
-                            const priority = (protectedField(row, id) ? 0 : 1);
+                            const priority = (protectedField(row, id) && !row.__intraday[id] ? 0 : 1);
                             const previous = metadata.get(day);
                             if (!previous || priority < previous.priority ||
                                 (priority === previous.priority && Number(id) < previous.id)) {
@@ -1077,7 +1083,9 @@
                     } catch (err) {
                         if (version === this.loadVersion) {
                             this.hideTable = true;
-                            this.captureNotice = 'Could not load observations and validation status. Reload before editing.';
+                            this.captureNotice = err.response?.status === 422
+                                ? err.response.data.message
+                                : 'Could not load observations and validation status. Reload before editing.';
                             this.draft = false;
                             this.valid = false;
                         }
@@ -1349,6 +1357,11 @@
                     this.captureNotice = '';
                     this.snackbar.show = false;
                     let submitted = false;
+                    let report = null;
+                    let cleared = 0;
+                    const summary = () => report
+                        ? report.saved + ' saved · ' + report.skipped_validated + ' skipped due to validation. '
+                        : '';
                     try {
                         if (Object.keys(table).length) {
                             const {data} = await axios.post('/wx/data/capture/monthly/update/', {date,table}, {params});
@@ -1357,11 +1370,19 @@
                                 this.captureNotice = data.message || 'No observations were submitted.';
                                 return;
                             }
-                            await this.pollUpdateData(data.taskId);
+                            report = await this.pollUpdateData(data.taskId);
+                            const requested = expected.filter(item => !item.clear).length;
+                            if (!report || !Number.isInteger(report.saved) ||
+                                !Number.isInteger(report.skipped_validated) ||
+                                report.saved + report.skipped_validated !== requested) {
+                                report = null;
+                                throw new Error('Incomplete save result');
+                            }
                         }
                         if (Object.keys(clears).length) {
-                            await axios.post('/wx/data/capture/monthly/update/empty_cols',
+                            const response = await axios.post('/wx/data/capture/monthly/update/empty_cols',
                                 {empty_cols_data:clears}, {params});
+                            cleared = response.data.deleted_rows || 0;
                         }
                         if (!await this.fetchData()) return;
                         // Task completion alone does not prove that each write succeeded.
@@ -1373,6 +1394,12 @@
                             if (actual == null || actual === '') return true;
                             return item.numeric ? Number(actual) !== item.value : String(actual) !== String(item.value);
                         });
+                        if (report && report.skipped_validated) {
+                            this.captureNotice = summary() + 'Review the reloaded daily cells. Protected readings were kept.' +
+                                (changed.some(item => !protectedField(this.gridData[item.day - 1],item.id))
+                                    ? ' Some other changes could not be confirmed.' : '');
+                            return;
+                        }
                         if (changed.length) {
                             const locked = changed.some(item => protectedField(this.gridData[item.day - 1], item.id));
                             this.captureNotice = locked
@@ -1380,9 +1407,13 @@
                                 : 'Some requested values could not be confirmed. Review the reloaded observations.';
                             return;
                         }
-                        this.snackbar = {show:true, message:'Changes saved.', color:'green'};
+                        this.snackbar = {show:true, message: (report ? report.saved + ' saved' : '') +
+                            (report && Object.keys(clears).length ? ' · ' : '') +
+                            (Object.keys(clears).length ? cleared + ' cleared' : ''), color:'green'};
                     } catch (err) {
-                        if (err.response && err.response.status === 409) {
+                        if (err.response?.status === 422) {
+                            this.captureNotice = err.response.data.message + ' Reload the station list.';
+                        } else if (err.response && err.response.status === 409) {
                             // Keep unrelated draft edits when the server rejected the request before queueing.
                             const edits = [];
                             for (const day of this.updatedDays) {
@@ -1409,9 +1440,10 @@
                                 this.gridApi.setGridOption('pinnedBottomRowData',
                                     ['sum','avg','min','max','count','stddev'].map(key => ({...stats[key]})));
                             }
-                            this.captureNotice = 'Validation changed. Locked readings were reloaded. Review any remaining edits before saving again.';
+                            this.captureNotice = summary() + 'Validation changed. Locked readings were reloaded. Review any remaining edits before saving again.';
                         } else {
-                            this.captureNotice = submitted
+                            this.captureNotice = report ? summary() + 'The separate clear request could not be confirmed. Reload before retrying.'
+                                : submitted
                                 ? 'The save could not be confirmed. Some changes may have been saved. Reload before retrying.'
                                 : 'Could not save changes. Review your entries and try again.';
                         }
@@ -1425,7 +1457,7 @@
                     while (true) {
                         await new Promise(resolve => setTimeout(resolve, 500));
                         const {data} = await axios.get('/api/task/' + taskId + '/');
-                        if (data.status === 'completed') return;
+                        if (data.status === 'completed') return data.data;
                         if (data.status === 'failed') throw new Error('Daily task failed');
                     }
                 },
@@ -1462,7 +1494,9 @@
                             color:data.deleted_rows ? 'green' : 'info'
                         };
                     } catch (err) {
-                        if (err.response && err.response.status === 409) {
+                        if (err.response?.status === 422) {
+                            this.captureNotice = err.response.data.message + ' Reload the station list.';
+                        } else if (err.response && err.response.status === 409) {
                             if (!await this.fetchData()) return;
                             this.captureNotice = 'Validation changed. No selected days were deleted. Review the locked readings and select again.';
                         } else {
