@@ -283,7 +283,7 @@
                         </div>
                         <div class="inv2-day-actions">
                           {% if request|has_any_feature_permission:"quality-control:read" %}
-                          <button type="button" @click="goToDataValidation(dayData.day)"><v-icon size="14">mdi-check-decagram-outline</v-icon> Validation</button>
+                          <button style="color: #9C27B0;" type="button" @click="goToDataValidation(dayData.day)"><v-icon size="14">mdi-check-decagram-outline</v-icon> Validation</button>
                           {% endif %}
                           {% if request|has_any_feature_permission:"station-report:read" %}
                           <button v-if="currentData.variable.measurement_variable_name" type="button" @click="goToStationReport(dayData.day)"><v-icon size="14">mdi-file-chart-outline</v-icon> Report</button>

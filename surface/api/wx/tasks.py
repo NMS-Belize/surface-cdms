@@ -46,13 +46,13 @@ import wx.export_surface_oscar as exso
 from celery import shared_task, current_app
 from celery.utils.log import get_task_logger
 from django.core.cache import cache
-from django.db import connection, connections, OperationalError, InterfaceError
+from django.db import connection, connections, OperationalError, InterfaceError, transaction
 from django.utils import timezone as django_timezone
 from django.utils.timezone import now
 from django.db.models import Count, Q
-from django.db import transaction
 from django_celery_beat.models import PeriodicTask
 from wx.utils import generate_expected_times
+from wx import qc_review as _review
 
 from tempestas_api import settings
 from wx.decoders.flash import read_data as read_data_flash
@@ -6110,425 +6110,6 @@ def interpolation_img_cleanup():
 
 
 
-ALLOWED_UPDATE_FIELDS = {"manual_flag", "proposed_value", "remarks", "validated_flag", "consisted", "validated_remarks", "is_validated"}
-
-def _build_set_clause(updates: dict):
-    """
-    Returns (set_clause_sql, set_params)
-    Example: ("manual_flag=%s, remarks=%s,", [4, "note"])
-    """
-
-    parts = []
-    params = []
-
-    for key in ("manual_flag", "proposed_value", "remarks", "validated_flag", "consisted", "validated_remarks", "is_validated"):
-        if key not in updates:
-            continue
-        if key not in ALLOWED_UPDATE_FIELDS:
-            continue
-
-        parts.append(sql.SQL("{}=%s").format(sql.Identifier(key)))
-        params.append(updates[key])
-
-    if not parts:
-        raise ValueError("No valid fields to update.")
-
-    return sql.SQL(", ").join(parts), params
-
-
-QC_MANUAL_FIELDS = {"manual_flag", "proposed_value", "remarks"}
-QC_VALIDATION_FIELDS = {
-    "validated_flag", "consisted", "validated_remarks", "is_validated"
-}
-QC_VALIDATED_FLAG_IDS = {1, 4, 5}  # Same IDs as validatedQualityFlags in the page. (Good, Missing, Not Checked)
-
-
-def _qc_same_number(left, right):
-    # proposed_value may be stored as text but arrive as a parsed number.
-    left = None if left is None or left == "" else left
-    right = None if right is None or right == "" else right
-
-    if left is None or right is None:
-        return left is right
-    try:
-        return Decimal(str(left)) == Decimal(str(right))
-    except InvalidOperation:
-        return left == right
-
-
-def _prepare_qc_update(updates, current, can_validate):
-    updates = dict(updates)
-    unknown = set(updates) - ALLOWED_UPDATE_FIELDS
-    if unknown:
-        raise ValueError("Unsupported QC update fields.")
-
-    validation_requested = bool(QC_VALIDATION_FIELDS.intersection(updates))
-    if validation_requested and can_validate is not True:
-        raise PermissionError("You do not have permission to update validation fields.")
-
-    if "is_validated" in updates and type(updates["is_validated"]) is not bool:
-        raise ValueError("is_validated must be a boolean.")
-
-    if "validated_flag" in updates:
-        flag = updates["validated_flag"]
-        if flag is not None and (type(flag) is not int or flag not in QC_VALIDATED_FLAG_IDS):
-            raise ValueError("Validated Flag must be Not Checked, Good, or Missing.")
-        if flag is None or flag == 1:
-            if updates.get("is_validated") is True:
-                raise ValueError("A Not Checked or unset observation cannot be validated.")
-            # Mirror onFlagChange(); legacy null flags also mean unchecked.
-            updates["is_validated"] = False
-
-    final_flag = updates.get("validated_flag", current["validated_flag"])
-    if validation_requested:
-        if final_flag == 5:
-            updates["consisted"] = float(settings.MISSING_VALUE)
-        elif current["validated_flag"] == 5 and "validated_flag" in updates:
-            if "consisted" not in updates:
-                updates["consisted"] = None
-
-        final_value = updates.get("consisted", current["consisted"])
-        if final_flag != 5 and final_value is not None:
-            if _qc_same_number(final_value, settings.MISSING_VALUE):
-                raise ValueError("The missing value requires the Missing validated flag.")
-
-    final_validated = updates.get("is_validated", current["is_validated"])
-    if final_validated and final_flag not in {4, 5}:
-        raise ValueError("Choose Good or Missing before validating this observation.")
-
-    if current["is_validated"]:
-        # Full-row requests include unchanged manual values. Allow those,
-        # but protect actual manual changes until an authorized unvalidation.
-        manual_changes = set()
-        for field in QC_MANUAL_FIELDS.intersection(updates):
-            same = (
-                _qc_same_number(updates[field], current[field])
-                if field in {"manual_flag", "proposed_value"}
-                else updates[field] == current[field]
-            )
-            if same:
-                del updates[field]
-            else:
-                manual_changes.add(field)
-
-        unvalidating = can_validate is True and updates.get("is_validated") is False
-        if manual_changes and not unvalidating:
-            raise ValueError("Unvalidate this observation before changing manual review fields.")
-
-    return updates
-
-
-# Update the QC manual checks
-@shared_task(bind=True)
-def qc_validation_save(self, station_id: int, variable_id: int, req_datetime: str, updates: dict, can_validate: bool = False):
-    """
-    req_datetime: ISO string like '2026-02-05T12:00:00Z'
-    updates: {"manual_flag": 4, "proposed_value": 1.23, "remarks": "ok", "validated_flag": 1, "consisted": 23, "validated_remarks": "ok", "is_validated": True}
-    """
-
-    # Parse datetime (UTC)
-    dt = datetime.strptime(req_datetime, "%Y-%m-%dT%H:%M:%SZ").replace(
-        tzinfo=timezone.utc
-    )
-    now_time = datetime.now(timezone.utc)
-
-    with transaction.atomic():
-        with connection.cursor() as cursor:
-            # 1) Find chunk containing dt
-            cursor.execute(
-                """
-                SELECT chunk_schema, chunk_name, is_compressed
-                FROM timescaledb_information.chunks
-                WHERE hypertable_name = 'raw_data'
-                  AND %s::timestamptz >= range_start
-                  AND %s::timestamptz <  range_end
-                LIMIT 1
-                """,
-                (dt, dt),
-            )
-            row = cursor.fetchone()
-            if not row:
-                raise ValueError("No chunk found for datetime (unexpected).")
-
-            chunk_schema, chunk_name, is_compressed = row
-            if is_compressed:
-                # Guardrail for the future: compressed chunks are not safe to update directly
-                raise ValueError("Target chunk is compressed; cannot apply manual QC update.")
-
-            # Lock and read the stored state, rather than trusting the page's state.
-            cursor.execute(
-                sql.SQL("""
-                    SELECT is_validated, validated_flag, consisted,
-                           manual_flag, proposed_value, remarks
-                    FROM {chunk}
-                    WHERE station_id = %s
-                      AND variable_id = %s
-                      AND datetime = %s::timestamptz
-                    FOR UPDATE
-                """).format(chunk=sql.Identifier(chunk_schema, chunk_name)),
-                (station_id, variable_id, dt),
-            )
-            stored = cursor.fetchone()
-            if stored is None:
-                raise ValueError("No matching record found to update.")
-
-            current = dict(zip(
-                ("is_validated", "validated_flag", "consisted",
-                 "manual_flag", "proposed_value", "remarks"),
-                stored,
-            ))
-            updates = _prepare_qc_update(updates, current, can_validate)
-            set_sql, set_params = _build_set_clause(updates)
-            final_validated = updates.get("is_validated", current["is_validated"])
-
-            # 2) Update chunk directly
-            update_stmt = sql.SQL("""
-                UPDATE {chunk}
-                SET {set_clause}
-                WHERE station_id = %s
-                  AND variable_id = %s
-                  AND datetime = %s::timestamptz
-            """).format(
-                chunk=sql.Identifier(chunk_schema, chunk_name),
-                set_clause=set_sql,
-            )
-
-            params = list(set_params) + [station_id, variable_id, dt]
-            cursor.execute(update_stmt, params)
-
-            if cursor.rowcount == 0:
-                raise ValueError("No matching record found to update.")
-
-            # Refresh summaries after changes to validated data or unvalidation.
-            if current["is_validated"] or final_validated:
-                cursor.execute("""
-                    INSERT INTO wx_hourlysummarytask (station_id, datetime, updated_at, created_at)
-                    VALUES (%s, %s, %s, %s)
-                    ON CONFLICT DO NOTHING
-                """, (station_id, dt, now_time, now_time))
-
-                cursor.execute("""
-                    INSERT INTO wx_dailysummarytask (station_id, date, updated_at, created_at)
-                    SELECT
-                        %s,
-                        ( (%s AT TIME ZONE 'UTC') + make_interval(mins => COALESCE(s.utc_offset_minutes, 0)) )::date,
-                        %s, %s
-                    FROM wx_station s
-                    WHERE s.id = %s
-                    ON CONFLICT DO NOTHING
-                """, (station_id, dt, now_time, now_time, station_id))
-
-    return {"updated": True}
-
-
-@shared_task(bind=True)
-def qc_manual_checks_bulk(
-    self,
-    station_id: int,
-    variable_id: int,
-    manual_flag: int,
-    remarks: str,
-    datetime_list: list,
-):
-    """
-    Bulk QC update:
-    - Updates raw_data rows for a station+variable at many datetimes
-    - Uses Timescale chunk lookup to update chunk tables directly (fast)
-    - Groups datetimes by chunk to reduce chunk lookups and UPDATE statements
-    - Reject validated rows; all requested rows must be updated or none are saved
-
-    Inputs:
-      datetime_list: list of ISO-Z strings like '2026-02-05T12:00:00Z'
-    """
-
-    # -----------------------------
-    # 1) Normalize / parse datetimes
-    # -----------------------------
-    if not datetime_list:
-        raise ValueError("datetime_list is empty.")
-
-    # Parse to aware UTC datetimes
-    dts = []
-    for dt_str in datetime_list:
-        try:
-            dt = datetime.strptime(dt_str, "%Y-%m-%dT%H:%M:%SZ").replace(
-                tzinfo=timezone.utc
-            )
-            dts.append(dt)
-        except Exception:
-            raise ValueError(f"Invalid datetime format: {dt_str}")
-
-    # remove duplicates early
-    dts = sorted(set(dts))
-
-    # Compute min/max for chunk range query
-    min_dt = dts[0]
-    max_dt = dts[-1]
-
-    now_time = datetime.now(timezone.utc)
-
-    # -----------------------------
-    # 2) Run everything atomically
-    # -----------------------------
-    with transaction.atomic():
-        with connection.cursor() as cursor:
-
-            # ------------------------------------------------------------
-            # 2a) Fetch station offset ONCE (needed for daily summary date)
-            # ------------------------------------------------------------
-            cursor.execute(
-                "SELECT utc_offset_minutes FROM wx_station WHERE id = %s",
-                (station_id,),
-            )
-            row = cursor.fetchone()
-            utc_offset_minutes = row[0] if row and row[0] is not None else 0
-
-            # ------------------------------------------------------------
-            # 2b) Fetch ONLY chunks that overlap our [min_dt, max_dt] range
-            #     This avoids scanning 5867 chunks in Python.
-            # ------------------------------------------------------------
-            cursor.execute(
-                """
-                SELECT chunk_schema, chunk_name, range_start, range_end, is_compressed
-                FROM timescaledb_information.chunks
-                WHERE hypertable_name = 'raw_data'
-                  -- Overlap check for half-open ranges:
-                  -- chunk overlaps [min_dt, max_dt] if:
-                  --   range_end > min_dt AND range_start <= max_dt
-                  AND range_end  > %s::timestamptz
-                  AND range_start <= %s::timestamptz
-                ORDER BY range_start
-                """,
-                (min_dt, max_dt),
-            )
-            chunk_rows = cursor.fetchall()
-            if not chunk_rows:
-                # This would be unusual unless the datetimes are outside the hypertable data range
-                raise ValueError("No chunks found for the requested datetime range.")
-
-            # Guardrail: if any relevant chunk is compressed, bulk update should stop.
-            # for (_, _, _, _, is_compressed) in chunk_rows:
-            #     if is_compressed:
-            #         raise ValueError("One or more target chunks are compressed; cannot apply bulk update.")
-
-            # ------------------------------------------------------------
-            # 2c) Group each datetime into its owning chunk
-            #     Uses the standard half-open test:
-            #       range_start <= dt < range_end
-            # ------------------------------------------------------------
-            chunk_map = {}  # (schema, name) -> list[datetime]
-
-            # Convert chunk ranges into a list of dicts for easier looping
-            chunks = [
-                {
-                    "schema": r[0],
-                    "name": r[1],
-                    "start": r[2],
-                    "end": r[3],
-                    "compressed": r[4],
-                }
-                for r in chunk_rows
-            ]
-
-            # Assign each dt to exactly one chunk
-            # (Given standard chunking, each dt should match exactly one chunk.)
-            for dt in dts:
-                matched = False
-                for ch in chunks:
-                    if ch["start"] <= dt < ch["end"]:
-                        if ch["compressed"]:
-                            raise ValueError("A target chunk is compressed; cannot apply bulk update.")
-                        key = (ch["schema"], ch["name"])
-                        chunk_map.setdefault(key, []).append(dt)
-                        matched = True
-                        break
-                if not matched:
-                    # If this happens, it usually indicates a boundary/format issue.
-                    raise ValueError(f"No chunk matched datetime {dt.isoformat()}")
-
-            # ------------------------------------------------------------
-            # 2d) Perform one UPDATE per chunk using datetime = ANY(array)
-            # ------------------------------------------------------------
-            # We'll track total updated rows for debugging/monitoring.
-            total_updated = 0
-
-            for (chunk_schema, chunk_name), chunk_dts in chunk_map.items():
-                # Build safe SQL for the chunk table name
-                update_stmt = sql.SQL("""
-                    UPDATE {chunk}
-                    SET manual_flag = %s,
-                        remarks = %s,
-                        proposed_value = NULL
-                    WHERE station_id = %s
-                      AND variable_id = %s
-                      AND datetime = ANY(%s::timestamptz[])
-                      AND is_validated = FALSE
-                """).format(
-                    chunk=sql.Identifier(chunk_schema, chunk_name)
-                )
-
-                # IMPORTANT:
-                # - psycopg2 can adapt Python lists into PostgreSQL arrays.
-                # - We cast explicitly to timestamptz[] so Postgres knows the type.
-                cursor.execute(
-                    update_stmt,
-                    (manual_flag, remarks, station_id, variable_id, chunk_dts),
-                )
-
-                # A mismatch means a requested row is missing or validated.
-                # Raising inside atomic() rolls back updates in every chunk.
-                if cursor.rowcount != len(chunk_dts):
-                    raise ValueError(
-                        "Some selected observations are missing or validated. "
-                        "No bulk changes were saved; reload and check your selection."
-                    )
-                total_updated += cursor.rowcount
-
-            if total_updated == 0:
-                # Nothing matched. Could be wrong station/variable, or datetimes not present.
-                raise ValueError("No matching records found to update in bulk.")
-
-    # Return useful info for debugging/polling responses
-    return {
-        "updated_rows": total_updated,
-        "chunks_touched": len(chunk_map),
-    }
-
-
-# Get data for the QC manual checks
-@shared_task
-def get_qc_data(sql_string, where_parameters, response, station_id):
-    with connection.cursor() as cursor:
-
-        cursor.execute(sql_string, where_parameters)
-        rows = cursor.fetchall()
-
-        for row in rows:
-            obj = {
-                'datetime': row[0],
-                'measured': row[1],
-                'consisted': row[2],
-                'automatic_flag': row[3],
-                'manual_flag': row[4],
-                'station_id': row[5],
-                'variable_id': row[6],
-                'remarks': row[7],
-                'qc_range_quality_flag': row[8],
-                'qc_step_quality_flag': row[9],
-                'qc_persist_quality_flag': row[10],
-                'proposed_value': row[11],
-                'validated_flag': row[12],
-                'validated_remarks': row[13],
-                'is_validated': row[14]
-            }
-
-            response['results'].append(obj)
-
-        response['station_utc_offset'] = get_station_offset_min(station_id)
-
-    return response
-
-
 @shared_task(bind=True)
 def save_monthly_form(self, records_list, first_day, station_id,
                       override_data_on_conflict, utc_offset_minutes):
@@ -6640,6 +6221,43 @@ def get_station_offset_min(station_id):
     return station.utc_offset_minutes
 
 
+# ###########################################################################################################
+# Data Validation helpers
+
+# Get data for the QC manual checks
+@shared_task
+def get_qc_data(sql_string, where_parameters, response, station_id):
+    with connection.cursor() as cursor:
+
+        cursor.execute(sql_string, where_parameters)
+        rows = cursor.fetchall()
+
+        for row in rows:
+            obj = {
+                'measured': row[1],
+                'consisted': row[2],
+                'automatic_flag': row[3],
+                'manual_flag': row[4],
+                'station_id': row[5],
+                'variable_id': row[6],
+                'remarks': row[7],
+                'qc_range_quality_flag': row[8],
+                'qc_step_quality_flag': row[9],
+                'qc_persist_quality_flag': row[10],
+                'proposed_value': row[11],
+                'validated_flag': row[12],
+                'validated_remarks': row[13],
+                'is_validated': row[14], 'is_daily': row[15], 'version': row[16],
+                'datetime': row[0].isoformat(),
+            }
+
+            response['results'].append(obj)
+
+        response['station_utc_offset'] = get_station_offset_min(station_id)
+
+    return response
+
+
 MAX_EXPECTED_QC_INSERT_MISSING_RECORDS = 1000
 
 # qc_validate_fill_missing helper fxn
@@ -6743,6 +6361,112 @@ def fill_missing_data(
     }
 
 
+
+@shared_task
+def save_qc_reviews(station_id, variable_id, rows, single=False, can_validate=False):
+    """One transaction, ordered locks, set-based updates per Timescale chunk."""
+    from collections import defaultdict
+    from wx.models import QualityFlag
+    from psycopg2.extras import execute_values
+
+    _review.check_request(rows, single, can_validate,
+                          set(QualityFlag.objects.values_list("pk", flat=True)))
+    requests = {_review.instant(row["datetime"]): row for row in rows}
+    skipped, saved, summaries = [], [], []
+    keys = ("datetime", "manual_flag", "proposed_value", "remarks",
+            "validated_flag", "consisted", "validated_remarks", "is_validated",
+            "measured", "version")
+    touched = set()
+
+    def skip(dt, reason):
+        skipped.append({"datetime": requests[dt]["datetime"], "reason": reason})
+
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT chunk_schema, chunk_name, range_start, range_end, is_compressed
+            FROM timescaledb_information.chunks
+            WHERE hypertable_name='raw_data' AND hypertable_schema=current_schema()
+              AND range_start <= %s AND range_end > %s
+            ORDER BY range_start, chunk_schema, chunk_name
+        """, (max(requests), min(requests)))
+        chunks = cursor.fetchall()
+        for schema, name, start, end, compressed in chunks:
+            times = sorted(dt for dt in requests if start <= dt < end)
+            if not times:
+                continue
+            if compressed:
+                raise ValueError("Cannot edit compressed history. No changes saved.")
+            table = sql.Identifier(schema, name)
+            cursor.execute(sql.SQL("""
+                SELECT value.datetime, manual_flag, proposed_value, remarks,
+                       validated_flag, consisted, validated_remarks, is_validated,
+                       measured, {version}
+                FROM {table} AS value
+                WHERE station_id=%s AND variable_id=%s AND datetime=ANY(%s::timestamptz[])
+                ORDER BY datetime FOR UPDATE
+            """).format(table=table, version=sql.SQL(_review.VERSION_SQL)),
+                           (station_id, variable_id, times))
+            groups = defaultdict(list)
+            for record in cursor.fetchall():
+                current = dict(zip(keys, record))
+                dt = current["datetime"]
+                touched.add(dt)
+                try:
+                    change = _review.prepare(current, requests[dt], settings.MISSING_VALUE,
+                                             single, can_validate)
+                except ValueError as error:
+                    skip(dt, str(error))
+                    continue
+                fields = tuple(sorted(change))
+                groups[fields].append((station_id, variable_id, dt, *(change[f] for f in fields)))
+                if "is_validated" in change:
+                    summaries.append(dt)
+
+            # Only write requested fields. Explicit casts handle all-null columns.
+            casts = {"manual_flag": "integer", "validated_flag": "integer",
+                     "consisted": "numeric", "proposed_value": "numeric",
+                     "remarks": "text", "validated_remarks": "text", "is_validated": "boolean"}
+            for fields, values in groups.items():
+                identifiers = [sql.Identifier(f) for f in fields]
+                query = sql.SQL("""
+                    UPDATE {table} AS value SET {assign}, updated_at=now()
+                    FROM (VALUES %s) AS incoming(sid,vid,ts,{columns})
+                    WHERE value.station_id=incoming.sid AND value.variable_id=incoming.vid
+                      AND value.datetime=incoming.ts
+                    RETURNING value.datetime, {version}
+                """).format(
+                    table=table, version=sql.SQL(_review.VERSION_SQL),
+                    columns=sql.SQL(",").join(identifiers),
+                    assign=sql.SQL(",").join(sql.SQL("{0}=incoming.{0}").format(i)
+                                              for i in identifiers))
+                template = "(%s,%s,%s::timestamptz," + ",".join("%s::" + casts[f] for f in fields) + ")"
+                for pos in range(0, len(values), 500):
+                    batch = values[pos:pos+500]
+                    execute_values(cursor, query.as_string(cursor.cursor), batch,
+                                   template=template, page_size=500)
+                    results = cursor.fetchall()
+                    if len(results) != len(batch):
+                        raise RuntimeError("Incomplete review update. Transaction cancelled.")
+                    for dt, version in results:
+                        saved.append({"datetime": requests[dt]["datetime"], "version": version})
+        for dt in requests.keys() - touched:
+            skip(dt, "Observation no longer available")
+        if summaries:
+            cursor.execute("""
+                INSERT INTO wx_hourlysummarytask (station_id,datetime,updated_at,created_at)
+                SELECT %s, ts, now(), now() FROM unnest(%s::timestamptz[]) AS times(ts)
+                ON CONFLICT DO NOTHING
+            """, (station_id, summaries))
+            cursor.execute("""
+                INSERT INTO wx_dailysummarytask (station_id,date,updated_at,created_at)
+                SELECT DISTINCT s.id, ((ts AT TIME ZONE 'UTC') +
+                    make_interval(mins => coalesce(s.utc_offset_minutes,0)))::date, now(), now()
+                FROM wx_station s CROSS JOIN unnest(%s::timestamptz[]) AS times(ts)
+                WHERE s.id=%s ON CONFLICT DO NOTHING
+            """, (summaries, station_id))
+    return {"saved": saved, "skipped": skipped, "updated_rows": len(saved)}
+
+# ###########################################################################################################
 
 # -----------------------------------------------------------------------
 # LRGS Ingestion Tasks

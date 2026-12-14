@@ -83,6 +83,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_GET, require_POST
 from tempestas_api import settings
 from wx import serializers, tasks
+from wx import qc_review as _review
 from wx.decoders.hobo import read_file as read_file_hobo
 from wx.decoders.toa5 import read_file as read_file_toa5
 from wx.decoders.weatherlink_json import read_file as read_file_weatherlink_json
@@ -2381,7 +2382,6 @@ class QualityFlagList(viewsets.ReadOnlyModelViewSet):
     queryset = QualityFlag.objects.all().order_by("name")
 
 
-
 # #######################################################################################################################
 # Data validation page
 class QualityControlView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
@@ -2390,9 +2390,9 @@ class QualityControlView(WxPermissionRequiredMixin, LoginRequiredMixin, Template
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
 
-        context['station_list'] = Station.objects.select_related('profile').exclude(is_reference=True)
+        context['MISSING_VALUE'] = settings.MISSING_VALUE
+        context['station_list'] = Station.objects.exclude(is_reference=True)
 
-        context['station_profile_list'] = StationProfile.objects.all()
         context['station_watershed_list'] = Watershed.objects.all()
         context['station_admin_region_list'] = AdministrativeRegion.objects.all()
 
@@ -2406,18 +2406,12 @@ def get_qc_list(request):
         variable_id = request.GET.get('variable_id', None)
         start_date = request.GET.get('start_date', None)
         end_date = request.GET.get('end_date', None)
-        is_automatic_raw = Station.objects.get(id=station_id).is_automatic
+        try:
+            station_id, variable_id = int(station_id), int(variable_id)
+            is_automatic_raw = Station.objects.get(id=station_id).is_automatic
+        except (TypeError, ValueError, Station.DoesNotExist):
+            return JsonResponse({"message": "Invalid station or variable."}, status=400)
 
-        if station_id is None:
-            return JsonResponse(data={"message": "'station_id' parameter cannot be null."}, status=status.HTTP_400_BAD_REQUEST)
-
-        if variable_id is None:
-            return JsonResponse(data={"message": "'variable_id' parameter cannot be null."},
-                         status=status.HTTP_400_BAD_REQUEST)
-        
-        # ------------------------------------------------------------------
-        # Validate is_automatic flag (controls allowed date range)
-        # ------------------------------------------------------------------
         # Normalize input (e.g. "True", "FALSE" -> "true"/"false")
         is_automatic = str(is_automatic_raw).lower()
 
@@ -2515,7 +2509,7 @@ def get_qc_list(request):
                             ,value.proposed_value
                             ,value.validated_flag
                             ,value.validated_remarks
-                            ,value.is_validated
+                            ,value.is_validated, value.is_daily, """ + _review.VERSION_SQL + """
                         FROM raw_data as value
                         WHERE value.station_id=%s
                         AND value.variable_id=%s
@@ -2544,191 +2538,40 @@ def get_qc_list(request):
     return JsonResponse({'message': 'Only the GET method is allowed.'}, status=status.HTTP_400_BAD_REQUEST)
 
 
+def _submit_qc(request, single):
+    if request.method != "PATCH":
+        return JsonResponse({"message": "PATCH required."}, status=405)
+    if not has_any_feature_permission(request, "quality-control:write"):
+        return JsonResponse({"message": "Write permission required."}, status=403)
+    allowed = bool(has_any_group_access(request, "5,7"))
+    try:
+        sid = int(request.GET["station_id"])
+        vid = int(request.GET["variable_id"])
+        if sid <= 0 or vid < 0:
+            raise ValueError("Invalid station or variable.")
+        body = json.loads(request.body)
+        if not isinstance(body, dict) or set(body) != {"rows"}:
+            raise ValueError("Expected review rows. Reload the validation page.")
+        rows = body["rows"]
+        _review.check_request(rows, single, allowed, set(QualityFlag.objects.values_list("pk", flat=True)))
+    except PermissionError as error:
+        return JsonResponse({"message": str(error)}, status=403)
+    except (TypeError, KeyError, OverflowError):
+        return JsonResponse({"message": "Invalid observation request."}, status=400)
+    except ValueError as error:
+        return JsonResponse({"message": str(error)}, status=400)
+    task = tasks.save_qc_reviews.delay(sid, vid, rows, single=single, can_validate=allowed)
+    return JsonResponse({"task_id": task.id})
+
+
 @wx_mapped_permission_required
 def update_qc_list(request):
-    if request.method == "PATCH":
-
-        can_write = bool(has_any_feature_permission(request, "quality-control:write"))
-        if not can_write:
-            return JsonResponse(
-                {"message": "You do not have permission to save quality-control changes."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        # Compute this on the server; never read it from the request body.
-        can_validate = bool(
-            can_write and has_any_group_access(request, "5,7")
-        )
-
-        station_id = request.GET.get("station_id")
-        variable_id = request.GET.get("variable_id")
-        req_datetime = request.GET.get("datetime")
-
-        if station_id is None:
-            return JsonResponse({"message": "'station_id' parameter cannot be null."},
-                                status=status.HTTP_400_BAD_REQUEST)
-        if variable_id is None:
-            return JsonResponse({"message": "'variable_id' parameter cannot be null."},
-                                status=status.HTTP_400_BAD_REQUEST)
-        if req_datetime is None:
-            return JsonResponse({"message": "'datetime' parameter cannot be null."},
-                                status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            station_id = int(station_id)
-            variable_id = int(variable_id)
-
-            # variable id is < 0 and not <= because precipitation has an id of 0
-            if station_id <= 0 or variable_id < 0:
-                return JsonResponse(
-                    {"message": "Station Id and Variable Id must be positive integers."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # expecting the a UTC datetime value
-            req_datetime = datetime.datetime.strptime(req_datetime, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
-        except ValueError:
-            return JsonResponse({"message": "Invalid parameter type."},
-                                status=status.HTTP_400_BAD_REQUEST)
-
-        # BODY JSON
-        try:
-            body = json.loads(request.body.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return JsonResponse(
-                {"message": "Invalid JSON body."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        if not isinstance(body, dict):
-            return JsonResponse(
-                {"message": "The request body must be a JSON object."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+    return _submit_qc(request, single=True)
 
 
-        validation_fields = tasks.QC_VALIDATION_FIELDS.intersection(body)
-        if validation_fields and not can_validate:
-            return JsonResponse(
-                {"message": "You do not have permission to change validation fields."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        if set(body) - tasks.ALLOWED_UPDATE_FIELDS:
-            return JsonResponse(
-                {"message": "Unsupported QC update fields."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        
-        set_parts = []
-        params = []
-
-        updates = {}
-
-        # catch ValueError & TypeError rather than only ValueError for the "manual_flag", "validated_flag", "proposed_value", "consisted" feilds
-        for field in ("manual_flag", "validated_flag", "proposed_value", "consisted"):
-            if field in body and isinstance(body[field], bool):
-                return JsonResponse(
-                    {"message": f"{field} cannot be a boolean."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        # manual flag, proposed value & remarks options
-        if "manual_flag" in body:
-            try:
-                updates["manual_flag"] = parse_int_value(body["manual_flag"])
-            except ValueError:
-                return JsonResponse({"message": "Wrong manual flag value type."},
-                                    status=status.HTTP_400_BAD_REQUEST)
-
-        if "proposed_value" in body:
-            try:
-                updates["proposed_value"] = parse_float_value(body["proposed_value"])
-            except ValueError:
-                return JsonResponse({"message": "Wrong proposed value value type. Please enter a float value."},
-                                    status=status.HTTP_400_BAD_REQUEST)
-
-        if "remarks" in body:
-            updates["remarks"] = body["remarks"]
-
-        # validation options:
-        if "validated_flag" in body:
-            try:
-                updates["validated_flag"] = parse_int_value(body["validated_flag"])
-            except ValueError:
-                return JsonResponse({"message": "Wrong validated flag value type."},
-                                    status=status.HTTP_400_BAD_REQUEST)
-
-        if "consisted" in body:
-            try:
-                updates["consisted"] = parse_float_value(body["consisted"])
-            except ValueError:
-                return JsonResponse({"message": "Wrong validated value (consisted) value type. Please enter a float value."},
-                                    status=status.HTTP_400_BAD_REQUEST)
-
-        if "validated_remarks" in body:
-            updates["validated_remarks"] = body["validated_remarks"]
-
-        if "is_validated" in body:
-            if type(body["is_validated"]) is not bool:
-                return JsonResponse(
-                    {"message": "is_validated must be true or false."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            updates["is_validated"] = body["is_validated"]
-
-
-        if "validated_flag" in updates:
-            flag = updates["validated_flag"]
-            if flag is not None and (
-                type(flag) is not int or flag not in tasks.QC_VALIDATED_FLAG_IDS
-            ):
-                return JsonResponse(
-                    {"message": "Validated Flag must be Not Checked, Good, or Missing."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        for field in ("proposed_value", "consisted"):
-            if field in updates and updates[field] is not None:
-                if not math.isfinite(updates[field]):
-                    return JsonResponse(
-                        {"message": f"{field} must be a finite number."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-
-        for field in ("remarks", "validated_remarks"):
-            if field in updates and updates[field] is not None:
-                if not isinstance(updates[field], str) or len(updates[field]) > 120:
-                    return JsonResponse(
-                        {"message": f"{field} must be text of at most 120 characters."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-                    
-        # Single view, after parsing manual_flag and before enqueueing:
-        flag = updates.get("manual_flag")
-        if flag is not None and not QualityFlag.objects.filter(pk=flag).exists():
-            return JsonResponse(
-                {"message": "Invalid manual flag."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # updates must be populated
-        if not updates:
-            return JsonResponse({"message": "Send at least one QC field to update."},
-                                status=status.HTTP_400_BAD_REQUEST)
-
-        task = tasks.qc_validation_save.delay(
-            station_id=station_id,
-            variable_id=variable_id,
-            req_datetime=req_datetime.strftime("%Y-%m-%dT%H:%M:%SZ"),
-            updates=updates,
-            can_validate=can_validate,
-        )
-
-        return JsonResponse({"task_id": task.id})
-
-    return JsonResponse({'message': 'Only the PATCH method is allowed.'}, status=status.HTTP_400_BAD_REQUEST)
+@wx_mapped_permission_required
+def qc_validate_bulk(request):
+    return _submit_qc(request, single=False)
 
 
 @api_view(['GET'])
@@ -2762,7 +2605,7 @@ def get_qc_description(request):
     try:
         station_id = int(station_id)
         variable_id = int(variable_id)
-        utc_dt = datetime.datetime.fromisoformat(date_value)
+        utc_dt = datetime.datetime.fromisoformat(date_value.replace("Z", "+00:00"))
     except ValueError:
         return JsonResponse(
             {"message": "Invalid station_id, variable_id, or datetime format."},
@@ -2896,125 +2739,6 @@ def qc_validate_fill_missing(request):
         status=status.HTTP_200_OK,
     )
 
-
-@wx_mapped_permission_required
-def qc_validate_bulk(request):
-    if request.method != "PATCH":
-        return JsonResponse({"message": "Only the PATCH method is allowed."},
-                            status=status.HTTP_400_BAD_REQUEST)
-
-    can_write = bool(has_any_feature_permission(request, "quality-control:write"))
-    if not can_write:
-        return JsonResponse(
-            {"message": "You do not have permission to save quality-control changes."},
-            status=status.HTTP_403_FORBIDDEN,
-        )
-
-    # get station and variable ids and check them
-    station_id = request.GET.get("station_id")
-    variable_id = request.GET.get("variable_id")
-
-    if station_id is None:
-        return JsonResponse({"message": "'Station Id' parameter cannot be null."},
-                            status=status.HTTP_400_BAD_REQUEST)
-    if variable_id is None:
-        return JsonResponse({"message": "'Variable Id' parameter cannot be null."},
-                            status=status.HTTP_400_BAD_REQUEST)
-
-    try:
-        station_id = int(station_id)
-        variable_id = int(variable_id)
-
-        if station_id <= 0 or variable_id < 0:
-            return JsonResponse(
-                {"message": "Station Id and Variable Id must be positive integers."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-    except ValueError:
-        return JsonResponse({"message": "Invalid Station Id or Variable Id."},
-                            status=status.HTTP_400_BAD_REQUEST)
-
-    # Body JSON
-    try:
-        body = json.loads(request.body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return JsonResponse(
-            {"message": "Invalid JSON body."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if not isinstance(body, dict):
-        return JsonResponse(
-            {"message": "The request body must be a JSON object."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-
-    if tasks.QC_VALIDATION_FIELDS.intersection(body):
-        return JsonResponse(
-            {"message": "Validation fields cannot be changed through Bulk Update."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if set(body) - {"manual_flag", "remarks", "datetime_list"}:
-        return JsonResponse(
-            {"message": "Unsupported bulk update fields."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    manual_flag = body.get("manual_flag")
-    remarks = body.get("remarks", "")
-    datetime_list = body.get("datetime_list")
-
-    if manual_flag is None:
-        return JsonResponse({"message": "'Manual Flag' cannot be null."},
-                            status=status.HTTP_400_BAD_REQUEST)
-                            
-    if datetime_list is None or not isinstance(datetime_list, list) or len(datetime_list) == 0:
-        return JsonResponse({"message": "'Datetime List' must be a non-empty list."},
-                            status=status.HTTP_400_BAD_REQUEST)
-
-    if type(manual_flag) is not int:
-        return JsonResponse(
-            {"message": "manual_flag must be an integer."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if not QualityFlag.objects.filter(pk=manual_flag).exists():
-        return JsonResponse(
-            {"message": "Invalid manual flag."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if not isinstance(remarks, str) or len(remarks) > 120:
-        return JsonResponse(
-            {"message": "Remarks must be text of at most 120 characters."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    req_datetime_list = []
-
-    # Normalize/validate datetimes
-    for dt_str in datetime_list:
-        try:
-            dt = datetime.datetime.strptime(dt_str, "%Y-%m-%dT%H:%M:%SZ").replace(
-                tzinfo=datetime.timezone.utc
-            )
-            # send ISO Z back to Celery (string, not datetime)
-            req_datetime_list.append(dt.strftime("%Y-%m-%dT%H:%M:%SZ"))
-        except Exception:
-            return JsonResponse({"message": f"Invalid datetime format: {dt_str}"},
-                                status=status.HTTP_400_BAD_REQUEST)
-
-    task = tasks.qc_manual_checks_bulk.delay(
-        station_id=station_id,
-        variable_id=variable_id,
-        manual_flag=manual_flag,
-        remarks=remarks,
-        datetime_list=req_datetime_list,
-    )
-
-    return JsonResponse({"task_id": task.id}, status=status.HTTP_200_OK)
 
 # #######################################################################################################################
 
@@ -5565,7 +5289,7 @@ def query_stationsmonintoring_chart(station_id, variable_id, data_type, time_typ
             'series': [
                 {
                     'name': 'Validated',
-                    'color': '#1976D2',
+                    'color': '#9C27B0',
                     'data': [row[1] for row in results],
                 },
                 {
