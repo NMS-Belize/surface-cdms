@@ -1209,7 +1209,7 @@
         isCurrentSuperuser: {{ request.user.is_superuser|yesno:"true,false" }},
         // User Management Delete is distinct from Write, including for groups.
         canDeleteGroups: {% if request|has_any_feature_permission:"user-management:delete" %}true{% else %}false{% endif %},
-        protectedGroupIds: [5, 7, 8],
+        protectedGroupIds: [7, 8],
 
         // The two tabs share the group list but keep independent editor state.
         activeTab: 0,
