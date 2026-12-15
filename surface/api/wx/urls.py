@@ -75,13 +75,13 @@ urlpatterns = [
     
 
     # System Management Page
-    path('wx/system/managemet/', views.SystemManagementView.as_view(), name='system-management'),
-    path('wx/system/managemet/spatial/files/', views.UploadOrDeleteSpatialFilesView.as_view(), name='upload-document'),
-    path('wx/system/managemet/spatial/files/download/<str:key>/', views.DownloadSpatialFilesView.as_view(), name='download-document'),
-    path("wx/system/managemet/organization-logo/", views.OrganizationLogoDetailsView.as_view(),name="organization_logo_details",),
-    path("wx/system/managemet/organization-logo/update/", views.UploadOrDeleteOrganizationLogoView.as_view(),name="upload_or_delete_organization_logo",),
-    path("wx/system/managemet/organization-logo/download/<str:key>/", views.DownloadOrganizationLogoView.as_view(), name="download_organization_logo",),
-    path('wx/system/managemet/synop-order/update/', views.SaveSynopOrderView.as_view(), name='save_synop_order'),
+    path('wx/system/management/', views.SystemManagementView.as_view(), name='system-management'),
+    path('wx/system/management/spatial/files/', views.UploadOrDeleteSpatialFilesView.as_view(), name='upload-document'),
+    path('wx/system/management/spatial/files/download/<str:key>/', views.DownloadSpatialFilesView.as_view(), name='download-document'),
+    path("wx/system/management/organization-logo/", views.OrganizationLogoDetailsView.as_view(),name="organization_logo_details",),
+    path("wx/system/management/organization-logo/update/", views.UploadOrDeleteOrganizationLogoView.as_view(),name="upload_or_delete_organization_logo",),
+    path("wx/system/management/organization-logo/download/<str:key>/", views.DownloadOrganizationLogoView.as_view(), name="download_organization_logo",),
+    path('wx/system/management/synop-order/update/', views.SaveSynopOrderView.as_view(), name='save_synop_order'),
 
     path('wx/backup/tasks/', backup_man_views.backup_tasks, name='backup-tasks-api'), # GET list / POST create
     path('wx/backup/tasks/preview/', backup_man_views.backup_preview, name='backup-task-preview-api'), # GET friendly next-run preview, based on settings.TIMEZONE_NAME

@@ -136,7 +136,7 @@
                   <v-btn
                     v-if="logo.hasFile"
                     small
-                    :href="`/wx/system/managemet/organization-logo/download/${logo.key}/`"
+                    :href="`/wx/system/management/organization-logo/download/${logo.key}/`"
                     target="_blank"
                     rel="noopener"
                     outlined
@@ -203,7 +203,7 @@
                 </div>
                 <div class="cfg-asset-preview" :class="{ 'cfg-asset-preview-empty': !opt.hasFile }">
                   <img v-if="opt.hasFile && opt.key === 'shape'"
-                       :src="`/wx/system/managemet/spatial/files/download/${opt.key}/?v=${encodeURIComponent(opt.uploadDate || '')}`"
+                       :src="`/wx/system/management/spatial/files/download/${opt.key}/?v=${encodeURIComponent(opt.uploadDate || '')}`"
                        :alt="opt.label + ' preview'" />
                   <div v-else class="cfg-asset-placeholder">
                     <v-icon size="30">[[ opt.hasFile ? 'mdi-file-code-outline' : 'mdi-cloud-upload-outline' ]]</v-icon>
@@ -241,7 +241,7 @@
                   {% if request|has_any_feature_permission:"system-management:write" %}
                   <v-btn
                     v-if="opt.hasFile"
-                    :href="`/wx/system/managemet/spatial/files/download/${opt.key}/`"
+                    :href="`/wx/system/management/spatial/files/download/${opt.key}/`"
                     target="_blank"
                     rel="noopener"
                     outlined
@@ -880,7 +880,7 @@
           options: initialOptions,
           uploading: {},
           deleting: {},
-          uploadUrl: "/wx/system/managemet/spatial/files/",
+          uploadUrl: "/wx/system/management/spatial/files/",
           deleteModalVisible: false,
           deleteTarget: null,
           deleteTargetIdx: null,
@@ -899,7 +899,7 @@
           synopSaving: false,
           synopDraggedId: null,
           synopDragOverId: null,
-          synopSaveUrl: "/wx/system/managemet/synop-order/update/",
+          synopSaveUrl: "/wx/system/management/synop-order/update/",
           // Logo control
           logo: {
             key: "organization_logo",
@@ -914,7 +914,7 @@
           logoDeleting: false,
           logoLoading: true,
           logoLoadError: false,
-          uploadUrlOrg: "/wx/system/managemet/organization-logo/update/",
+          uploadUrlOrg: "/wx/system/management/organization-logo/update/",
           // file control
           MAX_FILE_SIZE: 15 * 1024 * 1024, // 15 MB in bytes
           EXT_WHITELIST: { shape: ".png", default: ".geojson" },
@@ -1385,7 +1385,7 @@
         getOrganizationLogoDetails() {
           this.logoLoading = true;
           this.logoLoadError = false;
-          axios.get('/wx/system/managemet/organization-logo/')
+          axios.get('/wx/system/management/organization-logo/')
           .then(response => {
             this.logo = response.data;
           })
@@ -1543,7 +1543,7 @@
               opt.hasFile = true;
               opt.filename = data.filename || file.name;
               opt.uploadDate = data.uploadDate || new Date().toLocaleString();
-              opt.downloadUrl = `/wx/system/managemet/download/${opt.key}/`;
+              opt.downloadUrl = `/wx/system/management/download/${opt.key}/`;
               this.showAlert(`${opt.label} uploaded successfully.`, 'success');
             } else {
               this.showAlert(data.message || 'Upload failed', 'error');
