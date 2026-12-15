@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Maintenance Report Preview</title>
 
-  <link href="https://cdn.jsdelivr.net/npm/vuetify@3.7.3/dist/vuetify.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/vuetify@2.7.2/dist/vuetify.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/@mdi/font/css/materialdesignicons.min.css" rel="stylesheet" />
-  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.12/dist/vue.global.prod.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/vuetify@3.7.3/dist/vuetify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuetify@2.7.2/dist/vuetify.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
@@ -31,14 +31,25 @@
       box-sizing: border-box;
     }
 
+    [v-cloak] { display: none; }
+
+    /* Draw the gradient just once. Repeating it on nested containers causes a
+       visible seam because each element computes its own gradient height. */
     #app {
       background: linear-gradient(0deg, rgba(0, 123, 255, 0.25) 0%, rgba(255, 193, 7, 0.34) 100%), white !important;
       min-height: 100vh;
+      padding: 0;
+    }
+
+    /* Keep breathing room above and below the preview without restarting the gradient.
+       Vuetify 2 gives .v-application and its wrapper their own backgrounds. */
+    #app .accent_bg.v-application {
+      background: transparent !important;
       padding: 24px 0;
     }
 
-    .accent_bg {
-      background: linear-gradient(0deg, rgba(0, 123, 255, 0.25) 0%, rgba(255, 193, 7, 0.34) 100%), white !important;
+    #app .accent_bg .v-application--wrap {
+      background: transparent !important;
     }
 
     #download-area {
@@ -49,40 +60,90 @@
       background: #ffffff;
       box-shadow: 0 10px 35px rgba(15, 76, 129, 0.12);
       overflow: hidden;
-      border-radius: 10px;
+      border-radius: 20px; /* A4 sheets have square corners in print and PDF. */
     }
 
+    /* Technical-document header: readable at A4 width and more space-efficient. */
     .report-header {
-      border-bottom: 3px solid var(--report-primary);
-      padding-bottom: 14px;
-      margin-bottom: 22px;
+      border-bottom: 2px solid var(--report-primary);
+      padding-bottom: 15px;
+      margin-bottom: 18px;
       page-break-inside: avoid;
       break-inside: avoid;
     }
 
+    .report-header-main {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .report-brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+
     .report-logo {
       display: block;
-      max-width: 92px;
-      max-height: 92px;
+      flex: none;
+      width: 72px;
+      max-height: 76px;
       object-fit: contain;
-      margin: 0 auto 8px;
+    }
+
+    .report-brand-text { min-width: 0; }
+    .report-eyebrow {
+      display: block;
+      color: var(--report-primary);
+      font-weight: 800;
+      font-size: 9px;
+      letter-spacing: .12em;
+      margin-bottom: 6px;
     }
 
     .report-title {
-      font-size: 30px;
-      line-height: 1.15;
-      font-weight: 800;
-      letter-spacing: 0.02em;
       color: var(--report-primary-dark);
+      font-size: 22px;
+      line-height: 1.16;
+      font-weight: 800;
       margin: 0;
+      letter-spacing: -.02em;
     }
 
     .report-subtitle {
-      font-size: 20px;
-      line-height: 1.2;
+      margin-top: 7px;
+      color: #495767;
+      font-size: 13px;
+      line-height: 1.3;
       font-weight: 700;
-      color: var(--report-text);
-      margin-top: 8px;
+    }
+
+    .report-header-meta {
+      width: 136px;
+      flex: none;
+      border-left: 1px solid var(--report-border);
+      padding-left: 15px;
+    }
+
+    .report-meta-item + .report-meta-item { margin-top: 12px; }
+    .report-meta-item span {
+      display: block;
+      color: #788391;
+      font-size: 9px;
+      letter-spacing: .055em;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .report-meta-item strong {
+      display: block;
+      color: #243244;
+      font-size: 12px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
     }
 
     .section-block {
@@ -95,19 +156,23 @@
     }
 
     .section-title {
-      background: linear-gradient(90deg, var(--report-primary) 0%, #1c639f 100%);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: var(--report-primary);
       color: #fff;
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 800;
-      letter-spacing: 0.08em;
+      letter-spacing: .055em;
       text-transform: uppercase;
-      padding: 12px 16px;
+      padding: 11px 15px;
     }
+    .section-title .mdi { font-size: 17px; font-weight: 400; opacity: .9; }
 
     .info-row {
       margin: 0 !important;
       border-bottom: 1px solid var(--report-border);
-      min-height: 44px;
+      min-height: 40px;
       page-break-inside: avoid;
       break-inside: avoid;
     }
@@ -122,27 +187,51 @@
 
     .label-col,
     .value-col {
-      padding-top: 12px !important;
-      padding-bottom: 12px !important;
+      padding-top: 9px !important;
+      padding-bottom: 9px !important;
     }
 
     .label-col {
-      background: rgba(15, 76, 129, 0.04);
+      background: #f6f8fa;
       font-weight: 700;
-      color: var(--report-primary-dark);
-      font-size: 13px;
+      color: #627184;
+      font-size: 11px;
     }
 
     .value-col {
-      font-size: 13px;
+      font-size: 12px;
+      font-weight: 600;
       color: var(--report-text);
       word-break: break-word;
       overflow-wrap: break-word;
     }
 
-    .full-width-note {
-      line-height: 1.6;
+    /* Give narrative fields an entire line rather than a narrow 3:9 grid.
+       Keep .info-row and .full-width-note for the PDF pagination algorithm. */
+    .note-row { display: block !important; }
+    .note-row > .label-col,
+    .note-row > .value-col {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      flex: 0 0 100%;
     }
+    .note-row > .label-col {
+      padding: 9px 14px !important;
+      background: #f4f7fa;
+      color: #3d536b;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .035em;
+    }
+    .note-row > .value-col {
+      padding: 13px 14px !important;
+      min-height: 45px;
+      font-size: 12px;
+      font-weight: 400;
+    }
+    .full-width-note { line-height: 1.65; }
+    .full-width-note p:last-child { margin-bottom: 0; }
 
     .contact-box {
       padding: 16px;
@@ -164,60 +253,58 @@
     }
 
     .equipment-card-title {
-      background: linear-gradient(90deg, #edf4fb 0%, #e2edf8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      background: #f1f5f9;
       color: var(--report-primary-dark);
-      font-size: 18px;
-      font-weight: 800;
-      padding: 12px 16px;
+      padding: 12px 15px;
       border-bottom: 1px solid var(--report-border);
     }
+    .equipment-card-identity {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .equipment-card-identity strong { font-size: 15px; line-height: 1.25; }
+    .equipment-card-identity span { color: #69798a; font-size: 11px; }
+    .equipment-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: none;
+      border: 1px solid;
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 10px;
+      line-height: 1.2;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+    .equipment-status .mdi { font-size: 13px; }
+    .equipment-status-good { background: #eaf7ef; border-color: #b8e4c6; color: #226a40; }
+    .equipment-status-warning { background: #fff6e7; border-color: #eed59f; color: #855a13; }
+    .equipment-status-bad { background: #fff0ee; border-color: #ecc2bc; color: #a5362b; }
+    .equipment-status-unknown { background: #f0f2f5; border-color: #d9dee5; color: #5e6875; }
 
     .equipment-subtitle {
       background: var(--report-soft);
       color: var(--report-primary-dark);
-      font-size: 12px;
+      font-size: 10px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      padding: 10px 16px;
+      padding: 9px 15px;
       border-bottom: 1px solid var(--report-border);
     }
 
     .equipment-content {
-      padding: 14px 16px;
-      font-size: 13px;
+      padding: 12px 15px;
+      font-size: 12px;
       line-height: 1.6;
-    }
-
-    .classification-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 2px 0;
-    }
-
-    .classification-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
-      border: 1px solid var(--report-border);
-      border-radius: 10px;
-      background: #fbfcfe;
-    }
-
-    .classification-item.active {
-      border-color: var(--report-primary);
-      background: rgba(15, 76, 129, 0.08);
-      font-weight: 700;
-    }
-
-    .classification-item input[type="radio"] {
-      width: 18px;
-      height: 18px;
-      margin: 0;
-      accent-color: var(--report-primary);
-      flex-shrink: 0;
     }
 
 .action-row {
@@ -238,6 +325,46 @@
       height: 6px;
     }
 
+
+    /* Export sheets are composed as independent A4 pages before rendering.
+       Staging stays offscreen, but NOT display:none (html2canvas needs layout). */
+    .pdf-staging {
+      position: absolute;
+      left: -12000px;
+      top: 0;
+      width: 210mm;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .pdf-sheet {
+      position: relative;
+      width: 210mm;
+      height: 297mm;
+      background: #fff;
+      padding: 14mm 12mm 16mm;
+      overflow: hidden;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    .pdf-sheet-body { height: 100%; overflow: visible; }
+    .pdf-sheet-body > .section-block:first-child { margin-top: 0; }
+    .pdf-sheet .section-block { margin-top: 12px; }
+    .pdf-sheet .equipment-card { margin: 10px 10px 12px; }
+    .pdf-sheet .report-header { margin-bottom: 15px; }
+    .pdf-running-header {
+      color: #617184;
+      border-bottom: 1px solid #d7dee7;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .045em;
+      padding-bottom: 7px;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    .pdf-continued { font-weight: 500; font-size: 11px; letter-spacing: 0; text-transform: none; opacity: .88; }
+    .pdf-flow-section, .pdf-flow-card { break-inside: auto; }
+    .pdf-equipment-group { break-inside: avoid; }
+
     @page {
       size: A4;
       margin: 0;
@@ -250,6 +377,11 @@
         background: #fff !important;
         padding: 0 !important;
         margin: 0 !important;
+      }
+
+      #app .accent_bg.v-application {
+        background: transparent !important;
+        padding: 0 !important;
       }
 
       #download-area {
@@ -277,18 +409,40 @@
 </head>
 <body>
   <main>
-    <div id="app">
+    <div id="app" v-cloak>
       <v-app class="accent_bg">
         <div id="download-area">
-          <div class="report-header text-center">
-            <img class="report-logo" src="{% static 'images/org_logo.png' %}?v={{ org_logo_mtime|default:'1' }}" alt="Logo">
-            <div class="report-title text-uppercase">Manual Weather Station Maintenance Report</div>
-            <div class="report-subtitle text-uppercase">{{ station_information.station_name }}</div>
+          <!-- Compact document header: keep the real logo and all existing report metadata. -->
+          <div class="report-header">
+            <div class="report-header-main">
+              <div class="report-brand">
+                <img
+                  class="report-logo"
+                  src="{% static 'images/org_logo.png' %}?v={{ org_logo_mtime|default:'1' }}"
+                  alt="Organization logo"
+                >
+                <div class="report-brand-text">
+                  <span class="report-eyebrow">SURFACE · STATION MAINTENANCE</span>
+                  <div class="report-title">Manual Weather Station<br>Maintenance Report</div>
+                  <div class="report-subtitle">{{ station_information.station_name }}</div>
+                </div>
+              </div>
+              <div class="report-header-meta">
+                <div class="report-meta-item">
+                  <span>REPORT NUMBER</span>
+                  <strong>{{ visit_summary_information.report_number }}</strong>
+                </div>
+                <div class="report-meta-item">
+                  <span>DATE OF VISIT</span>
+                  <strong>{{ visit_summary_information.date_of_visit }}</strong>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- Visit summary information -->
           <div class="section-block">
-            <div class="section-title">Visit Summary Information</div>
+            <div class="section-title"><i class="mdi mdi-clipboard-text-outline" aria-hidden="true"></i><span>Visit Summary Information</span></div>
 
             <v-row class="info-row">
               <v-col cols="3" class="label-col">Report #</v-col>
@@ -318,25 +472,28 @@
               <v-col cols="3" class="value-col">{{ visit_summary_information.type_of_visit }}</v-col>
             </v-row>
 
-            <v-row class="info-row">
-              <v-col cols="3" class="label-col">Description of Station Upon Arrival</v-col>
-              <v-col cols="9" class="value-col full-width-note">{{ visit_summary_information.station_on_arrival_conditions | safe }}</v-col>
+            <!-- Full-width narrative row; remains compatible with the PDF row splitting logic. -->
+            <v-row class="info-row note-row">
+              <v-col cols="12" class="label-col">Description of Station Upon Arrival</v-col>
+              <v-col cols="12" class="value-col full-width-note">{{ visit_summary_information.station_on_arrival_conditions | safe }}</v-col>
             </v-row>
 
-            <v-row class="info-row">
-              <v-col cols="3" class="label-col">Summary of Work Done at Station</v-col>
-              <v-col cols="9" class="value-col full-width-note">{{ visit_summary_information.current_visit_summary | safe }}</v-col>
+            <!-- Full-width narrative row; remains compatible with the PDF row splitting logic. -->
+            <v-row class="info-row note-row">
+              <v-col cols="12" class="label-col">Summary of Work Done at Station</v-col>
+              <v-col cols="12" class="value-col full-width-note">{{ visit_summary_information.current_visit_summary | safe }}</v-col>
             </v-row>
 
-            <v-row class="info-row">
-              <v-col cols="3" class="label-col">Work To Be Done On Next Visit</v-col>
-              <v-col cols="9" class="value-col full-width-note">{{ visit_summary_information.next_visit_summary | safe }}</v-col>
+            <!-- Full-width narrative row; remains compatible with the PDF row splitting logic. -->
+            <v-row class="info-row note-row">
+              <v-col cols="12" class="label-col">Work To Be Done On Next Visit</v-col>
+              <v-col cols="12" class="value-col full-width-note">{{ visit_summary_information.next_visit_summary | safe }}</v-col>
             </v-row>
           </div>
 
           <!-- Station Information -->
           <div class="section-block">
-            <div class="section-title">Station Information</div>
+            <div class="section-title"><i class="mdi mdi-map-marker-outline" aria-hidden="true"></i><span>Station Information</span></div>
 
             <v-row class="info-row">
               <v-col cols="3" class="label-col">Station Name</v-col>
@@ -397,17 +554,45 @@
 
           <!-- Contact Information -->
           <div class="section-block">
-            <div class="section-title">Contact Information</div>
+            <div class="section-title"><i class="mdi mdi-card-account-phone-outline" aria-hidden="true"></i><span>Contact Information</span></div>
             <div class="contact-box">{{ contact_information | safe }}</div>
           </div>
 
           <!-- Equipment Record -->
           <div class="section-block">
-            <div class="section-title">Equipment Record</div>
+            <div class="section-title"><i class="mdi mdi-wrench-outline" aria-hidden="true"></i><span>Equipment Record</span></div>
 
             <div v-for="equipment_record in {{ equipment_records }}" class="equipment-card">
-              <!-- <div class="equipment-card-title text-center">[[ equipment_record.name ]]</div> -->
-              <div class="equipment-card-title text-center">[[ equipment_record.type ]] - [[ equipment_record.manufacturer ]]</div>
+              <!-- Instrument identity and current condition are visible at a glance. -->
+              <div class="equipment-card-title">
+                <div class="equipment-card-identity">
+                  <strong>[[ equipment_record.type || 'Equipment' ]]</strong>
+                  <span v-if="equipment_record.manufacturer">[[ equipment_record.manufacturer ]]</span>
+                </div>
+                <span
+                  class="equipment-status"
+                  :class="{
+                    'equipment-status-good': equipment_record.component_classification === 'F',
+                    'equipment-status-warning': equipment_record.component_classification === 'P',
+                    'equipment-status-bad': equipment_record.component_classification === 'N',
+                    'equipment-status-unknown': !['F', 'P', 'N'].includes(equipment_record.component_classification)
+                  }"
+                >
+                  <i
+                    class="mdi"
+                    :class="{
+                      'mdi-check-circle-outline': equipment_record.component_classification === 'F',
+                      'mdi-alert-circle-outline': equipment_record.component_classification === 'P',
+                      'mdi-close-circle-outline': equipment_record.component_classification === 'N',
+                      'mdi-help-circle-outline': !['F', 'P', 'N'].includes(equipment_record.component_classification)
+                    }"
+                    aria-hidden="true"
+                  ></i>
+                  [[ equipment_record.component_classification === 'F' ? 'Fully Functional' :
+                     equipment_record.component_classification === 'P' ? 'Partially Functional' :
+                     equipment_record.component_classification === 'N' ? 'Not Functional' : 'Not Classified' ]]
+                </span>
+              </div>
 
               <!-- Equipment information -->
               <v-row class="info-row">
@@ -424,31 +609,8 @@
                 <v-col cols="3" class="value-col">[[ equipment_record.manufacturer ]]</v-col>
               </v-row>
 
-              <!-- <v-row class="info-row">
-                <v-col cols="3" class="label-col">Serial Number</v-col>
-                <v-col cols="3" class="value-col">[[ equipment_record.serial ]]</v-col>
-                <v-col cols="3" class="label-col">Model</v-col>
-                <v-col cols="3" class="value-col">[[ equipment_record.model ]]</v-col>
-              </v-row> -->
-        
-              <!-- Component classification -->
-              <div class="equipment-subtitle">Component Classification</div>
-              <div class="equipment-content">
-                <div class="classification-list">
-                  <div class="classification-item" :class="{ active: equipment_record.component_classification === 'F' }">
-                    <input type="radio" disabled :checked="equipment_record.component_classification === 'F'">
-                    <span>Fully Functional</span>
-                  </div>
-                  <div class="classification-item" :class="{ active: equipment_record.component_classification === 'P' }">
-                    <input type="radio" disabled :checked="equipment_record.component_classification === 'P'">
-                    <span>Partially Functional</span>
-                  </div>
-                  <div class="classification-item" :class="{ active: equipment_record.component_classification === 'N' }">
-                    <input type="radio" disabled :checked="equipment_record.component_classification === 'N'">
-                    <span>Not Functional</span>
-                  </div>
-                </div>
-              </div>
+              <!-- The classification badge in the card header replaces three
+                   disabled radio controls in this read-only PDF preview. -->
 
               <!-- Component Condition -->
               <div class="equipment-subtitle">Component Condition</div>
@@ -466,11 +628,12 @@
 
         <!-- Action Buttons -->
         <div class="action-row">
-          <v-btn color="error" size="large" :href="updateMaintenanceReport()">
+          <v-btn color="error" large depressed class="mr-2" :href="updateMaintenanceReport()">
             Close Preview
           </v-btn>
 
-          <v-btn color="primary" size="large" @click="downloadPDF" append-icon="mdi-download">
+          <v-btn color="primary" large depressed :loading="generatingPDF" :disabled="generatingPDF" @click="downloadPDF">
+            <v-icon left>mdi-download</v-icon>
             Download PDF
           </v-btn>
         </div>
@@ -480,18 +643,18 @@
   </main>
 
   <script>
-    const { createApp } = Vue;
-    const { createVuetify } = Vuetify;
     const { jsPDF } = window.jspdf;
 
-    const vuetify = createVuetify();
-
-    const app = createApp({
+    // Vue 2 / Vuetify 2 are the standard SURFACE frontend versions.
+    new Vue({
+      el: "#app",
+      vuetify: new Vuetify(),
       data() {
         return {
           maintenance_report_id: "{{ visit_summary_information.report_number }}",
           maintenance_report_status: "{{ visit_summary_information.maintenance_report_status }}",
           source: "{{ source }}",
+          generatingPDF: false,
         };
       },
       methods: {
@@ -502,82 +665,337 @@
         },
 
         async downloadPDF() {
-          const element = document.getElementById("download-area");
-          const filename = `Maintenance_Report_${this.maintenance_report_id}.pdf`;
+          if (this.generatingPDF) return;
+          this.generatingPDF = true;
 
-          const pdf = new jsPDF({
-            orientation: "portrait",
-            unit: "mm",
-            format: "a4",
-          });
+          let staging = null;
+          try {
+            const source = document.getElementById('download-area');
+            const filename = `Maintenance_Report_${this.maintenance_report_id}.pdf`;
 
-          const canvas = await html2canvas(element, {
-            scale: 2,
-            useCORS: true,
-            backgroundColor: "#ffffff",
-            logging: false,
-          });
+            await this.$nextTick();
+            if (document.fonts && document.fonts.ready) await document.fonts.ready;
+            await Promise.all(Array.from(source.querySelectorAll('img')).map(img => {
+              if (img.complete) return Promise.resolve();
+              return new Promise(resolve => {
+                img.addEventListener('load', resolve, { once: true });
+                img.addEventListener('error', resolve, { once: true });
+              });
+            }));
 
-          const imgWidthPx = canvas.width;
-          const imgHeightPx = canvas.height;
+            // Compose genuine A4 sheets in the DOM BEFORE capturing them.
+            // This avoids the harsh image crops and inconsistent top margins of
+            // the former whole-report html2canvas approach.
+            staging = document.createElement('div');
+            staging.className = 'pdf-staging';
+            source.parentElement.appendChild(staging);
+            const pages = [];
+            let currentPage = null;
+            let body = null;
 
-          const pdfWidthMm = 210;
-          const pdfHeightMm = 297;
+            const newPage = () => {
+              const sheet = document.createElement('div');
+              sheet.className = 'pdf-sheet';
+              const pageBody = document.createElement('div');
+              pageBody.className = 'pdf-sheet-body';
+              // No running footer: leave the lower page margin completely clear.
+              sheet.appendChild(pageBody);
+              staging.appendChild(sheet);
+              pages.push({ sheet, pageBody });
+              currentPage = sheet;
+              body = pageBody;
+              return pageBody;
+            };
 
-          const imgHeightMm = (imgHeightPx * pdfWidthMm) / imgWidthPx;
+            // scrollHeight is checked on the actual fixed-height page body.
+            // No estimated pixel/mm conversions and no bitmap slicing.
+            const fits = () => body.scrollHeight <= body.clientHeight + 2;
+            const appendTest = (parent, node) => {
+              parent.appendChild(node);
+              if (fits()) return true;
+              node.remove();
+              return false;
+            };
+            const clone = node => node.cloneNode(true);
+            const contentNodes = node => Array.from(node.children);
 
-          if (imgHeightMm <= pdfHeightMm) {
-            const imgData = canvas.toDataURL("image/png");
-            pdf.addImage(imgData, "PNG", 0, 0, pdfWidthMm, imgHeightMm);
-            pdf.save(filename);
-            return;
-          }
+            // Include a subdued running header from page two onward.
+            const startContinuation = () => {
+              newPage();
+              const header = document.createElement('div');
+              header.className = 'pdf-running-header';
+              header.textContent = 'MAINTENANCE REPORT  /  ' +
+                (source.querySelector('.report-subtitle')?.textContent || '').trim();
+              body.appendChild(header);
+            };
 
-          const pageHeightPx = Math.floor((pdfHeightMm * imgWidthPx) / pdfWidthMm);
-          let renderedHeightPx = 0;
-          let pageIndex = 0;
+            const sectionShell = (original, continued) => {
+              const section = document.createElement('div');
+              section.className = 'section-block pdf-flow-section';
+              const heading = clone(original.querySelector(':scope > .section-title'));
+              if (continued) {
+                const suffix = document.createElement('span');
+                suffix.className = 'pdf-continued';
+                suffix.textContent = ' (continued)';
+                heading.appendChild(suffix);
+              }
+              section.appendChild(heading);
+              return section;
+            };
 
-          while (renderedHeightPx < imgHeightPx) {
-            const pageCanvas = document.createElement("canvas");
-            pageCanvas.width = imgWidthPx;
-            pageCanvas.height = Math.min(pageHeightPx, imgHeightPx - renderedHeightPx);
+            // Rebuild one section at a time, and repeat its heading on
+            // continuation sheets. Each child is tested at its actual height.
+            let activeSection = null;
+            let activeOriginal = null;
+            const openSection = (original, continued) => {
+              let section = sectionShell(original, continued);
+              body.appendChild(section);
+              activeSection = section;
+              activeOriginal = original;
+              return section;
+            };
+            const nextSectionPage = () => {
+              startContinuation();
+              return openSection(activeOriginal, true);
+            };
 
-            const pageCtx = pageCanvas.getContext("2d");
-            pageCtx.fillStyle = "#ffffff";
-            pageCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+            // Append a row or other indivisible item, moving it intact to the
+            // next page as needed. Oversized items are handled separately.
+            const addSectionItem = item => {
+              const node = clone(item);
+              if (appendTest(activeSection, node)) return true;
+              if (activeSection.children.length === 1) {
+                // Avoid leaving a lone heading at the foot of the previous page.
+                activeSection.remove();
+                startContinuation();
+                openSection(activeOriginal, true);
+              } else {
+                nextSectionPage();
+              }
+              return appendTest(activeSection, clone(item));
+            };
 
-            pageCtx.drawImage(
-              canvas,
-              0,
-              renderedHeightPx,
-              imgWidthPx,
-              pageCanvas.height,
-              0,
-              0,
-              imgWidthPx,
-              pageCanvas.height
-            );
+            // When a note is longer than a full page, divide its rich-text
+            // value into complete paragraphs or word-wrapped lines. The label
+            // is repeated as '(continued)' on subsequent pieces.
+            const addLongRow = row => {
+              const value = row.querySelector('.full-width-note');
+              if (!value) {
+                // Ordinary metadata rows cannot usually exceed an A4 page.
+                addSectionItem(row);
+                return;
+              }
+              const makeRow = () => {
+                const result = clone(row);
+                const dest = result.querySelector('.full-width-note');
+                dest.replaceChildren();
+                dest.setAttribute('data-pdf-rich', '');
+                return result;
+              };
+              // Build tokens and greedily expand a single row on each page.
+              const items = Array.from(value.childNodes).filter(n =>
+                n.nodeType !== Node.TEXT_NODE || n.textContent.trim());
+              const chunks = [];
+              items.forEach(n => {
+                const text = n.textContent || '';
+                const words = text.trim().split(/\s+/).filter(Boolean);
+                if (!words.length) return;
+                // Preserve small paragraphs; break very large ones into short
+                // word groups so a small remainder doesn't become a huge gap.
+                for (let i = 0; i < words.length; i += 22) {
+                  const part = document.createElement('span');
+                  part.textContent = words.slice(i, i + 22).join(' ') + ' ';
+                  // Preserve paragraph separation only after the last token.
+                  if (i + 22 >= words.length && n.nodeType !== Node.TEXT_NODE &&
+                      /^(P|DIV|LI)$/i.test(n.nodeName)) {
+                    part.appendChild(document.createElement('br'));
+                  }
+                  chunks.push(part);
+                }
+              });
+              if (!chunks.length) { addSectionItem(row); return; }
+              let rowNode = makeRow();
+              const appendRow = () => activeSection.appendChild(rowNode);
+              appendRow();
+              let destination = rowNode.querySelector('[data-pdf-rich]');
+              let chunkCount = 0;
+              chunks.forEach(chunk => {
+                const piece = clone(chunk);
+                destination.appendChild(piece);
+                if (fits()) { chunkCount++; return; }
+                piece.remove();
+                if (!chunkCount) {
+                  rowNode.remove();
+                  nextSectionPage();
+                } else {
+                  nextSectionPage();
+                }
+                rowNode = makeRow();
+                const label = rowNode.querySelector('.label-col');
+                if (label) label.textContent = label.textContent.trim() + ' (continued)';
+                appendRow();
+                destination = rowNode.querySelector('[data-pdf-rich]');
+                destination.appendChild(clone(chunk));
+                chunkCount = 1;
+              });
+            };
 
-            const pageImgData = pageCanvas.toDataURL("image/png");
-            const pageHeightMm = (pageCanvas.height * pdfWidthMm) / imgWidthPx;
+            // Equipment cards contain atomic title/metadata rows and paired
+            // subtitles + contents. Repeat the card identity on later pages.
+            const addEquipment = card => {
+              if (addSectionItem(card)) return;
+              // The whole card exceeds one page. Rebuild it in coherent chunks.
+              let cardShell = null;
+              const makeCardShell = continued => {
+                cardShell = document.createElement('div');
+                cardShell.className = 'equipment-card pdf-flow-card';
+                const heading = clone(card.querySelector('.equipment-card-title'));
+                if (continued) heading.textContent += ' (continued)';
+                cardShell.appendChild(heading);
+                activeSection.appendChild(cardShell);
+              };
+              const advanceCard = () => {
+                nextSectionPage();
+                makeCardShell(true);
+              };
+              makeCardShell(false);
+              const elements = contentNodes(card).filter(n => !n.classList.contains('equipment-card-title'));
+              for (let index = 0; index < elements.length; index++) {
+                const child = elements[index];
+                // A subtitle belongs with the content that immediately follows.
+                if (child.classList.contains('equipment-subtitle') && elements[index + 1]) {
+                  const group = document.createElement('div');
+                  group.className = 'pdf-equipment-group';
+                  group.appendChild(clone(child));
+                  group.appendChild(clone(elements[++index]));
+                  if (appendTest(cardShell, group)) continue;
+                  if (cardShell.children.length > 1) advanceCard();
+                  if (appendTest(cardShell, clone(group))) continue;
+                  // Large condition notes are broken into chunks, but the
+                  // subtitle is repeated so no content loses its context.
+                  const title = group.firstElementChild;
+                  const originalContent = group.lastElementChild;
+                  const rich = originalContent.querySelector('[v-html]') || originalContent.firstElementChild || originalContent;
+                  const words = (rich.textContent || '').trim().split(/\s+/).filter(Boolean);
+                  let indexWord = 0;
+                  while (indexWord < words.length) {
+                    const textSection = document.createElement('div');
+                    textSection.className = 'pdf-equipment-group';
+                    const sub = clone(title);
+                    if (indexWord) sub.textContent += ' (continued)';
+                    textSection.appendChild(sub);
+                    const content = clone(originalContent);
+                    const target = content.firstElementChild || content;
+                    target.replaceChildren();
+                    textSection.appendChild(content);
+                    if (!appendTest(cardShell, textSection)) {
+                      advanceCard();
+                      cardShell.appendChild(textSection);
+                    }
+                    // Use word batches, testing against actual page height.
+                    let count = 0;
+                    while (indexWord < words.length) {
+                      const snippet = document.createTextNode(words[indexWord] + ' ');
+                      target.appendChild(snippet);
+                      if (!fits()) { snippet.remove(); break; }
+                      count++; indexWord++;
+                    }
+                    if (!count) {
+                      // Defensive progress for pathological oversized content.
+                      target.appendChild(document.createTextNode(words[indexWord++] + ' '));
+                    }
+                  }
+                } else {
+                  if (appendTest(cardShell, clone(child))) continue;
+                  advanceCard();
+                  appendTest(cardShell, clone(child));
+                }
+              }
+            };
 
-            if (pageIndex > 0) {
-              pdf.addPage();
+            newPage();
+            const header = source.querySelector(':scope > .report-header');
+            if (header) body.appendChild(clone(header));
+
+            for (const original of source.querySelectorAll(':scope > .section-block')) {
+              activeOriginal = original;
+              // Keep a short entire section together where it fits.
+              const entire = clone(original);
+              if (appendTest(body, entire)) continue;
+              const shell = openSection(original, false);
+              if (!fits()) {
+                shell.remove();
+                startContinuation();
+                openSection(original, false);
+              }
+              const items = contentNodes(original).filter(n => !n.classList.contains('section-title'));
+              for (const item of items) {
+                if (item.classList.contains('equipment-card')) {
+                  addEquipment(item);
+                } else if (item.classList.contains('info-row')) {
+                  if (!addSectionItem(item)) addLongRow(item);
+                } else if (item.classList.contains('contact-box')) {
+                  if (!addSectionItem(item)) {
+                    // Contact information can be longer than a page; split
+                    // on word boundaries without cutting off letters.
+                    const words = item.textContent.trim().split(/\s+/).filter(Boolean);
+                    let i = 0;
+                    while (i < words.length) {
+                      const contact = clone(item);
+                      contact.replaceChildren();
+                      activeSection.appendChild(contact);
+                      let added = 0;
+                      while (i < words.length) {
+                        const word = document.createTextNode(words[i] + ' ');
+                        contact.appendChild(word);
+                        if (!fits()) { word.remove(); break; }
+                        added++; i++;
+                      }
+                      if (!added) {
+                        contact.remove();
+                        nextSectionPage();
+                      } else if (i < words.length) {
+                        nextSectionPage();
+                      }
+                    }
+                  }
+                } else {
+                  addSectionItem(item);
+                }
+              }
             }
 
-            pdf.addImage(pageImgData, "PNG", 0, 0, pdfWidthMm, pageHeightMm);
+            // Remove empty continuation pages; do not add text or page numbers
+            // to the bottom margin, where they could overlap report content.
+            const usedPages = pages.filter(page =>
+              page.pageBody.querySelector('.section-block, .report-header'));
+            pages.filter(page => !usedPages.includes(page)).forEach(page => page.sheet.remove());
 
-            renderedHeightPx += pageHeightPx;
-            pageIndex += 1;
+            const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            for (let i = 0; i < usedPages.length; i++) {
+              const canvas = await html2canvas(usedPages[i].sheet, {
+                scale: 1.6,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+              });
+              if (i > 0) pdf.addPage();
+              pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
+            }
+            pdf.save(filename);
+          } catch (error) {
+            console.error('Maintenance Report PDF generation failed:', error);
+            alert('Unable to generate the PDF. Please try again.');
+          } finally {
+            if (staging) staging.remove();
+            this.generatingPDF = false;
           }
-
-          pdf.save(filename);
         },
       },
       delimiters: ["[[", "]]"],
     });
 
-    app.use(vuetify).mount("#app");
+    // Vue 2 mounts immediately through el; no Vue 3 app.use()/mount() API.
   </script>
 </body>
 </html>

@@ -14,7 +14,7 @@ def index(request):
         surface_form = InstallTypeForm(request.POST)
         if surface_form.is_valid():
             surface_form.save()
-            return redirect(reverse('configure_surface')) # Redirect to surfacae configuration site after saving
+            return redirect(reverse('configure_surface')) # Redirect to surface configuration site after saving
     else:
         surface_form = InstallTypeForm()
 

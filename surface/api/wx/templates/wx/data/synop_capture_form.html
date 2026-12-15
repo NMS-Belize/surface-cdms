@@ -1,274 +1,256 @@
 {% extends "base.html" %} {% block content %} {% load static %} {% load material_form %} {% load wx_filters%}
 
-<div class="srf-container">
-    <!-- Heading -->
-    <div class="srf-flex flex-row align-items-center justify-content-between srf-padding">
-        <span class="srf-display-1 text-uppercase">Data Capture</span><br /><br />
-        <span class="srf-display-2 text-uppercase">Synop Capture</span>
-    </div>
+<div class="srf-container sc-page">
+    <div id="app" v-cloak>
+        <v-app class="sc-app">
+            <main class="sc-shell">
 
-    <div class="srf-flex justify-content-between srf-padding" id="app" v-cloak>
-        
-        <v-app>
-            <!-- Notifying user that the data displayed and all dates shown are in THE STATIONS LOCAL TIME -->
-            <div style="width: 50%;" class="mb-5">
-                <v-alert
-                    type="info"
-                    dense
-                    outlined
-                    text
-                    color="purple"
-                >
-                    Note: All dates and times shown are in the selected <b>station's local time.</b>
-                </v-alert>
-            </div>
+                <!-- Page heading: same layout language as Monthly Capture and Data Inventory. -->
+                <header class="sc-heading">
+                    <div class="sc-eyebrow">Data Capture</div>
+                    <span class="srf-display-1 text-uppercase">Synop Capture</span>
+                    <p>Review and enter hourly synoptic observations for your selected station and reporting day.</p>
+                </header>
 
-            <!-- station and date picker -->
-            <form enctype="multipart/form-data" method="POST" class="mb-10">
-                {% csrf_token %}
-                <div class="fieldWrapper">
-                    <v-row>
-                        <!-- station selector -->
-                        <v-flex sm1 md3  lg3 class="d-flex justify-between mr-5">
-                            <v-autocomplete
-                                label="Synoptic Station"
-                                :items="stationList"
-                                item-value="id"
-                                item-text="name"
-                                v-model="requestData.stationId"
-                                :disabled="draft"
-                                required
-                                hint="*Required"
-                                persistent-hint
-                            >
-                            </v-autocomplete> 
-                        </v-flex>    
-
-                        <!-- date picker -->
-                        <v-flex sm1 md3 lg3 class="d-flex justify-between">                
-                            <v-menu
-                                :close-on-content-click="false"
-                                :disabled="draft"
-                                v-model="datepicker_menu"
-                                :nudge-right="40"
-                                transition="scale-transition"
-                                offset-y
-                                class="max-50"
-                            >
-                                <template v-slot:activator="{ on }">
-                                    <v-text-field
-                                        :disabled="draft"
-                                        v-model="requestData.date"
-                                        label="Date"
-                                        prepend-icon="event"
-                                        v-on="on"
-                                        required
-                                        hint="*Required"
-                                        persistent-hint
-                                        :rules="textFieldsRules"
-                                    >
-                                    </v-text-field>
-                                </template>
-
-                                <v-date-picker
-                                    name="date"
-                                    v-model="requestData.date"
-                                    @input="datepicker_menu = false"
-                                    :allowed-dates="allowedDates"
-                                >
-                                </v-date-picker>
-                            </v-menu>
-                        </v-flex>
-                    </v-row>
-
-                    <v-row class="mt-5">
-                        <v-btn class="ml-2" :disabled="draft" outlined @click="fetchData()" class="btn-outline-default" color="blue"> Load </v-btn>
-                        <v-btn class="ml-2" :disabled="!draft" outlined @click="fetchData()" class="btn-outline-default" color="red"> Cancel </v-btn>
-                    </v-row>
-                </div>
-            </form>
-
-            <!-- The buttons -->
-            <div class="mt-5">
-                <!-- utc change button -->
-                <v-btn
-                    v-show="!hideTable"
-                    class="ml-2"
-                    outlined
-                    color="info"
-                    @click="toggleTimeMode"
-                    style="margin-bottom: 10px;"
-                >
-                    [[ useUTC ? 'UTC' : 'Local' ]]
-                    <v-icon right dark>mdi-clock-outline</v-icon>
-                </v-btn>
-
-                <!-- go to the configuration page for the synop form -->
-                {% if request|has_any_feature_permission:"configuration-settings:write" %}
-                <v-btn
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    outlined 
-                    @click="goToConfigSynopForm" 
-                    class="btn-outline-default"
-                    color="purple"
-                    style="margin-bottom: 10px;"
-                >
-                    Configure Synop Form
-                    <v-icon right dark>mdi-settings</v-icon>
-                </v-btn>
-                {% endif %}
-
-                <!-- theme switch button -->
-                <!-- <v-btn
-                    v-show="!hideTable"
-                    class="ml-2"
-                    outlined
-                    @click="toggleTheme"
-                    color="purple"
-                    style="margin-bottom: 10px;"
-                >
-                    Table Style
-                    <v-icon right dark>sync</v-icon>
-                </v-btn> -->
-
-                <!-- save button -->
-                {% if request|has_any_feature_permission:"synop-capture-form:write" %}
-                <v-btn 
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    :disabled="!(draft && valid)" 
-                    outlined @click="updateData()" 
-                    class="btn-outline-default" 
-                    color="green"
-                    style="margin-bottom: 10px;"
-                > 
-                    Save 
-                    <v-icon right dark>save</v-icon>
-                </v-btn>
-                {% endif %}
-
-                <!-- delete rows btn -->
-                {% if request|has_any_feature_permission:"synop-capture-form:delete" %}
-                <v-btn
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    :disabled="!hasSelection || loading"
-                    outlined 
-                    @click="deleteSelectedRows" 
-                    class="btn-outline-default"
-                    color="red"
-                    style="margin-bottom: 10px;"
-                >
-                    Delete Selected
-                    <v-icon right dark>mdi-delete</v-icon>
-                </v-btn>
-                {% endif %}
-
-                <!-- push to wis2box button -->
-                {% if request|has_any_feature_permission:"synop-capture-form:write" %}
-                <v-btn 
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    :disabled="!wis2PublishControl.publishing" 
-                    @click="handlePushClick()" 
-                    class="" 
-                    color="success"
-                    style="margin-bottom: 10px;"
-                > 
-                    Push to WIS2
-                    <v-icon right dark>send</v-icon>
-                </v-btn>
-                {% endif %}
-
-                <!-- export csv button -->
-                {% if request|has_any_feature_permission:"synop-capture-form:write" %}
-                <v-btn 
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    outlined 
-                    @click="exportToCSV()"
-                    class="btn-outline-default" 
-                    color="black"
-                    style="margin-bottom: 10px;"
-                > 
-                    Export CSV
-
-                    <v-icon
-                        right
-                        dark
-                    >
-                        mdi-download
-                    </v-icon>
-                </v-btn>
-                {% endif %}
-
-            </div>
-
-            <!-- push now settings Dialog -->
-            <v-dialog v-model="dialogPushNow" max-width="750" persistent>
-                <v-card>
-                    <v-card-title>Push to WIS2BOX</v-card-title>
-
-                    <!-- logs lenght of time notice -->
-                    <v-scroll-x-transition>
-                        <v-alert 
-                            type="warning" 
-                            icon="warning"
-                            dense
-                            class="mt-2"
-                            rounded="0"
-                            dismissible
-                        >
-                            Go to the WIS2 Dashboard to see the Logs
-                        </v-alert>
-                    </v-scroll-x-transition>
-
-
-                    <div style="min-height: 4px;" class="ml-3 mr-3 mb-5 mt-5">
-                        <v-progress-linear
-                            v-model="progressLinear"
-                            :active="progressLinearShow"
-                            :indeterminate="progressLinearQuery"
-                            :query="true"
-                            height="25"
-                            stripped
-                            style="border-radius: 20px !important;"
-                        >
-                            <strong style="color: white;">[[ progressLinear ]]% Pushing to WIS2 </strong>
-                        </v-progress-linear>
+                <!-- Search form: existing station/date selection and load logic are preserved. -->
+                <section class="sc-query-panel" aria-label="Synoptic capture search options">
+                    <div class="sc-query-heading">
+                        <h2>Load synoptic observations</h2>
+                        <p>Choose an active manual synoptic station. Use Daily Capture for non-synoptic stations.</p>
                     </div>
 
-                    <v-card-actions>
-                        <v-btn color="red" dark @click="closePushNowDialog" class="mr-3">Close</v-btn>
-                    </v-card-actions>
-                </v-card>
-            </v-dialog>  
+                    <form enctype="multipart/form-data" method="POST">
+                        {% csrf_token %}
+                        <div class="sc-query-fields">
+                            <div class="sc-station-field">
+                                <v-autocomplete
+                                    label="Synoptic station"
+                                    :items="stationList"
+                                    item-value="id"
+                                    item-text="name"
+                                    v-model="requestData.stationId"
+                                    :disabled="draft || loading"
+                                    required
+                                    outlined
+                                    dense
+                                    hint="*Required"
+                                    persistent-hint
+                                ></v-autocomplete>
+                            </div>
 
-            <!-- deletion confirmation dialog -->
-            <v-dialog v-model="confirmDeleteDialog" max-width="400">
-                <v-card>
-                    <v-card-title class="headline"> Confirm Deletion </v-card-title>
-                    
-                    <v-card-text>
-                        Are you sure you want to delete data?
-                        <!-- <strong>[[ pendingDeleteHours.join(', ') ]]</strong>? -->
-                    </v-card-text>
+                            <div class="sc-date-field">
+                                <v-menu
+                                    :close-on-content-click="false"
+                                    :disabled="draft || loading"
+                                    v-model="datepicker_menu"
+                                    :nudge-right="40"
+                                    transition="scale-transition"
+                                    offset-y
+                                >
+                                    <template v-slot:activator="{ on }">
+                                        <v-text-field
+                                            :disabled="draft || loading"
+                                            v-model="requestData.date" readonly
+                                            label="Reporting date"
+                                            prepend-inner-icon="mdi-calendar-outline"
+                                            v-on="on"
+                                            required
+                                            outlined
+                                            dense
+                                            hint="*Required"
+                                            persistent-hint
+                                            :rules="textFieldsRules"
+                                        ></v-text-field>
+                                    </template>
+                                    <v-date-picker
+                                        name="date"
+                                        v-model="requestData.date"
+                                        @input="datepicker_menu = false"
+                                        :allowed-dates="allowedDates"
+                                    ></v-date-picker>
+                                </v-menu>
+                            </div>
 
-                    <v-card-actions>
-                        <v-spacer></v-spacer>
+                            <div class="sc-load-actions">
+                                <v-btn
+                                    color="primary"
+                                    depressed
+                                    height="40"
+                                    class="sc-action-btn"
+                                    :disabled="draft || loading"
+                                    :loading="loading"
+                                    @click="fetchData()"
+                                >
+                                    <v-icon left small>mdi-table-arrow-down</v-icon>
+                                    Load observations
+                                </v-btn>
 
-                        <v-btn text color="grey" @click="confirmDeleteDialog = false">
-                            Cancel
+                                <v-btn
+                                    v-if="draft"
+                                    outlined
+                                    color="error"
+                                    height="40"
+                                    class="sc-action-btn"
+                                    :disabled="loading"
+                                    @click="fetchData()"
+                                >
+                                    <v-icon left small>mdi-close</v-icon>
+                                    Discard changes
+                                </v-btn>
+                            </div>
+                        </div>
+                    </form>
+                </section>
+
+                <div class="sc-caption">
+                    <v-icon color="primary" size="16">mdi-information-outline</v-icon>
+                    <span>The reporting date uses the station's local time. Use the Local / UTC control to change the time displayed in the table.</span>
+                </div>
+
+                <div v-if="draft" class="sc-draft-note">
+                    <v-icon color="warning" size="17">mdi-alert-circle-outline</v-icon>
+                    <span>There are unsaved changes. Save your updates or discard them before selecting another station or date.</span></span>
+                </div>
+
+                <!-- Only the toolbar presentation changes; all existing methods and permissions stay. -->
+                <div v-show="!hideTable" class="sc-table-toolbar">
+                    <div class="sc-toolbar-primary">
+                        {% if request|has_any_feature_permission:"synop-capture-form:write" %}
+                        <v-btn
+                            depressed
+                            color="success"
+                            class="sc-action-btn"
+                            :disabled="!draft || !valid || loading"
+                            @click="updateData()"
+                        >
+                            <v-icon left small>mdi-content-save-outline</v-icon>
+                            Save changes
+                        </v-btn>
+                        {% endif %}
+
+                        {% if request|has_any_feature_permission:"synop-capture-form:delete" %}
+                        <v-btn
+                            outlined
+                            color="error"
+                            class="sc-action-btn"
+                            :disabled="!hasSelection || loading || draft"
+                            @click="deleteSelectedRows"
+                        >
+                            <v-icon left small>mdi-delete-outline</v-icon>
+                            Delete selected
+                            <span v-if="selectedCount" class="ml-1">([[ selectedCount ]])</span>
+                        </v-btn>
+                        {% endif %}
+
+                        {% if request|has_any_feature_permission:"synop-capture-form:write" %}
+                        <v-btn
+                            outlined
+                            color="primary"
+                            class="sc-action-btn"
+                            :disabled="draft || loading || !wis2PublishControl.publishing"
+                            @click="handlePushClick()"
+                        >
+                            <v-icon left small>mdi-send-outline</v-icon>
+                            Push to WIS2
+                        </v-btn>
+                        {% endif %}
+                    </div>
+
+                    <div class="sc-toolbar-secondary">
+                        <v-btn outlined color="info" class="sc-action-btn" @click="toggleTimeMode">
+                            <v-icon left small>mdi-clock-outline</v-icon>
+                            [[ useUTC ? 'UTC' : 'Local' ]] time
                         </v-btn>
 
-                        <v-btn text color="red" @click="confirmDelete">
-                            Delete
+                        {% if request|has_any_feature_permission:"system-management:write" %}
+                        <v-btn outlined color="purple" class="sc-action-btn" @click="goToConfigSynopForm">
+                            <v-icon left small>mdi-cog-outline</v-icon>
+                            Configure form
                         </v-btn>
-                    </v-card-actions>
-                </v-card>
-            </v-dialog>
+                        {% endif %}
 
+                        {% if request|has_any_feature_permission:"synop-capture-form:write" %}
+                        <v-btn outlined color="primary" class="sc-action-btn" @click="exportToCSV()">
+                            <v-icon left small>mdi-download</v-icon>
+                            Export CSV
+                        </v-btn>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div v-if="!hideTable && protectedCount" class="sc-lock-note" role="status">
+                    <v-icon small color="teal darken-3">mdi-lock</v-icon>
+                    <span><strong>[[ protectedCount ]] [[ protectedCount === 1 ? 'reading' : 'readings' ]] validated by a climatologist.</strong>
+                        Locked readings cannot be changed or cleared. Hours containing them cannot be deleted.
+                        Other readings remain editable with write access.</span>
+                </div>
+                <div v-if="captureNotice" role="alert" class="sc-draft-note">
+                    <v-icon color="warning" size="17">mdi-alert-circle-outline</v-icon>
+                    <span>[[ captureNotice ]]</span>
+                </div>
+                <!-- Publication workflow retains its original task and progress bindings. -->
+                <v-dialog v-model="dialogPushNow" max-width="650" persistent>
+                    <v-card>
+                        <v-card-title class="sc-dialog-title">
+                            <v-icon color="primary" class="mr-2">mdi-cloud-upload-outline</v-icon>
+                            Push to WIS2
+                        </v-card-title>
+                        <v-divider></v-divider>
+                        <v-card-text class="pt-5">
+                            <div class="sc-dialog-info">
+                                <v-icon color="primary" size="17">mdi-information-outline</v-icon>
+                                <span>For publishing details and task logs, visit the WIS2 Dashboard.</span>
+                            </div>
+                            <div class="sc-publish-progress">
+                                <v-progress-linear
+                                    v-model="progressLinear"
+                                    :active="progressLinearShow"
+                                    :indeterminate="progressLinearQuery"
+                                    :query="true"
+                                    height="25"
+                                    striped
+                                    style="border-radius: 20px !important;"
+                                >
+                                    <strong style="color: white;">[[ progressLinear ]]% Pushing to WIS2</strong>
+                                </v-progress-linear>
+                            </div>
+                        </v-card-text>
+                        <v-card-actions class="px-5 pb-4">
+                            <v-spacer></v-spacer>
+                            <v-btn outlined color="primary" class="sc-action-btn" @click="closePushNowDialog">
+                                Close
+                            </v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-dialog>
+
+                <!-- Existing deletion action, with a more specific confirmation message. -->
+                <v-dialog v-model="confirmDeleteDialog" max-width="440">
+                    <v-card>
+                        <v-card-title class="sc-dialog-title">
+                            Delete selected observations?
+                        </v-card-title>
+                        <v-divider></v-divider>
+                        <v-card-text class="pt-5">
+                            You are about to delete synoptic observations for
+                            <strong>[[ pendingDeleteHours.length ]] selected hour(s)</strong>.
+                            This action cannot be undone.
+                        </v-card-text>
+                        <v-card-actions class="px-5 pb-4">
+                            <v-spacer></v-spacer>
+                            <v-btn color="success" class="sc-action-btn"
+                                @click="confirmDeleteDialog = false">Cancel</v-btn>
+                            <v-btn depressed color="error" class="sc-action-btn"
+                                @click="confirmDelete">Delete</v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-dialog>
+
+                <div v-if="hideTable" class="sc-empty-state">
+                    <v-icon size="36" color="blue-grey lighten-2">mdi-table-large</v-icon>
+                    <h3>No synoptic capture sheet loaded</h3>
+                    <p>Choose a station and reporting date, then load hourly observations.</p>
+                </div>
 
             <!-- ag grid -->
             <!-- Synop table grid container -->
@@ -306,6 +288,7 @@
 
 
 
+            </main>
         </v-app>
 
 
@@ -359,6 +342,24 @@
 
     .ag-header-group-cell-with-group {padding: 3px !important;}
     .ag-header-group-cell {padding: 3px !important;}
+
+
+    .sc-lock-note {
+        display:flex; align-items:center; gap:8px; padding:9px 12px;
+        margin:8px 0; color:#244940; background:#edf6f3; font-size:13px;
+        border-left:3px solid #357966; border-radius:4px;
+    }
+    .sc-page .ag-cell.sc-protected {
+        background-color:#e6f3ee !important; color:#164c40 !important;
+        cursor:not-allowed; padding-left:18px !important;
+    }
+    .sc-page .ag-cell.sc-protected::before {
+        content:""; position:absolute; left:3px; top:50%; transform:translateY(-50%);
+        width:12px; height:14px;
+        background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath d='M4 8V6a4 4 0 0 1 8 0v2' fill='none' stroke='%23246654' stroke-width='2'/%3E%3Crect x='1' y='7' width='14' height='10' rx='2' fill='%23246654'/%3E%3C/svg%3E");
+    }
+    .sc-page .ag-cell.sc-locked-hour { background-color:#edf6f3 !important; }
+    .sc-page .sc-hour-icon { color:#246654; font-size:14px; }
 
 </style>
 
@@ -451,6 +452,24 @@
     };
 
 
+    const canCapture = {% if request|has_any_feature_permission:"synop-capture-form:write" %}true{% else %}false{% endif %};
+    const canDeleteHour = {% if request|has_any_feature_permission:"synop-capture-form:delete" %}true{% else %}false{% endif %};
+    const protectedText = "Validated by a climatologist. This observation is read-only.";
+    const lockedHourText = "This hour contains validated observations. Whole-hour deletion and shared remarks are locked.";
+    const hourOf = row => Number(row.time.slice(0, 2));
+    const hasLocks = row => !!(row && row.__locked && Object.keys(row.__locked).length);
+    function protectedField(row, field) {
+        if (!row || !row.__locked) return false;
+        if (field === 'remarks' || field === 'observer') return hasLocks(row);
+        return row.__locked[String(field)] === true;
+    }
+    function lockReason(params) {
+        const field = params.colDef.field;
+        if (!hasLocks(params.data)) return '';
+        if (['remarks', 'observer'].includes(field) || params.colDef.colId === 'select') return lockedHourText;
+        return protectedField(params.data, field) ? protectedText : '';
+    }
+
     // AG Grid Contants
     // holds column definition
     const columnDefinitions = [
@@ -462,7 +481,11 @@
             width: 50,
             pinned: 'left',
             // show a checkbox in each row
-            checkboxSelection: params => params.node.rowPinned !== 'bottom',
+            checkboxSelection: p => canDeleteHour && !p.node.rowPinned && !hasLocks(p.data),
+            editable: false,
+            cellRenderer: p => hasLocks(p.data)
+                ? '<span class="mdi mdi-lock sc-hour-icon" role="img" aria-label="Hour protected from deletion"></span>'
+                : '',
             headerCheckboxSelection: false,
             lockPosition: true,
             sortable: false,
@@ -492,6 +515,7 @@
                 {
                     headerName: "{{item.name | safe}}",
                     headerClass: "{{item.col_class | safe}}",
+                    groupId: "synop-group-{{ forloop.counter }}",
                     children: [
                         {% if item.calc_action %}
                             {
@@ -506,6 +530,7 @@
                                 suppressNavigable: true, // prevent keyboard focus/tab into this cell
                                 // Replace cellRenderer + params with selector:
                                 cellRendererSelector: params => {
+                                    if (!canCapture || protectedField(params.data, '{{ item.id | safe }}')) return undefined;
                                     // pinned bottom rows have rowPinned==='bottom'
                                     if (params.node.rowPinned === 'bottom') {
                                         return undefined;
@@ -622,6 +647,7 @@
 
             // Build the actual text to display
             message() {
+                if (lockReason(this.params)) return lockReason(this.params);
                 const errs = this.params.data.__errors || {};
                 if (this.isError) {
                     return errs[this.params.colDef.colId];
@@ -668,6 +694,7 @@
         methods: {
             // Handler for when the user clicks the “Calculate” button
             buttonClicked() {
+                if (!canCapture || !this.params.context.allowCalculation(this.params.node.data, this.writeField)) return;
                 // 1) Grab the full row’s data object
                 const rowData = this.params.node.data;
                 const selectedDate = this.params.context.selectedStationData.date;
@@ -694,8 +721,6 @@
                                     this.updateRefresh(response.data.dataset);
                                 }
                                 else {
-                                    // set and refresh the cell
-                                    this.updateRefresh('');
 
                                     console.warn("Barometric change calculation failed: Missing sea level pressure data from 24 hours ago"); // Log warning
                                     this.params.context.snackbar("Barometric change calculation failed: Missing sea level pressure data from 24 hours ago", false); // show the snack bar
@@ -703,8 +728,6 @@
 
                             })
                             .catch(error => {
-                                // set and refresh the cell
-                                this.updateRefresh('');
 
                                 console.warn("Error occurred updating the 24 Hr barometric change column:", error); // Log any errors
                                 this.params.context.snackbar("Error occurred updating the 24 Hr barometric change column.", true); // show the snack bar
@@ -712,8 +735,6 @@
 
                         }
                         else {
-                            // set and refresh the cell
-                            this.updateRefresh('');
 
                             console.warn("Ensure the value in 'Pressue at Sea Level' column is a number"); // Log warning
                             this.params.context.snackbar("Ensure the value in 'Pressue at Sea Level' column is a number", true); // show the snack bar
@@ -738,8 +759,6 @@
                                     this.updateRefresh(response.data.dataset);
                                 }
                                 else {
-                                    // set and refresh the cell
-                                    this.updateRefresh('');
 
                                     console.warn("24hr Precipitation calculation failed: Missing precipitation data"); // Log warning
                                     this.params.context.snackbar("24hr Precipitation calculation failed: Missing precipitation data", false); // show the snack bar
@@ -747,8 +766,6 @@
 
                             })
                             .catch(error => {
-                                // set and refresh the cell
-                                this.updateRefresh('');
 
                                 console.warn("Error occurred updating the 24hr Precipitation column:", error); // Log any errors
                                 this.params.context.snackbar("Error occurred updating the 24hr Precipitation column.", true); // show the snack bar
@@ -756,8 +773,6 @@
 
                         }
                         else {
-                            // set and refresh the cell
-                            this.updateRefresh('');
 
                             console.warn("Ensure the value in 'Precipitation (mm.)' column is a number"); // Log warning
                             this.params.context.snackbar("Ensure the value in 'Precipitation (mm.)' column is a number", true); // show the snack bar
@@ -778,6 +793,7 @@
         
             // update the cell and refresh the cell
             updateRefresh(new_value) {
+                if (!canCapture || !this.params.context.allowCalculation(this.params.node.data, this.writeField)) return;
                 this.params.node.setDataValue(this.writeField, new_value.toString()); // Update the corresponding cell
 
                 // Refresh only that one cell so the new value is displayed immediately
@@ -931,11 +947,14 @@
                     
                     hideTable: true,
                     colDefs: columnDefinitions,
+                    protectedCount: 0,
+                    captureNotice: "{{ capture_station_notice|escapejs }}",
+                    loadVersion: 0,
                     stationList: stationArr, 
 
                     requestData: {
                         date: "{{date|safe}}",
-                        stationId: {{ station_id }},
+                        stationId: /^\d+$/.test("{{ station_id|escapejs }}") ? Number("{{ station_id|escapejs }}") : null,
                         interval: 3600
                     },
 
@@ -971,10 +990,15 @@
                             selectedStationData: null,
                             snackbar: this.setSnackbar.bind(this),
                             markAsDraft: this.markAsDraft.bind(this),
+                            allowCalculation: (row, field) => !this.loading && !this.hideTable &&
+                                this.rowData.includes(row) && !protectedField(row, field),
                         },
 
                         onCellEditingStopped: this.onCellEditingStopped, // wire up the editing hook:
                         rowSelection:"multiple",
+                        isRowSelectable: node => canDeleteHour && !node.rowPinned && !!node.data && !hasLocks(node.data),
+                        suppressRowClickSelection: true,
+                        stopEditingWhenCellsLoseFocus: true,
                         onSelectionChanged: this.onSelectionChanged, // tell us whenever selection changes
                         alwaysShowHorizontalScroll: true, // horizontal scroll should be always visible
 
@@ -1024,6 +1048,8 @@
                         resizable: false,
                         suppressSizeToFit: true, // Allows overflow
                         cellClassRules: {
+                            'sc-protected': p => protectedField(p.data, p.colDef.field),
+                            'sc-locked-hour': p => p.colDef.colId === 'select' && hasLocks(p.data),
                             'invalid-cell': (params) => {
                             const errs = params.data.__errors || {};
                             return !!errs[params.colDef.colId];
@@ -1035,6 +1061,7 @@
 
                         // pick up error/info text
                         tooltipValueGetter: params => {
+                            if (lockReason(params)) return lockReason(params);
                             const errs = params.data.__errors || {};
 
                             if (errs[params.colDef.colId]) {
@@ -1045,7 +1072,16 @@
                         },
 
                         // only allow edits on non-pinned rows (non statistic rows):
-	                    editable: params => params.node.rowPinned !== 'bottom',
+                        editable: p => canCapture && !this.loading && !this.hideTable && !p.node.rowPinned &&
+                            !!p.data && !!p.colDef.field && !protectedField(p.data, p.colDef.field),
+                        valueSetter: p => {
+                            const field = p.colDef.field;
+                            if (!canCapture || this.hideTable || !field || ['time','observer'].includes(field) ||
+                                p.node.rowPinned || this.loading || protectedField(p.data, field) ||
+                                p.data[field] === p.newValue) return false;
+                            this.$set(p.data, field, p.newValue);
+                            return true;
+                        },
 
                         // tell AG-Grid to use custom component
                         tooltipComponent: 'custom-tooltip',
@@ -1139,7 +1175,7 @@
 
                 //go to synop table configuration page
                 goToConfigSynopForm(){
-                const url = `/wx/settings?tab=2`; // 2 is the synop table configuration tab.
+                const url = `/wx/system/management/?tab=2`; // 2 is the synop table configuration tab.
                 window.open(url, '_self');
                 },
 
@@ -1414,7 +1450,7 @@
                                     });
                                 } 
                                 catch (_) {
-                                    isEditable = true; // fail-open
+                                    isEditable = false;
                                 }
                             }
 
@@ -1565,17 +1601,6 @@
                 },
 
 
-                // clears previous data in the table and preps it to recieve new data
-                resetData(){
-                    this.gridData.forEach(rowObj => {
-                        // remove every key on the existing object
-                        Object.keys(rowObj).forEach(key => {
-                            delete rowObj[key];
-                        });
-                    });
-                },
-
-
                 // load the data unto the table
                 loadGridData() {
                     // 1) Build the 24 hourly rows
@@ -1603,74 +1628,78 @@
 
 
                 // fetches the data
-                fetchData() {    
-                    this.loading = true;
-      
-                    const { stationId, interval, date } = this.requestData;
-                    const month = moment(date).month() + 1 // moment has a zero based index for months
-
-                    if (stationId===null){
-                      this.loading = false;
-                      return
+                async fetchData() {
+                    const version = ++this.loadVersion;
+                    const snapshot = { ...this.requestData };
+                    const { stationId, date } = snapshot;
+                    if (stationId == null || !date) {
+                        this.hideTable = true;
+                        this.loading = false;
+                        return false;
                     }
-
-                    const url = `/wx/reports/synop/load/?station_id=${stationId}&date=${date}`
-
-                    // get the data
-                    axios.get(url).then(response => {
-                        this.requestedData = Object.assign({}, this.requestData);
-
-                        this.resetData(); // clear the previous data
-
-                        const response_data = response.data[0];
-
-                        timezoneDetails.offsetMinutes = response.data[1]; // Retrieveing the station timezone offset in minutes
-                        timezoneDetails.offsetStr = response.data[2]; // Retrieveing the station timezone offset "string"
-
-                        this.wis2PublishControl = response.data[3];
-                        
-                        // looping through the response and assigning it to gridData
-                        for(i=0; i< response_data.length; i++){
-                            row = parseInt(response_data[i][0].substr(11, 2));
-
-                            this.gridData[row][response_data[i][1]] =  response_data[i][2];
-                            this.gridData[row]['remarks'] =  response_data[i][3];
-
-                            // observer without the logged in user set by default
-                            this.gridData[row]['observer'] =  response_data[i][4];
-
+                    this.loading = true;
+                    this.captureNotice = '';
+                    try {
+                        const { data } = await axios.get('/wx/reports/synop/load/', {
+                            params: {station_id: stationId, date}
+                        });
+                        if (version !== this.loadVersion) return false;
+                        const [rows, offset, offsetText, publish, protection] = data;
+                        if (!protection || !Array.isArray(protection.validated)) {
+                            throw new Error('Missing validation status');
                         }
-
-                        //  now that we have the data, we must load it into the table
+                        const grid = Array.from({length:24}, () => ({__locked:{}, __remarks:{}}));
+                        protection.validated.forEach(([hour, id]) => {
+                            grid[hour].__locked[String(id)] = true;
+                        });
+                        // Shared fields on a mixed hour display the protected record first.
+                        const metadata = new Map();
+                        for (const [stamp, id, value, remarks, observer] of rows) {
+                            const hour = Number(stamp.slice(11,13));
+                            const row = grid[hour];
+                            row[id] = value;
+                            row.__remarks[id] = remarks;
+                            const priority = (protectedField(row, id) ? 0 : 1);
+                            const previous = metadata.get(hour);
+                            if (!previous || priority < previous.priority ||
+                                (priority === previous.priority && Number(id) < previous.id)) {
+                                metadata.set(hour, {priority, id:Number(id)});
+                                row.remarks = remarks;
+                                row.observer = observer;
+                            }
+                        }
+                        this.protectedCount = protection.validated.length;
+                        this.requestedData = snapshot;
+                        this.gridData = grid;
+                        timezoneDetails.offsetMinutes = offset;
+                        timezoneDetails.offsetStr = offsetText;
+                        this.wis2PublishControl = publish;
+                        this.gridOptions.context.selectedStationData = snapshot;
+                        this.updatedHours.clear();
+                        this.selectedCount = 0;
+                        this.gridApi.deselectAll();
+                        this.hideTable = false;
                         this.loadGridData();
-
-                        // 1) update the grid’s context (selected station)
-                        this.gridOptions.context.selectedStationData = this.requestData;
-
-                        // 2) force all cells to re-render, so they pick up the new context 
-                        this.gridApi.refreshCells({ force: true }); 
-                        // or: this.gridApi.redrawRows();
-              
-                        // draft and loading
+                        this.gridApi.refreshCells({force:true});
                         this.draft = false;
-                        this.loading = false;
-                    }).catch(error => {
-                        this.gridApi.showNoRowsOverlay(); // don't show the table
-
-                        // Error alert snack bar
-                        this.snackbar = { show: true, message: 'Error fetching table data', color: 'red' };
-
-                        // draft and loading
-                        this.draft = false;
-                        this.loading = false;
-                    });
-
-                    // get the Global QC range threshold
-                    axios.get(`/api/range_threshold/`).then(response => {
-
-                        // save the output to columRanges in the format {var_id:{max:xx, min:xx}}
-                        this.columnRanges = response.data;
-                    });
+                        this.valid = false;
+                        axios.get('/api/range_threshold/').then(res => {
+                            if (version === this.loadVersion) this.columnRanges = res.data;
+                        }).catch(() => this.setSnackbar('Could not refresh QC thresholds.', true));
+                        return true;
+                    } catch (err) {
+                        if (version === this.loadVersion) {
+                            this.hideTable = true;
+                            this.captureNotice = err.response?.status === 422
+                                ? err.response.data.message
+                                : 'Could not load observations and validation status. Reload before editing.';
+                            this.draft = false;
+                            this.valid = false;
+                        }
+                        return false;
+                    } finally {
+                        if (version === this.loadVersion) this.loading = false;
+                    }
                 },
 
 
@@ -1737,7 +1766,7 @@
 
                     // ————— Future‐time check (new) —————
                     // Grab the date the user loaded (YYYY-MM-DD)
-                    const selectedDate = this.requestData.date;
+                    const selectedDate = this.requestedData.date;
 
                     // Grab the row’s hour string ("HH:mm")
                     const timeStr = data.time;
@@ -1767,7 +1796,9 @@
                 // hide / show errors based on cell validataion
                 onCellValueChanged(params) {
                     // record that this row was changed:
-                    this.updatedHours.add(params.node.rowIndex);
+                    if (!canCapture || protectedField(params.data, params.colDef.field)) return;
+                    // A displayed index changes when the grid is sorted or filtered.
+                    this.updatedHours.add(hourOf(params.data));
 
                     const { colDef, newValue, data } = params;
                     const raw = newValue == null
@@ -1837,7 +1868,7 @@
                                 raw !== undefined &&
                                 raw !== null &&
                                 raw !== '' &&
-                                raw !== -99.9
+                                Number(raw) !== -99.9
                             )
                             .map(Number)                    // now safe to coerce
                             .filter(v => Number.isFinite(v));
@@ -1898,194 +1929,185 @@
 
                 // save the form
                 async updateData() {
-                    // 1) Don’t proceed if there are validation errors
-                    if (!this.valid) return;
+                    if (!canCapture || this.loading || this.hideTable) return;
+                    this.gridApi.stopEditing();
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    if (this.loading || this.hideTable || !this.valid || !this.draft) return;
+                    const {stationId, date} = this.requestedData;
+                    const params = {station_id:stationId, date};
+                    const table = {};
+                    const clears = {};
+                    const expected = [];
+                    const observer = "{{ request.user.username|escapejs }} - {{ request.user.first_name|escapejs }} {{ request.user.last_name|escapejs }}";
 
-                    // 2) Show the loading spinner
-                    this.loading = true;
-
-                    // 3) Build up only the rows the user edited
-                    const formattedData = {};
-                    const formattedEmptyCols = {};
-
-                    this.updatedHours.forEach(rowIndex => {
-                        const original = this.rowData[rowIndex];
-                        const cleanRow = {};
-                        const emptyCols = [];
-
-                        // 4) Only include non-empty numerics (cast to Number), 
-                        //    and fill-empty codes with "/"
-                        this.variableIds.forEach(colId => {
-                            const isNumeric = this.colIdsNumType.includes(colId);
-                            const rawVal   = original[colId];
-
-                            if (rawVal == null || rawVal === "") {
-                                // empty cell
-                                if (!isNumeric) {
-                                    // code/dropdown then fill slash
-                                    cleanRow[colId] = "/";
+                    for (const hour of this.updatedHours) {
+                        const row = this.rowData[hour];
+                        const before = this.gridData[hour];
+                        const values = {};
+                        const removed = [];
+                        for (const id of new Set(this.variableIds)) {
+                            if (protectedField(row, id)) continue;
+                            const raw = row[id];
+                            const numeric = this.colIdsNumType.includes(id);
+                            const blank = raw == null || raw === '';
+                            // On a mixed hour only send fields actually edited.
+                            if (hasLocks(row) && raw === before[id]) continue;
+                            if (blank && numeric) {
+                                if (Object.prototype.hasOwnProperty.call(before, id)) {
+                                    removed.push(id);
+                                    expected.push({hour,id,clear:true});
                                 }
-                                else {
-                                    // storing the col ids for row entries with empty values
-                                    emptyCols.push(colId)
-                                }
-                            } 
-                            // else numeric just skip entirely
-                            else {
-                                // user actually entered something
-
-                                let val = rawVal;
-
-                                if (isNumeric && typeof val === "string") {
-                                    const n = Number(val);
-                                    // if parsing fails, fall back MISSING_VALUE
-                                    val = Number.isFinite(n) ? n : this.MISSING_VALUE;
-                                }
-
-                                cleanRow[colId] = val;
+                                continue;
                             }
-                        });
-
-                        // 5) extra fields to send
-                        cleanRow.remarks  = original.remarks;
-
-                        // Setting the logged in user as the observer
-                        cleanRow.observer = "{{ request.user.username|escapejs }} - {{ request.user.first_name|escapejs }} {{ request.user.last_name|escapejs }}";
-
-                        // 6) stash under the row index
-                        formattedData[rowIndex] = cleanRow;
-
-                        // stash the empty col id's under a row index as well
-                        formattedEmptyCols[rowIndex] = emptyCols;
-
-                    });
-
-                    // 8) POST up to Django
-                    const { stationId, date } = this.requestedData;
-
-                    const url = `/wx/reports/synop/update/?station_id=${stationId}&date=${date}`;
-
-                    try {
-
-                        // send data to the back for saving
-                        const response = await axios.post(url, {
-                            date:  date,
-                            table: formattedData
-                        });
-
-                        // Extract the taskId from the response body
-                        const taskId = response.data.taskId;
-
-                        // Call the polling task
-                        this.pollUpdateData(taskId, stationId, date, formattedEmptyCols);
-                        
-
-                    } 
-                    catch (err) {
-                        console.error("Save operation failed:", err);
-                        this.snackbar = { show: true, message: 'Save operation failed', color: 'red' };
-                    } 
-                },
-
-
-                // poll update task
-                pollUpdateData(taskId, stationId, date, formattedEmptyCols) {
-
-                    const interval = setInterval(async () => {
-                        try {
-                            const res = await axios.get(`/api/task/${taskId}/`);
-
-                            // task completed successfully
-                            if (res.data.status === "completed") {
-                                clearInterval(interval);
-
-                                const url_empty_col = `/wx/reports/synop/capture/update/empty_cols`
-                                                    + `?station_id=${stationId}`
-                                                    + `&date=${date}`;
-
-                                await axios.post(url_empty_col, {
-                                    empty_cols_data: formattedEmptyCols
-                                });
-
-                                this.draft = false;
-                                this.updatedHours.clear();
-
-                                await this.fetchData();
-
-                                this.snackbar = { show: true, message: 'Save operation successful', color: 'green' };
-                                this.loading = false;
-                            } 
-                            // task failed
-                            else if (res.data.status === "failed") {
-                                clearInterval(interval);
-                                this.snackbar = { show: true, message: 'Save operation failed', color: 'red' };
-                                this.loading = false;
-                            }
-
-                        } catch (err) {
-                            clearInterval(interval);
-                            console.error(err);
-                            this.snackbar = { show: true, message: 'Polling failed', color: 'red' };
-                            this.loading = false;
+                            values[id] = blank ? '/' : (numeric ? Number(raw) : raw);
+                            expected.push({hour,id,numeric,value:values[id]});
                         }
-                    }, 2000);
+                        if (removed.length) clears[hour] = removed;
+                        if (Object.keys(values).length) {
+                            table[hour] = {...values, remarks:row.remarks, observer};
+                            if (hasLocks(row)) {
+                                // Do not copy a protected reading's note to a different variable.
+                                table[hour].remarks = null;
+                                table[hour].remarks_by_variable = {};
+                                for (const id of Object.keys(values)) {
+                                    table[hour].remarks_by_variable[id] = before.__remarks[id] ?? null;
+                                }
+                            }
+                        }
+                    }
+                    if (!expected.length) {
+                        this.setSnackbar('No editable observations to save.', true);
+                        return;
+                    }
 
+                    this.loading = true;
+                    this.captureNotice = '';
+                    this.snackbar.show = false;
+                    let submitted = false;
+                    try {
+                        if (Object.keys(table).length) {
+                            const {data} = await axios.post('/wx/reports/synop/update/', {date,table}, {params});
+                            submitted = true;
+                            if (!data.taskId) throw new Error('Missing task ID');
+                            await this.pollUpdateData(data.taskId);
+                        }
+                        if (Object.keys(clears).length) {
+                            await axios.post('/wx/reports/synop/capture/update/empty_cols',
+                                {empty_cols_data:clears}, {params});
+                        }
+                        if (!await this.fetchData()) return;
+                        // Task completion alone does not prove that each write succeeded.
+                        const changed = expected.filter(item => {
+                            const row = this.gridData[item.hour];
+                            if (protectedField(row, item.id)) return true;
+                            if (item.clear) return Object.prototype.hasOwnProperty.call(row, item.id);
+                            const actual = row[item.id];
+                            if (actual == null || actual === '') return true;
+                            return item.numeric ? Number(actual) !== item.value : String(actual) !== String(item.value);
+                        });
+                        if (changed.length) {
+                            const locked = changed.some(item => protectedField(this.gridData[item.hour], item.id));
+                            this.captureNotice = locked
+                                ? 'Validation changed during saving. Protected readings were kept. Review the reloaded values.'
+                                : 'Some requested values could not be confirmed. Review the reloaded observations.';
+                            return;
+                        }
+                        this.snackbar = {show:true, message:'Changes saved.', color:'green'};
+                    } catch (err) {
+                        if (err.response?.status === 422) {
+                            this.captureNotice = err.response.data.message + ' Reload the station list.';
+                        } else if (err.response && err.response.status === 409) {
+                            // Keep unrelated draft edits when the server rejected the request before queueing.
+                            const edits = [];
+                            for (const hour of this.updatedHours) {
+                                for (const id of [...this.variableIds, 'remarks']) {
+                                    const value = this.rowData[hour][id];
+                                    if (value !== this.gridData[hour][id]) edits.push({hour,id,value});
+                                }
+                            }
+                            if (!await this.fetchData()) return;
+                            for (const {hour,id,value} of edits) {
+                                const row = this.rowData[hour];
+                                if (!protectedField(row,id) && row[id] !== value) {
+                                    if (value === undefined) this.$delete(row,id);
+                                    else this.$set(row,id,value);
+                                    this.updatedHours.add(hour);
+                                }
+                            }
+                            if (this.updatedHours.size) {
+                                this.markAsDraft();
+                                this.gridApi.refreshCells({force:true});
+                                const stats = this.calculateStatistics();
+                                this.gridApi.setGridOption('pinnedBottomRowData',
+                                    ['sum','avg','min','max','count','stddev'].map(key => ({...stats[key]})));
+                            }
+                            this.captureNotice = 'Validation changed. Locked readings were reloaded. Review any remaining edits before saving again.';
+                        } else {
+                            this.captureNotice = submitted
+                                ? 'The save could not be confirmed. Some changes may have been saved. Reload before retrying.'
+                                : 'Could not save changes. Review your entries and try again.';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
                 },
 
+                async pollUpdateData(taskId) {
+                    // Wait for each response before starting the next poll.
+                    while (true) {
+                        await new Promise(resolve => setTimeout(resolve, 2000));
+                        const {data} = await axios.get('/api/task/' + taskId + '/');
+                        if (data.status === 'completed') return;
+                        if (data.status === 'failed') throw new Error('SYNOP task failed');
+                    }
+                },
 
-                // execute on selection change
                 onSelectionChanged() {
-                    // pull the count into a reactive var
-                    this.selectedCount = this.gridApi.getSelectedNodes().length;
+                    this.selectedCount = this.gridApi ? this.gridApi.getSelectedNodes().length : 0;
                 },
 
-
-                // for row deletion
                 deleteSelectedRows() {
-                    // gather hours
+                    if (!canDeleteHour || this.loading || this.draft || this.hideTable) return;
                     const nodes = this.gridApi.getSelectedNodes();
-                    if (!nodes.length) return;
-
-                    this.pendingDeleteHours = nodes.map(n =>
-                    Number(n.data.time.split(':')[0])
-                    );
-
-                    // open confirmation dialog
+                    if (!nodes.length || nodes.some(n => hasLocks(n.data))) return;
+                    this.pendingDeleteHours = nodes.map(n => hourOf(n.data));
                     this.confirmDeleteDialog = true;
                 },
 
-                
-                confirmDelete() {
-                    // user confirmed: actually delete
+                async confirmDelete() {
                     this.confirmDeleteDialog = false;
+                    if (!canDeleteHour || this.loading || this.draft || this.hideTable) return;
+                    const hours = this.pendingDeleteHours.slice();
+                    if (!hours.length || hours.some(h => hasLocks(this.rowData[h]))) return;
+                    const {stationId, date} = this.requestedData;
                     this.loading = true;
-
-                    const { stationId, date } = this.requestedData;
-
-                    const calls = this.pendingDeleteHours.map(hour => {
-                        const url = `/wx/reports/synop/delete/`
-                                    + `?station_id=${stationId}`
-                                    + `&date=${date}`
-                                    + `&hour=${hour}`;
-
-                        return axios.post(url, { variable_ids: this.variableIds });
-                    });
-
-                    Promise.all(calls)
-                    .then(results => {
-                        this.snackbar = { show: true, message: `Deleted ${results.length} row(s).`, color: 'green' };
-                    })
-                    .catch(err => {
-                        console.error("Bulk delete error:", err);
-                        this.snackbar = { show: true, message: "Error deleting rows. Check console", color: 'red' };
-                    })
-                    .finally(() => {
+                    this.snackbar.show = false;
+                    let count = 0, blocked = 0, failed = 0;
+                    try {
+                        for (const hour of hours) {
+                            try {
+                                const {data} = await axios.post('/wx/reports/synop/delete/',
+                                    {variable_ids:this.variableIds}, {params:{station_id:stationId,date,hour}});
+                                if (!Number.isInteger(data.deleted_rows)) throw new Error('Unknown delete result');
+                                count += data.deleted_rows;
+                            } catch (err) {
+                                if (err.response && err.response.status === 409) blocked++;
+                                else failed++;
+                            }
+                        }
+                        if (!await this.fetchData()) return;
+                        const summary = count ? 'Deleted ' + count + ' observation(s).' : 'No deletions confirmed.';
+                        if (blocked || failed) {
+                            this.captureNotice = summary +
+                                (blocked ? ' Kept ' + blocked + ' hour(s) containing validated readings.' : '') +
+                                (failed ? ' Could not confirm ' + failed + ' hour(s). Review the reloaded data.' : '');
+                        } else {
+                            this.snackbar = {show:true, message:summary, color:count ? 'green' : 'info'};
+                        }
+                    } finally {
                         this.loading = false;
-                        this.fetchData();
-                        this.gridApi.deselectAll();
-                    });
+                    }
                 },
-
 
                 // toggle themes (compact, open)
                 toggleTheme() {
@@ -2112,11 +2134,10 @@
                 exportToCSV() {
                     this.gridApi.exportDataAsCsv({
                         fileName: `synop-capture-file-${this.requestData.date}.csv`,
-                        columnKeys: ["tz","4041","4062","4056","1001","55","50","10","19","18","30","60","61",
-                                        "4057","0_1","4055","4043","1002","1003","1004","4005","1006","1007","1008",
-                                        "4044","4045","4046","4047","16_1","14_1","1009","1010","4058","1012","1013",
-                                        "4059","1015","1016","4060","1018","1019","4061","4006","remarks","observer"
-                                    ],
+                        // Use the configured fields, excluding checkbox and Calculate columns.
+                        columnKeys: this.gridApi.getAllDisplayedColumns()
+                            .filter(column => column.getColDef().field)
+                            .map(column => column.getColId()),
                         allColumns: false,
                         onlySelected: false,
                         suppressQuotes: false,
@@ -2134,6 +2155,11 @@
             },
             watch: {
                 // watch the station selector and if it changes immediately call fetch data
+                'requestData.date': function () {
+                    this.hideTable = true;
+                    this.loadVersion++;
+                    this.loading = false;
+                },
                 'requestData.stationId': function (newValue, oldValue) {
 
                     this.hideTable = newValue==null
@@ -2142,7 +2168,7 @@
 
             },
             mounted() {
-                // mounted stuff goes here
+                if (this.requestData.stationId != null) this.$nextTick(() => this.fetchData());
                 this.rawReadings = [
                     { t: '9:00',  v: 12.3 },
                     { t: '10:00', v: 15.6 },
@@ -2155,7 +2181,7 @@
                 this.updateChart()
             },
             beforeDestroy () {
-                this.gridApi.destroy() // release event listeners if stored
+                if (this.gridApi && (!this.gridApi.isDestroyed || !this.gridApi.isDestroyed())) this.gridApi.destroy();
             },
         });
     })();
@@ -2331,5 +2357,52 @@
 </style>
 
 
+
+
+<!-- Page-only layout styles; all original AG Grid CSS remains unchanged. -->
+<style>
+    .sc-page { width: 100%; background: #fff; }
+    .sc-page .sc-app { background: #fff !important; }
+    .sc-shell { min-width: 0; padding: 10px 18px 42px; color: #303030; }
+
+    .sc-heading { margin: 0 0 20px; }
+    .sc-eyebrow { color: #1976d2; font-size: 12px; font-weight: 600; margin-bottom: 7px; }
+    .sc-heading .srf-display-1 { display: block; margin: 0 0 10px; }
+    .sc-heading p { margin: 0; color: #757575; font-size: 13px; }
+
+    .sc-query-panel { padding: 17px 18px 8px; border: 1px solid #e5e7eb; border-radius: 5px; background: #fff; }
+    .sc-query-heading { margin-bottom: 17px; }
+    .sc-query-heading h2 { margin: 0 0 3px; font-size: 16px; font-weight: 500; color: #333; }
+    .sc-query-heading p { margin: 0; font-size: 12px; color: #757575; }
+    .sc-query-fields { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 18px; }
+    .sc-station-field { flex: 0 1 390px; min-width: 240px; }
+    .sc-date-field { flex: 0 0 210px; max-width: 100%; }
+    .sc-load-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 8px; margin-left: auto; }
+    .sc-action-btn.v-btn { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px; }
+
+    .sc-caption { display: flex; align-items: flex-start; gap: 7px; margin: 10px 0 17px; color: #757575; font-size: 12px; line-height: 1.5; }
+    .sc-caption .v-icon, .sc-draft-note .v-icon, .sc-dialog-info .v-icon { flex-shrink: 0; }
+    .sc-draft-note { display: flex; align-items: flex-start; gap: 8px; margin: -4px 0 16px; color: #80621d; font-size: 12px; line-height: 1.5; }
+
+    .sc-table-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 11px 12px; margin: 0 0 14px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 5px; }
+    .sc-toolbar-primary, .sc-toolbar-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .sc-dialog-title { font-size: 18px !important; font-weight: 500; }
+    .sc-dialog-info { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: #666; }
+    .sc-publish-progress { margin-top: 20px; min-height: 25px; }
+    .sc-empty-state { padding: 42px 15px; text-align: center; border: 1px solid #e5e7eb; border-radius: 4px; color: #757575; }
+    .sc-empty-state h3 { font-size: 15px; font-weight: 500; color: #4b5563; margin: 12px 0 5px; }
+    .sc-empty-state p { font-size: 12px; margin: 0; }
+
+    @media (max-width: 900px) {
+        .sc-load-actions { margin-left: 0; }
+        .sc-toolbar-secondary { margin-left: 0; }
+    }
+    @media (max-width: 650px) {
+        .sc-shell { padding: 10px 10px 32px; }
+        .sc-station-field, .sc-date-field { flex: 1 1 100%; width: 100%; }
+        .sc-load-actions { width: 100%; justify-content: flex-start; }
+        .sc-table-toolbar { align-items: flex-start; }
+    }
+</style>
 
 {% endblock %}

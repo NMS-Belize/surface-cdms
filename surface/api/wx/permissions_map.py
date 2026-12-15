@@ -122,7 +122,6 @@ GOTCHAS / REMINDERS
 - Downloads:
     * use read for safe exports
     * use write if the export is sensitive or "generates" data
-- manage-permissions should remain superuser-only unless explicitly designed otherwise.
 
 -------------------------------------------------------------------------------
 ENDPOINT → PARENT PAGE PERMISSION MAP
@@ -197,6 +196,48 @@ ENDPOINT_PARENT_PAGE = {
     #   data-inventory (GET page)
     # Helpers:
     #   Uses various api endpoint to retrieve and display data
+
+
+    # -------------------------------------------------------------------------
+    # FTP Ingestion Page (ftp-ingestion)
+    # -------------------------------------------------------------------------
+    # Page:
+    #   ftp-ingestion (GET page)
+    "ftp-ingestion-servers": ("ftp-ingestion", "write"),
+    "ftp-ingestion-server-test": ("ftp-ingestion", "write"),
+    "ftp-ingestion-server-detail": ("ftp-ingestion", "delete"),
+    "ftp-ingestion-server-delete-preview": ("ftp-ingestion", "delete"),
+    "ftp-ingestion-jobs": ("ftp-ingestion", "write"),
+    "ftp-ingestion-job-detail": ("ftp-ingestion", "delete"),
+    "ftp-ingestion-references": ("ftp-ingestion", "read"),
+    "ftp-ingestion-files": ("ftp-ingestion", "read"),
+    "ftp-ingestion-file-availability": ("ftp-ingestion", "read"),
+    "ftp-ingestion-file-download": ("ftp-ingestion", "write"),
+
+
+    # -------------------------------------------------------------------------
+    # LRGS Config Page (ftp-ingestion)
+    # -------------------------------------------------------------------------
+    # Page:
+    #   lrgs-ingestion (GET page)
+    'lrgs-references': ('lrgs-ingestion', 'read'),
+    'lrgs-dcps-list': ('lrgs-ingestion', 'read'),
+    'lrgs-dcps-create': ('lrgs-ingestion', 'write'),
+    'lrgs-dcp-update': ('lrgs-ingestion', 'write'),
+    'lrgs-dcp-delete': ('lrgs-ingestion', 'delete'),
+    'lrgs-dcp-config': ('lrgs-ingestion', 'write'),
+    'lrgs-dcp-ssf-upload': ('lrgs-ingestion', 'write'),
+    'lrgs-associations-list': ('lrgs-ingestion', 'read'),
+    'lrgs-associations-create': ('lrgs-ingestion', 'write'),
+    'lrgs-association-update': ('lrgs-ingestion', 'write'),
+    'lrgs-association-delete': ('lrgs-ingestion', 'delete'),
+    'lrgs-messages-list': ('lrgs-ingestion', 'read'),
+    'lrgs-message-detail': ('lrgs-ingestion', 'read'),
+    'lrgs-settings-read': ('lrgs-ingestion', 'read'),
+    'lrgs-settings-update': ('lrgs-ingestion', 'write'),
+    'lrgs-pull-create': ('lrgs-ingestion', 'write'),
+    'lrgs-runs-list': ('lrgs-ingestion', 'read'),
+    'lrgs-run-detail': ('lrgs-ingestion', 'read'),
 
 
     # -------------------------------------------------------------------------
@@ -308,9 +349,13 @@ ENDPOINT_PARENT_PAGE = {
     # Page:
     #   quality-control (GET page)
     "get-qc-description": ("quality-control", "read"),
-    "get-update-quality-control": ("quality-control", "write"),
-    "bulk-update-quality-control": ("quality-control", "write"),
-    "update-threshold-reference-station": ("quality-control", "write"),
+    "get-quality-control": ("quality-control", "read"),
+    "update-quality-control": ("quality-control", "read"),
+    "bulk-update-quality-control": ("quality-control", "read"),
+    "fill-missing-quality-control": ("quality-control", "write"),
+    # note that there is also a pattern exposed which controls the climatologist validation access
+    # quality-control-climatologist
+    # it is not controlling any view directly so it is not included here
 
 
     # -------------------------------------------------------------------------
@@ -335,6 +380,8 @@ ENDPOINT_PARENT_PAGE = {
     "toggle-reference-station-active": ("reference-station", "write"),
     "save-reference-station-thresholds": ("reference-station", "write"),
     "delete-reference-station": ("reference-station", "delete"),
+    "load-reference-station-mappings": ("reference-station", "read"),
+    "save-reference-station-mapping": ("reference-station", "write"),
 
 
     # -------------------------------------------------------------------------
@@ -352,6 +399,7 @@ ENDPOINT_PARENT_PAGE = {
     "persist-threshold-get": ("custom-threshold", "read"),
     "persist-threshold-update": ("custom-threshold", "write"),
     "persist-threshold-delete": ("custom-threshold", "delete"),
+    "update-threshold-reference-station": ("custom-threshold", "write"),
 
 
     # -------------------------------------------------------------------------
@@ -436,28 +484,41 @@ ENDPOINT_PARENT_PAGE = {
 
 
     # -------------------------------------------------------------------------
-    # Manage Permissions Page (manage-permissions)
+    # User Management Page (user-management)
     # -------------------------------------------------------------------------
     # Page:
-    #   manage-permissions (GET page)
-    "groups-info": ("manage-permissions", "read"),
-    "users-groups-info": ("manage-permissions", "read"),
-    "users-groups-update": ("manage-permissions", "write"),
-    "permission-pages-info": ("manage-permissions", "read"),
-    "group-page-access": ("manage-permissions", "write"),  # saving perms is write
+    #   user-management (GET page)
+    #
+    # API endpoints:
+    #   groups-info           - Retrieve available Django groups.
+    #   permission-pages-info - Retrieve available permission pages.
+    #   group-page-access     - View and update group page permissions.
+    # -------------------------------------------------------------------------
+
+    "groups-info": ("user-management", "read"),
+    "group-detail": ("user-management", "read"),
+    "group-page-access": ("user-management", "write"),
+    "permission-pages-info": ("user-management", "read"),
 
 
     # -------------------------------------------------------------------------
-    # Configuration Settings Page (configuration-settings)
+    # System Management Page (system-management)
     # -------------------------------------------------------------------------
     # Page:
-    #   configuration-settings (GET page)
-    "upload-document": ("configuration-settings", "write"),
-    "download-document": ("configuration-settings", "write"),
-    "organization_logo_details": ("configuration-settings", "write"),
-    "upload_or_delete_organization_logo": ("configuration-settings", "write"),
-    "download_organization_logo": ("configuration-settings", "write"),
-    "save_synop_order": ("configuration-settings", "write"),
+    #   system-management (GET page)
+    "upload-document": ("system-management", "write"),
+    "download-document": ("system-management", "write"),
+    "organization_logo_details": ("system-management", "write"),
+    "upload_or_delete_organization_logo": ("system-management", "write"),
+    "download_organization_logo": ("system-management", "write"),
+    "save_synop_order": ("system-management", "write"),
+    # SUB PAGE Permissions
+    # Backup Management
+    "backup-tasks-api": ("backup-management", "read"),
+    "backup-task-preview-api": ("backup-management", "read"),
+    "backup-task-detail-api": ("backup-management", "write"),
+    "backup-task-run-api": ("backup-management", "write"),
+    "backup-logs-api": ("backup-management", "read"),
 
 
     # # Add more mappings below...

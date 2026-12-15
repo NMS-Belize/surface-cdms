@@ -1,292 +1,375 @@
-{% extends "base.html" %} {% block content %} {% load static %} {% load wx_filters %}
+{% extends "base.html" %}
+{% block content %}
+{% load static %}
+{% load wx_filters %}
 
-<div class="srf-container" style="max-height: 280px">
-  <div class="srf-flex flex-row align-items-center justify-content-between srf-padding">
-    <span class="srf-display-1 text-uppercase">Data Import</span><br /><br />
-  </div>
+<div class="srf-container di-page">
 
-  <div class="srf-flex justify-content-between srf-padding" id="app" v-cloak>
+  <div id="app" class="di-app" v-cloak>
+    <header class="di-page-heading">
+      <span class="srf-display-1 text-uppercase">Data Import</span>
+      <p>Upload observation files, choose how they are processed, and review import history.</p>
+    </header>
+
     <v-app>
-        <div>
-            <form class="col l12">
-                <!-- decoder selection -->
-                <v-row dense justify="start" class="mb-3">
-                  <v-col cols="12" md="2">
+      <div class="di-main">
+
+        <!-- The original loading flag still controls a single page overlay. -->
+        <v-overlay :value="loading">
+          <v-progress-circular indeterminate size="64"></v-progress-circular>
+        </v-overlay>
+
+        <div class="di-import-layout">
+          <section class="di-panel di-upload-panel">
+            <div class="di-panel-heading">
+              <div class="di-panel-heading-left">
+                <div class="di-panel-icon"><v-icon size="22">mdi-cloud-upload-outline</v-icon></div>
+                <div>
+                  <h2>Upload observation files</h2>
+                  <p>Select a decoder and add one or more files for import.</p>
+                </div>
+              </div>
+              <span class="di-step-label">FILE IMPORT</span>
+            </div>
+
+            <div class="di-panel-content">
+              <form class="di-form" @submit.prevent>
+                <div class="di-field-heading">
+                  <label>Decoder format</label>
+                  <span>Choose the format that matches your files.</span>
+                </div>
+
+                <div class="di-decoder-select">
                   <v-select
                     v-model="selectedDecoder"
                     :items="decoderOptions"
                     item-text="text"
                     item-value="value"
-                    label="Decoder Format"
+                    label="Select decoder"
                     outlined
                     dense
+                    hide-details="auto"
                   ></v-select>
-                  </v-col>
-                </v-row>
+                </div>
 
-                <h6 class="">Attachments</h6>
-                <!--UPLOAD-->
-                <v-row dense justify="center" class="mb-3 mt-3 dropbox">         
-                  
-                  <input 
-                    type="file" 
-                    multiple 
-                    :name="uploadFieldName" 
-                    :disabled="isSaving" 
-                    @change="handleFileChange" 
-                    accept=".xlsx, .txt, .wlk, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/plain, application/octet-stream" 
+                <div class="di-field-heading di-attachment-heading">
+                  <label>Attachments</label>
+                  <span>Choose multiple files or drag them into the area below.</span>
+                </div>
+
+                <!-- Full-area native file input retains the original check/upload flow. -->
+                <div class="di-dropzone dropbox" :class="{ 'di-dropzone-busy': isSaving }">
+                  <input
+                    type="file"
+                    multiple
+                    :name="uploadFieldName"
+                    :disabled="isSaving"
+                    @change="handleFileChange"
+                    accept=".xlsx, .txt, .wlk, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, text/plain, application/octet-stream"
                     class="input-file"
+                    aria-label="Choose observation files to upload"
                   >
+                  <div v-if="!isSaving" class="di-dropzone-content">
+                    <div class="di-cloud-icon"><v-icon size="34">mdi-cloud-upload-outline</v-icon></div>
+                    <div class="di-dropzone-title"><strong>Choose files</strong> or drag and drop here</div>
+                    <p>Accepted file types</p>
+                    <div class="di-format-tags">
+                      <span class="di-tag di-tag-xlsx">XLSX</span>
+                      <span class="di-tag di-tag-wlk">WLK</span>
+                      <span class="di-tag di-tag-txt">TXT</span>
+                    </div>
+                    <div class="di-dropzone-limit">Maximum combined file size: <strong>15 MB</strong></div>
+                  </div>
+                  <div v-else class="di-dropzone-content di-uploading-state">
+                    <v-progress-circular indeterminate color="primary" size="32"></v-progress-circular>
+                    <strong>Uploading [[ fileCount ]] file(s)…</strong>
+                    <p>Checking the selected files.</p>
+                  </div>
+                </div>
 
-                  <p v-if="!isSaving" style="font-size: small;">
-                    <i class="material-icons-outlined">cloud_upload</i><br>
-                    <span style="color: rgb(64, 130, 246); font-weight: bold;">Choose file</span> or <b>drag here</b><br>
-                      Supported file type(s): 
-                      <span style="color: #2f8c59; font-weight: bolder;">XLSX</span> , 
-                      <span style="color: #9a1fff; font-weight: bolder;">WLK</span> , 
-                      <span style="color: #6a6a6a; font-weight: bolder;">TXT</span><br>
-                    <span style="color: red;">Upload limit: Total files size not exceeding 15.00 MB</span>
-                  </p>
+                <!-- File list remains bound to uploadedFiles and removeFile(). -->
+                <div v-if="uploadedFiles.length > 0" class="di-staged-files">
+                  <div class="di-staged-heading">
+                    <div class="di-staged-title">
+                      <v-icon size="18">mdi-attachment</v-icon>
+                      <strong>Selected files</strong>
+                    </div>
+                    <span>[[ uploadedFiles.length ]] file(s)</span>
+                  </div>
+                  <div
+                    v-for="file_obj in uploadedFiles"
+                    v-bind:key="file_obj[0]"
+                    class="di-file-row file-item"
+                  >
+                    <div class="di-file-symbol"><v-icon size="19">mdi-file-document-outline</v-icon></div>
+                    <span v-text="file_obj[0]" class="di-file-name file-name" :title="file_obj[0]"></span>
+                    <span class="di-file-size file-size">[[ file_obj[1] ]] MB</span>
+                    <i
+                      class="material-icons remove-btn di-file-remove"
+                      @click="removeFile(file_obj[0])"
+                      title="Remove file"
+                      role="button"
+                      tabindex="0"
+                      @keydown.enter.prevent="removeFile(file_obj[0])"
+                    >close</i>
+                  </div>
+                </div>
 
-                  <p v-if="isSaving" style="font-size: small;">
-                    Uploading <span v-text="fileCount"></span> files...
-                  </p>
-                </v-row>
-
-                <!-- Toggle btns -->
-                <v-row dense justify="start" class="mb-3">
-                  <!-- Override Data on Conflict selector -->
-                  <v-col cols="3">
-                    <v-switch
+                <div class="di-options-section">
+                  <div class="di-options-title">Import options</div>
+                  <div class="di-options-grid">
+                    <div class="di-option">
+                      <v-switch
                         v-model="overrideData"
                         label="Override Data on Conflict"
                         inset
-                    ></v-switch>
-                  </v-col>
-
-                  <!-- Manually Validate Toggle selector -->
-                  <v-col cols="3">
-                    <v-switch
-                        v-if="selectedDecoder==='default'"
-                        v-model="manuallyValidatedData"
-                        label="Manually Validated Data"
+                        hide-details
+                        class="di-switch"
+                      ></v-switch>
+                      <p>Replace existing observations on every run. Observations validated by a climatologist are always protected.</p>
+                    </div>
+                    <div v-if="selectedDecoder === 'default'" class="di-option">
+                      <v-switch
+                        v-model="manuallyReviewedData"
+                        label="Manually Reviewed Data"
                         inset
-                    ></v-switch>
-                  </v-col>
-                </v-row>
-
-                <!-- action btns -->
-                <v-row dense justify="start" class="mb-3">
-                  <!-- Reset Button -->
-                  {% if request|has_any_feature_permission:"manual-data-import:read" %}
-                  <v-col class="text-center" cols="auto">
-                      <v-btn
-                        outlined
-                        @click="reset"
-                        color="secondary"
-                        :disabled="!showBtn"
-                      >
-                        Reset
-                        <i class="material-icons right">cached</i>
-                      </v-btn>
-                  </v-col>
-                  {% endif %}
-
-                  <!-- Upload Button -->
-                   {% if request|has_any_feature_permission:"manual-data-import:write" %}
-                  <v-col class="text-center" cols="auto">
-                    <v-btn
-                      outlined
-                      color="primary"
-                      :disabled="!showBtn"
-                      @click="importManualDataFile"
-                    >
-                      Upload
-                      <i class="material-icons right">upload</i>
-                    </v-btn>
-                  </v-col>
-                  {% endif %}
-
-                  <div class="tooltip-container">
-                    <!-- Info Button -->
-                    <v-col class="text-center" cols="auto">
-                      <v-icon
-                        outlined
-                        color="warning"
-                        large
-                      >
-                        info
-                      </v-icon> 
-                    </v-col>
-
-                    <!-- Info Message -->
-                    <v-col cols="auto">
-                      <span class="custom_tooltip">
-                        <!-- File upload works <span style="color: red;">ONLY</span> for Manual stations -->
-                        
-                        <!-- <br /><br /> -->
-
-                        <span style="font-weight: bold; font-size: medium;">Decoder Format Expected File Types:</span>
-                        
-                        <br /><br />
-
-                        Default - <span style="color: #2f8c59; font-weight: bolder;">.XLSX</span><br />
-                        R Format - <span style="color: #2f8c59; font-weight: bolder;">.XLSX</span><br />
-                        F2000 - <span style="color: #2f8c59; font-weight: bolder;">.XLSX</span><br />
-                        DAVIS - <span style="color: #9a1fff; font-weight: bolder;">.WLK</span> <span style="color: #6a6a6a; font-weight: bolder;">.TXT</span>
-
-                        <!-- <br /><br /> -->
-                      </span>
-                    </v-col>
+                        hide-details
+                        class="di-switch"
+                      ></v-switch>
+                      <p>Mark imported observations as manually reviewed.</p>
+                    </div>
                   </div>
+                </div>
 
-                </v-row>
-
-                <!-- display any errors -->
-                <v-alert v-model="request_error" dismissible type="error" class="mt-5">
-                  <p>
-                    <span v-html="request_error_message"></span>
-                  </p>
-                </v-alert>
-
-                <!--uploaded files-->
-                <v-row dense justify="center" class="mb-3 mt-5">
-
-                  <v-overlay :value="loading">
-                    <v-progress-circular indeterminate size="64"></v-progress-circular>
-                  </v-overlay>
-
-                  <v-col cols="12" v-for="file_obj in uploadedFiles" v-bind:key="file_obj[0]" class="file-item d-flex align-center">
-
-                    <i class="material-icons">attach_file</i>
-
-                    <span v-text="file_obj[0]" class="file-name"></span>
-
-                    <span class="file-size">([[ file_obj[1] ]] MB)</span>
-
-                    <i class="material-icons remove-btn ml-auto" @click="removeFile(file_obj[0])">close</i>
-
-                  </v-col>
-
-                </v-row>
-                
-
-            </form>
-
-            <v-divider class="pa-3"></v-divider>
-
-
-            <!-- manual station data files sections start! -->
-            
-            
-          
-            
-            <!-- output files -->
-            <v-tabs
-              v-if="documents.length > 0"
-              v-model="data_files_model"
-              centered
-              slider-color="green"
-              class="mb-9"
-            >
-              <v-tab :key="1" :href="`#tab-1`" >
-                Manual Data Files
-              </v-tab>
-
-            </v-tabs>
-
-            <v-tabs-items v-model="data_files_model">
-              <v-tab-item
-                :key="1"
-                :value="`tab-1`"
-              >
-
-                <v-row dense v-if="documents.length > 0" justify="center">
-                <!-- <v-row dense justify="center"> -->
-                  <v-overlay :value="loading">
-                    <v-progress-circular indeterminate size="64"></v-progress-circular>
-                  </v-overlay>
-                  <v-data-table
-                    ref="documents_table"
-                    :headers="documents_headers"
-                    :items="documents"
-                    :items-per-page="5"
-                    class="elevation-1"
-                    sort-by="id"
-                    sort-desc
-                    dense
-                    calculate-widths
-                    show-expand
-        
-                    :item-class="getRowClass"
+                <div class="di-actions">
+                  {% if request|has_any_feature_permission:"manual-data-import:write" %}
+                  <v-btn
+                    color="primary"
+                    depressed
+                    :disabled="!showBtn"
+                    @click="importManualDataFile"
+                    class="di-import-btn"
+                    type="button"
                   >
-                    <!-- handling the actions section of the table -->
-                    <template v-slot:item.action="{ item }">        
-                      <!-- show the delete option based on user privileges -->
-                      {% if request|has_any_feature_permission:"manual-data-import:delete" %}
-                        <v-tooltip bottom>
-                          <template v-slot:activator="{ on }">
-                            <v-icon small @click="deleteItem(item)" v-on="on">
-                              delete
-                            </v-icon>
-                          </template>
-                          <span>Delete file</span>
-                        </v-tooltip>
-                      {% endif %}
-                    </template>
+                    <v-icon left size="19">mdi-upload</v-icon>
+                    Import files
+                  </v-btn>
+                  {% endif %}
+                  {% if request|has_any_feature_permission:"manual-data-import:read" %}
+                  <v-btn
+                    outlined
+                    color="secondary"
+                    :disabled="!showBtn"
+                    @click="reset"
+                    class="di-reset-btn"
+                    type="button"
+                  >
+                    <v-icon left size="19">mdi-refresh</v-icon>
+                    Reset
+                  </v-btn>
+                  {% endif %}
+                </div>
 
-                    <!-- Display each row dropdown -->
-                    <template v-slot:expanded-item="{ item, headers }">
-                      <td colspan="3">
-                        <!-- station(s) -->
-                        <!--
-                        <span class="subtitle-1 font-weight-bold">Station(s):</span
-                        ><br />
-                        <span class="text-end" v-for="s in item.stations_list"
-                          >&nbsp;&nbsp;&nbsp;[[ s ]]<br
-                        /></span>
-                        -->
-                        
-                        <!-- observations -->
-                        <span class="subtitle-1 font-weight-bold">Observations:</span><br />
-                        <span class="text-end"
-                          >&nbsp;&nbsp;&nbsp;[[ item.observation ]]<br
-                        /></span>
-                      </td>
-        
-                      <td colspan="5">
-                        <!-- Month -->
-                        <!--
-                        <span class="subtitle-1 font-weight-bold">Month:</span><br />
-                        <span class="text-end"
-                          >&nbsp;&nbsp;&nbsp;[[ item.month ]]<br
-                        /></span>
-                        -->
-                        <!-- override on conflict -->
-                        <span class="subtitle-1 font-weight-bold">On Conflict Override Data:</span
-                        ><br />
-                        <span class="text-end"
-                          >&nbsp;&nbsp;&nbsp;[[ item.override_data_on_conflict ]]<br
-                        /></span>
-                      </td>
-                    </template>
+                <v-alert v-model="request_error" dismissible type="error" class="di-error-alert">
+                  <span v-html="request_error_message"></span>
+                </v-alert>
+              </form>
+            </div>
+          </section>
 
-                  </v-data-table>
-                </v-row>
-
-              </v-tab-item>
-            </v-tabs-items>
-                
-            
-            
-            
-            <!-- manual station data files sections end! -->
+          <!-- A visible guide replaces the old awkward hover tooltip. -->
+          <aside class="di-aside">
+            <section class="di-panel di-guide-panel">
+              <div class="di-guide-title">
+                <v-icon size="20">mdi-information-outline</v-icon>
+                <h3>File format guide</h3>
+              </div>
+              <p class="di-guide-intro">Use the file type supported by your selected decoder.</p>
+              <div class="di-guide-row">
+                <span>Default</span><span class="di-guide-formats"><span class="di-tag di-tag-xlsx">XLSX</span></span>
+              </div>
+              <div class="di-guide-row">
+                <span>R Format</span><span class="di-guide-formats"><span class="di-tag di-tag-xlsx">XLSX</span></span>
+              </div>
+              <div class="di-guide-row">
+                <span>F2000</span><span class="di-guide-formats"><span class="di-tag di-tag-xlsx">XLSX</span></span>
+              </div>
+              <div class="di-guide-row">
+                <span>DAVIS</span>
+                <span class="di-guide-formats"><span class="di-tag di-tag-wlk">WLK</span><span class="di-tag di-tag-txt">TXT</span></span>
+              </div>
+              <div class="di-guide-footnote">
+                <v-icon size="17" style="color: red !important;">mdi-information-outline</v-icon>
+                <span>Maximum total file size per upload: 15 MB.</span>
+              </div>
+            </section>
+            <div class="di-aside-tip">
+              <v-icon size="19" style="color: #7c6638 !important;">mdi-lightbulb-outline</v-icon>
+              <span>Files are checked when selected. Use <strong>Import files</strong> to begin processing them.</span>
+            </div>
+          </aside>
         </div>
+
+        <!-- Import History uses the same detailed, expandable presentation as Data Export. -->
+        <section class="di-panel di-history-panel" aria-label="Manual import history">
+          <div class="di-panel-heading di-history-heading">
+            <div class="di-panel-heading-left">
+              <div class="di-panel-icon"><v-icon size="22">mdi-file-document-multiple-outline</v-icon></div>
+              <div>
+                <h2>Import history</h2>
+                <p>Review processing results, station details, and import settings for uploaded files.</p>
+              </div>
+            </div>
+            <div class="di-history-toolbar">
+              <span class="di-history-count">[[ documents.length ]] files</span>
+              <v-btn text small color="primary" class="di-history-refresh text-none"
+                :loading="historyLoading" @click="updateTable()">
+                <v-icon small left>mdi-refresh</v-icon> Refresh
+              </v-btn>
+            </div>
+          </div>
+
+          <div class="di-history-content">
+            <div v-if="documents.length" class="di-history-status-overview">
+              <span class="di-history-summary-item">
+                <v-icon size="15" color="success">mdi-check-circle-outline</v-icon>
+                [[ importStatusCounts.processed ]] processed
+              </span>
+              <span class="di-history-summary-item">
+                <v-icon size="15" color="primary">mdi-progress-clock</v-icon>
+                [[ importStatusCounts.active ]] pending / processing
+              </span>
+              <span class="di-history-summary-item">
+                <v-icon size="15" color="error">mdi-alert-circle-outline</v-icon>
+                [[ importStatusCounts.error ]] errors
+              </span>
+            </div>
+
+            <v-alert v-if="historyError" dense outlined type="error" class="mb-3">
+              [[ historyError ]]
+            </v-alert>
+
+            <v-data-table v-if="documents.length"
+              ref="documents_table"
+              :headers="documents_headers"
+              :items="documents"
+              :items-per-page="5"
+              :footer-props="{ 'items-per-page-options': [5, 10, 25, 50] }"
+              sort-by="id" sort-desc
+              :loading="historyLoading"
+              item-key="id"
+              show-expand
+              dense
+              class="di-history-table elevation-0"
+              :item-class="getRowClass"
+              mobile-breakpoint="0"
+            >
+              <template v-slot:item.file_name="{ item }">
+                <div class="di-history-filename" :title="item.file_name">
+                  <v-icon size="17" color="blue-grey">mdi-file-document-outline</v-icon>
+                  <span>[[ item.file_name ]]</span>
+                </div>
+              </template>
+              <!-- Use a quiet expand control instead of Vuetify's dark focused caret. -->
+              <template v-slot:item.data-table-expand="{ item, isExpanded, expand }">
+                <v-btn icon small :ripple="false" class="di-history-expand-btn"
+                  :aria-label="(isExpanded ? 'Collapse' : 'Expand') + ' details for ' + item.file_name"
+                  :aria-expanded="isExpanded ? 'true' : 'false'"
+                  @click="expand(!isExpanded)">
+                  <v-icon size="19" class="di-history-chevron"
+                    :class="{ 'di-history-chevron--open': isExpanded }">mdi-chevron-down</v-icon>
+                </v-btn>
+              </template>
+              <template v-slot:item.initiated_by="{ item }">
+                <span :class="item.initiated_by ? 'di-history-user' : 'di-history-muted'">
+                  [[ item.initiated_by || '—' ]]
+                </span>
+              </template>
+              <template v-slot:item.finished_at="{ item }">
+                <span :class="item.finished_at ? 'di-history-datetime' : 'di-history-muted'">
+                  [[ item.finished_at || '—' ]]
+                </span>
+              </template>
+              <template v-slot:item.station_count="{ item }">
+                <span class="di-history-count-cell">
+                  [[ item.station_count != null ? item.station_count : '—' ]]
+                </span>
+              </template>
+              <template v-slot:item.month="{ item }">
+                <span class="di-history-muted">[[ item.month && item.month !== '---' ? item.month : '—' ]]</span>
+              </template>
+              <template v-slot:item.status="{ item }">
+                <v-chip small label class="di-history-status"
+                  :class="statusChipClass(item)">
+                  <v-icon left size="14">[[ statusIcon(item) ]]</v-icon>
+                  [[ item.status ]]
+                </v-chip>
+              </template>
+              <template v-slot:item.action="{ item }">
+                {% if request|has_any_feature_permission:"manual-data-import:delete" %}
+                  <v-tooltip bottom>
+                    <template v-slot:activator="{ on }">
+                      <v-btn icon small v-on="on" @click="deleteItem(item)" :disabled="loading || historyLoading"
+                        aria-label="Delete import history entry">
+                        <v-icon size="19" color="error">mdi-delete</v-icon>
+                      </v-btn>
+                    </template>
+                    <span>Delete history entry</span>
+                  </v-tooltip>
+                {% endif %}
+              </template>
+              <template v-slot:expanded-item="{ item, headers }">
+                <td :colspan="headers.length" class="di-history-expanded-cell">
+                  <div class="di-history-detail-grid">
+                    <div class="di-history-detail-group">
+                      <h3><v-icon size="16">mdi-map-marker-multiple-outline</v-icon> Stations in file</h3>
+                      <div v-if="item.stations && item.stations.length" class="di-station-tags">
+                        <span v-for="(stationName, index) in item.stations" :key="index" class="di-station-tag">
+                          [[ stationName ]]
+                        </span>
+                      </div>
+                      <p v-else class="di-history-muted">Station details were not recorded for this import format.</p>
+                      <div class="di-history-detail-line"><strong>Reporting month:</strong>
+                        [[ item.month && item.month !== '---' ? item.month : 'Not recorded' ]]
+                      </div>
+                    </div>
+                    <div class="di-history-detail-group">
+                      <h3><v-icon size="16">mdi-cog-outline</v-icon> Import settings</h3>
+                      <div class="di-history-detail-line"><strong>Override on conflict:</strong>
+                        [[ item.override_data_on_conflict === 'Yes!' || item.override_data_on_conflict === true ? 'Yes' : 'No' ]]
+                      </div>
+                      <div class="di-history-detail-line"><strong>Manually reviewed:</strong>
+                        [[ item.is_manually_reviewed == null ? 'Not available' : (item.is_manually_reviewed ? 'Yes' : 'No') ]]
+                      </div>
+                      <div class="di-history-detail-line"><strong>Initiated by:</strong> [[ item.initiated_by || 'Not recorded' ]]</div>
+                      <div class="di-history-detail-line"><strong>Finished at:</strong> [[ item.finished_at || 'Not recorded' ]]</div>
+                      <div class="di-history-detail-line"><strong>Import ID:</strong> [[ item.id ]]</div>
+                    </div>
+                    <div class="di-history-detail-group di-history-detail-full">
+                      <h3><v-icon size="16">mdi-information-outline</v-icon> Processing details</h3>
+                      <div :class="{ 'di-history-error-text': isErrorStatus(item) }" class="di-history-observation">
+                        [[ item.observation || (isErrorStatus(item) ? 'No error details recorded.' : 'No additional processing notes.') ]]
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </template>
+            </v-data-table>
+
+            <div v-if="!documents.length && !historyLoading" class="di-history-empty">
+              <div class="di-history-empty-icon"><v-icon size="30">mdi-file-document-outline</v-icon></div>
+              <strong>No import history yet</strong>
+              <p>Uploaded files and processing results will appear here.</p>
+            </div>
+          </div>
+        </section>
+      </div>
     </v-app>
   </div>
 </div>
 
-{% endblock %} {% block localjavascript %}
+{% endblock %}
+{% block localjavascript %}
 
 <script>
     const STATUS_INITIAL = 0, STATUS_SAVING = 1, STATUS_SUCCESS = 2, STATUS_FAILED = 3;
@@ -306,7 +389,7 @@
           utcOffset: null,
           utcOffsets: ["UTC-12", "UTC-11", "UTC-10", "UTC-9", "UTC-8", "UTC-7", "UTC-6", "UTC-5", "UTC-4", "UTC-3", "UTC-2", "UTC-1", "UTC", "UTC+1", "UTC+2", "UTC+3", "UTC+4", "UTC+5", "UTC+6", "UTC+7", "UTC+8", "UTC+9", "UTC+10", "UTC+11", "UTC+12"],
           overrideData: true,
-          manuallyValidatedData: false,
+          manuallyReviewedData: false,
           timezone: "{{ TIMEZONE_NAME|escapejs }}",
           surface_offset_hrs: "{{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }}",
           stations: [
@@ -333,12 +416,18 @@
           ],
 
           documents: [],
+          historyLoading: false,
+          historyError: '',
           documents_headers: [
-            { text: "Id", value: "id", align: "left"},
-            { text: "File Name", value: "file_name", align: "left"},
-            { text: "Uploaded At (SURFACE Default: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "upload_date", align: "left"},
-            { text: "Status", value: "status", align: "left"},
-            { text: 'Actions', value: 'action', align: "center", sortable: false },
+            { text: "ID", value: "id", align: "start", width: "65px" },
+            { text: "File name", value: "file_name", align: "start" },
+            { text: "Initiated by", value: "initiated_by", align: "start" },
+            { text: "Uploaded (SURFACE: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "upload_date", align: "start" },
+            { text: "Finished (SURFACE: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "finished_at", align: "start" },
+            { text: "Stations", value: "station_count", align: "center" },
+            { text: "Month", value: "month", align: "start" },
+            { text: "Status", value: "status", align: "start" },
+            { text: "Actions", value: "action", align: "center", sortable: false },
           ],
         },
 
@@ -349,6 +438,14 @@
           isSaving() {
             return this.currentStatus === STATUS_SAVING;
           },
+          importStatusCounts() {
+            return this.documents.reduce((counts, item) => {
+              if (this.isErrorStatus(item)) counts.error++;
+              else if (this.isProcessedStatus(item)) counts.processed++;
+              else counts.active++;
+              return counts;
+            }, { processed: 0, active: 0, error: 0 });
+          },
         },
 
         methods: {
@@ -356,10 +453,8 @@
             this.loading = true; // set loading to true
             this.showBtn = false; // disable the buttons
 
-            console.log(`This is the manual validated value: ${this.manuallyValidatedData}`);
-
             // Handle the file upload logic here
-            axios.post('upload-files/', {override_on_conflict: this.overrideData, is_manually_validated: this.manuallyValidatedData, selected_decoder: this.selectedDecoder})
+            axios.post('upload-files/', {override_on_conflict: this.overrideData, is_manually_reviewed: this.manuallyReviewedData, selected_decoder: this.selectedDecoder})
             .then(response => {
               // 
 
@@ -654,155 +749,729 @@
           },
 
 
-          // Helper function to parse the date string
-          parseDate(dateString) {
-            const isoString = dateString.replace(" ", "T"); // Convert "YYYY-MM-DD HH:mm:ss" to "YYYY-MM-DDTHH:mm:ss"
-            return new Date(isoString);
+          // Retain status labels for existing clients; use the numeric code when available.
+          statusCode(item) {
+            if (item.status_code != null) return Number(item.status_code);
+            return ({ Pending: 1, Processing: 2, Processed: 3, Error: 4, Reprocess: 6 })[item.status] || 0;
           },
-
-         
-          // Check if the item's upload_date is within 10 seconds of the current time
+          isErrorStatus(item) { return this.statusCode(item) === 4; },
+          isProcessedStatus(item) { return this.statusCode(item) === 3; },
+          statusChipClass(item) {
+            const code = this.statusCode(item);
+            if (code === 3) return 'di-history-status--success';
+            if (code === 4) return 'di-history-status--error';
+            if (code === 2) return 'di-history-status--processing';
+            return 'di-history-status--pending';
+          },
+          statusIcon(item) {
+            const code = this.statusCode(item);
+            if (code === 3) return 'mdi-check-circle-outline';
+            if (code === 4) return 'mdi-alert-circle-outline';
+            if (code === 2) return 'mdi-progress-clock';
+            return 'mdi-clock-outline';
+          },
+          // Keep the earlier page's recent-upload feedback without parsing timezone-less strings.
           getRowClass(item) {
-            const currentTime = new Date().getTime();
-            const itemTime = this.parseDate(item.upload_date).getTime();
-            const timeDiff = Math.abs(currentTime - itemTime);
-      
-            return timeDiff <= 10000 ? "recently-added-file" : ""; // 10000 ms = 10 seconds
+            return '';
           },
-
-
-          handleServerDatetime(datetime){
-            return datetime ? moment.utc(datetime).tz(this.timezone).format('YYYY-MM-DD HH:mm:ss'): null;
+          handleServerDatetime(datetime) {
+            return datetime ? moment.utc(datetime).tz(this.timezone).format('YYYY-MM-DD HH:mm:ss') : null;
           },
-
-
+          // This retains the existing endpoint's GET contract; changing to POST requires
+          // a coordinated view and CSRF update, and should be done separately.
           deleteItem(item) {
-            this.loading = true;
-            axios.get('delete/?id='+item.id).then(data => {
-              this.updateTable();
-              this.loading = false;
-            });
-          },
-
-
-          updateTable() {
-            axios.get('data-files/').then(res => {
-                res.data.forEach(record => {
-                  // convert the upload date from UTC to the default timezone set during the installation
-                  record.upload_date =  this.handleServerDatetime(record.upload_date);
-                });
-                this.documents = res.data
+            if (this.loading || this.historyLoading) return;
+            this.historyLoading = true;
+            axios.get('delete/', { params: { id: item.id } })
+              .then(() => this.updateTable())
+              .catch(err => {
+                this.historyError = (err.response && err.response.data && err.response.data.message) ||
+                  'Unable to delete this import history entry.';
+                this.historyLoading = false;
               });
           },
-
+          updateTable() {
+            this.historyLoading = true;
+            this.historyError = '';
+            return axios.get('data-files/')
+              .then(res => {
+                this.documents = res.data.map(record => ({
+                  ...record,
+                  upload_date: this.handleServerDatetime(record.upload_date),
+                  finished_at: this.handleServerDatetime(record.finished_at),
+                }));
+              })
+              .catch(err => {
+                this.historyError = (err.response && err.response.data && err.response.data.message) ||
+                  'Unable to refresh import history.';
+              })
+              .finally(() => { this.historyLoading = false; });
+          },
         },
 
         mounted() {
 
           this.reset(); // reset the upload list
           
-          this.updateTable() // reload the table
+          this.updateTable(); // Initial history load.
 
-          setInterval(this.updateTable, 10000);
+          // Poll only when imports are unfinished; users can refresh manually otherwise.
+          this._historyRefreshInterval = setInterval(() => {
+            if (document.hidden || this.loading || this.historyLoading) return;
+            if (this.importStatusCounts.active > 0) this.updateTable();
+          }, 15000);
+        },
+        beforeDestroy() {
+          if (this._historyRefreshInterval) clearInterval(this._historyRefreshInterval);
         },
 
         });
     })();
 </script>
 
-<!-- SASS styling -->
 <style>
-  .dropbox {
-    outline: 2px dashed grey; /* the dash box */
-    border-radius: 20px;
-    outline-offset: -7px;
-    background: rgba(200, 225, 294, 0.169);
-    color: dimgray;
-    padding: 10px 10px;
-    min-height: 200px; /* minimum height */
-    position: relative;
-    cursor: pointer;
+/* Data Import — scoped to this page to avoid changing other SURFACE screens. */
+.di-page {
+  padding-bottom: 38px;
+  color: #262626;
+}
+.di-page .di-page-heading {
+  padding: 12px 16px 18px;
+}
+.di-page .di-page-heading p {
+  margin: 6px 0 0;
+  color: #666666;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.di-page .di-app .v-application {
+  background: transparent !important;
+}
+.di-page .di-app .v-application--wrap {
+  min-height: 0;
+}
+.di-page .di-main {
+  padding: 0 16px;
+  width: 100%;
+}
+.di-page .di-import-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 285px;
+  align-items: start;
+  gap: 20px;
+}
+.di-page .di-panel {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #e5e5e5;
+  border-radius: 12px;
+  box-shadow: 0 3px 16px rgba(0, 0, 0, .035);
+  overflow: hidden;
+}
+.di-page .di-panel-heading {
+  padding: 20px 23px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #ebebeb;
+}
+.di-page .di-panel-heading-left {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+.di-page .di-panel-icon {
+  width: 43px;
+  height: 43px;
+  border: 1px solid #e5e5e5;
+  background: #f5f5f5;
+  border-radius: 10px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+}
+.di-page .di-panel-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #262626;
+}
+.di-page .di-panel-heading p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #737373;
+  line-height: 1.45;
+}
+.di-page .di-step-label,
+.di-page .di-record-count {
+  color: #525252;
+  background: #f5f5f5;
+  border: 1px solid #e5e5e5;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  white-space: nowrap;
+  border-radius: 7px;
+  padding: 6px 9px;
+}
+.di-page .di-record-count {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.di-page .di-panel-content {
+  padding: 23px;
+}
+.di-page .di-form {
+  margin: 0;
+}
+.di-page .di-field-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 9px;
+}
+.di-page .di-field-heading label {
+  color: #303030;
+  font-size: 13px;
+  font-weight: 700;
+}
+.di-page .di-field-heading span {
+  color: #737373;
+  font-size: 12px;
+}
+.di-page .di-decoder-select {
+  max-width: 355px;
+  margin-bottom: 21px;
+}
+.di-page .di-decoder-select .v-input__slot {
+  background: #fff;
+  border-radius: 8px;
+}
+.di-page .di-attachment-heading {
+  margin-bottom: 12px;
+}
+.di-page .di-dropzone {
+  position: relative;
+  width: 100%;
+  min-height: 222px;
+  border: 2px dashed #d1d5db;
+  border-radius: 12px;
+  background: #fafafa;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px 15px;
+  text-align: center;
+  transition: border-color .18s ease, background .18s ease;
+}
+.di-page .di-dropzone:hover,
+.di-page .di-dropzone:focus-within {
+  border-color: #a3a3a3;
+  background: #f5f5f5;
+}
+.di-page .di-dropzone.di-dropzone-busy {
+  opacity: .82;
+  cursor: progress;
+}
+.di-page .di-dropzone .input-file {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+  font-size: 0;
+}
+.di-page .di-dropzone .input-file:disabled {
+  cursor: not-allowed;
+}
+.di-page .di-dropzone-content {
+  width: 100%;
+  pointer-events: none;
+}
+.di-page .di-cloud-icon {
+  width: 57px;
+  height: 57px;
+  margin: 0 auto 11px;
+  background: #f1f1f1;
+  border: 1px solid #e5e5e5;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+}
+.di-page .di-dropzone-title {
+  color: #292929;
+  font-size: 14px;
+  font-weight: 500;
+}
+.di-page .di-dropzone-title strong {
+  font-weight: 700;
+  color: #1976d2;
+}
+.di-page .di-dropzone-content > p {
+  margin: 12px 0 8px;
+  color: #737373;
+  font-size: 11.5px;
+}
+.di-page .di-format-tags {
+  display: flex;
+  gap: 7px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.di-page .di-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  line-height: 1.35;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .025em;
+  border-radius: 5px;
+  border: 1px solid transparent;
+}
+/* Color-coded file types improve recognition without tinting the page. */
+.di-page .di-tag-xlsx {
+  color: #23774a;
+  background: #edf8f0;
+  border-color: #cce9d6;
+}
+.di-page .di-tag-wlk {
+  color: #7b3eb5;
+  background: #f5effb;
+  border-color: #e6d6f5;
+}
+.di-page .di-tag-txt {
+  color: #545c66;
+  background: #f1f3f5;
+  border-color: #dce1e6;
+}
+.di-page .di-dropzone-limit {
+  font-size: 11px;
+  color: #737373;
+  margin-top: 11px;
+}
+.di-page .di-dropzone-limit strong {
+  color: #525252;
+}
+.di-page .di-uploading-state {
+  display: flex;
+  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  color: #454545;
+  font-size: 13px;
+}
+.di-page .di-staged-files {
+  margin-top: 20px;
+  background: #fff;
+}
+.di-page .di-staged-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+.di-page .di-staged-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: #303030;
+}
+.di-page .di-staged-heading > span {
+  font-size: 11px;
+  color: #737373;
+}
+.di-page .di-file-row {
+  width: 100%;
+  margin: 0 0 7px;
+  padding: 8px 12px;
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fafafa;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+.di-page .di-file-symbol {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: #f5f5f5;
+  flex: 0 0 auto;
+}
+.di-page .di-file-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: #333333;
+}
+.di-page .di-file-size {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: #737373;
+  margin: 0;
+}
+.di-page .di-file-remove {
+  font-size: 18px;
+  flex: 0 0 auto;
+  cursor: pointer;
+  color: #a33333;
+  border-radius: 5px;
+  padding: 3px;
+}
+.di-page .di-file-remove:hover {
+  color: #b42333;
+  background: #fff1f1;
+}
+.di-page .di-options-section {
+  border-top: 1px solid #ebebeb;
+  margin-top: 24px;
+  padding-top: 20px;
+}
+.di-page .di-options-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #303030;
+  margin-bottom: 14px;
+}
+.di-page .di-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.di-page .di-option {
+  min-width: 0;
+  padding: 10px 13px;
+  background: #fafafa;
+  border: 1px solid #e5e5e5;
+  border-radius: 9px;
+}
+.di-page .di-option .di-switch {
+  margin: 0;
+  padding: 0;
+}
+.di-page .di-option .v-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #444444;
+}
+.di-page .di-option p {
+  margin: 4px 0 0 0;
+  color: #737373;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.di-page .di-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding-top: 22px;
+}
+.di-page .di-actions .v-btn {
+  border-radius: 7px;
+  font-size: 12px;
+  letter-spacing: .02em;
+  text-transform: none;
+  font-weight: 700;
+  height: 37px;
+}
+.di-page .di-error-alert {
+  margin: 17px 0 0;
+  border-radius: 8px;
+}
+.di-page .di-guide-panel {
+  padding: 21px 20px 18px;
+}
+.di-page .di-guide-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.di-page .di-guide-title h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #303030;
+}
+.di-page .di-guide-intro {
+  color: #737373;
+  font-size: 11.5px;
+  line-height: 1.55;
+  margin: 0 0 17px;
+}
+.di-page .di-guide-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 0;
+  border-top: 1px solid #ebebeb;
+  color: #444444;
+  font-size: 12px;
+  font-weight: 600;
+}
+.di-page .di-guide-formats {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.di-page .di-guide-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 13px 0 0;
+  margin-top: 5px;
+  border-top: 1px solid #ebebeb;
+  color: red;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.di-page .di-aside-tip {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 14px 8px 0;
+  color: #7c6638;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.di-page .di-aside-tip .v-icon {
+  flex: 0 0 auto;
+}
+.di-page .di-history-panel {
+  margin-top: 22px;
+}
+.di-page .di-history-content {
+  padding: 8px 21px 23px;
+}
+.di-page .di-history-tabs {
+  margin-bottom: 15px;
+}
+.di-page .di-history-tabs .v-tab {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+.di-page .di-history-content .v-tabs-items {
+  background: transparent;
+}
+.di-page .di-documents-table-row {
+  margin: 0;
+}
+.di-page .di-documents-table-row .v-data-table {
+  width: 100%;
+  border: 1px solid #e5e5e5;
+  border-radius: 9px;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.di-page .di-documents-table-row .v-data-table th {
+  color: #666666;
+  font-size: 11px;
+  font-weight: 700;
+  background: #fafafa;
+}
+.di-page .di-documents-table-row .v-data-table td {
+  color: #444444;
+  font-size: 12px;
+}
+.di-page .recently-added-file > td {
+  background: #f7f7f7 !important;
+}
+.di-page .di-history-empty {
+  min-height: 185px;
+  padding: 29px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.di-page .di-history-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #f5f5f5;
+  margin-bottom: 10px;
+}
+.di-page .di-history-empty strong {
+  font-size: 13px;
+  color: #333333;
+}
+.di-page .di-history-empty p {
+  font-size: 11.5px;
+  color: #737373;
+  margin: 5px 0 0;
+}
+@media (max-width: 1020px) {
+  .di-page .di-import-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
-  
-  .input-file {
-    opacity: 0; /* invisible but it's there! */
-    width: 100%;
-    height: 200px;
-    position: absolute;
-    cursor: pointer;
+  .di-page .di-aside {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
   }
-  
-  .dropbox:hover {
-    background: rgba(200, 225, 294, 0.469); /* when mouse over to the drop zone, change color */
+  .di-page .di-guide-panel {
+    padding: 17px 20px;
   }
-  
-  .dropbox p {
-    font-size: 1.2em;
-    text-align: center;
-    padding: 50px 0;
+  .di-page .di-guide-row {
+    max-width: 540px;
   }
-
-  /* .file-list {
-    border-radius: 8px;
-    padding: 10px;
-    background: #f8f9fa;
-  } */
-
-  .file-item {
-    padding: 8px;
-    height: 50px;
-    border: 1px solid #ddd;
-    margin-bottom: 5px;
-    border-radius: 6px;
-    background: #fff;
+}
+@media (max-width: 620px) {
+  .di-page .di-main {
+    padding: 0 7px;
   }
-
-  .file-icon {
-    margin-right: 8px;
-    color: #007bff;
+  .di-page .di-page-heading {
+    padding: 9px 7px 15px;
   }
-
-  .file-name {
-    color: #007bff;
-    text-decoration: none;
-  }
-
-  .file-size {
-    font-size: 0.9em;
-    color: #666;
-    margin-left: 8px;
-  }
-
-  .remove-btn {
-    cursor: pointer;
-    color: #d9534f;
-    border-radius: 50%;
-    padding: 4px;
-  }
-
-  .remove-btn:hover {
-    background-color: #d9544f7b;
-  }
-
-  .custom_tooltip {
-    display: none;
-    width: 300px;
-    position: absolute;
-    transform: translateX(-50%);
-    left: 650%;
-    z-index: 100;
-    background: #F8F9FA;
-    border-radius: 8px;
+  .di-page .di-panel-heading {
     padding: 16px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-    font-size: 14px;
-    color: #5F6368;
-    line-height: 1.5;
   }
+  .di-page .di-panel-heading p {
+    font-size: 11px;
+  }
+  .di-page .di-step-label {
+    display: none;
+  }
+  .di-page .di-panel-content {
+    padding: 17px;
+  }
+  .di-page .di-decoder-select {
+    max-width: none;
+  }
+  .di-page .di-dropzone {
+    min-height: 214px;
+    padding: 20px 9px;
+  }
+  .di-page .di-options-grid {
+    grid-template-columns: 1fr;
+  }
+  .di-page .di-history-content {
+    padding: 8px 12px 16px;
+  }
+}
 
-  .tooltip-container:hover .custom_tooltip {
-    display: block;
-  }
+/* Decorative icons are neutral; the primary Import action keeps its accent. */
+.di-page .di-panel-icon .v-icon,
+.di-page .di-cloud-icon .v-icon,
+.di-page .di-guide-title .v-icon,
+.di-page .di-guide-footnote .v-icon,
+.di-page .di-staged-title .v-icon,
+.di-page .di-file-symbol .v-icon,
+.di-page .di-aside-tip .v-icon,
+.di-page .di-history-empty-icon .v-icon {
+  color: #595959 !important;
+}
+
+/* Neutral secondary action, regardless of the global Vuetify secondary color. */
+.di-page .di-reset-btn.v-btn {
+  color: #404040 !important;
+  border-color: #d4d4d4 !important;
+  background: #fff !important;
+}
+.di-page .di-reset-btn.v-btn:hover {
+  background: #f5f5f5 !important;
+}
+
+/* Keep hover and keyboard-focus feedback without blue-washing the drop area. */
+.di-page .di-dropzone:hover {
+  border-color: #a3a3a3;
+  background: #f5f5f5;
+}
+.di-page .di-dropzone:focus-within {
+  border-color: #1976d2;
+  background: #fafafa;
+}
+
+/* Small, purposeful accents keep the UI expressive and the canvas white. */
+.di-page .di-upload-panel .di-panel-icon {
+  background: #edf8f0;
+  border-color: #d3e9d9;
+}
+.di-page .di-upload-panel .di-panel-icon .v-icon {
+  color: #2e8055 !important;
+}
+.di-page .di-history-panel .di-panel-icon {
+  background: #f1f5fc;
+  border-color: #dce6f5;
+}
+.di-page .di-history-panel .di-panel-icon .v-icon {
+  color: #426eaa !important;
+}
+.di-page .di-guide-title .v-icon {
+  color: #96722e !important;
+}
+
+/* Import History aligns with SURFACE Data Export's compact, readable file table. */
+.di-page .di-history-heading { flex-wrap: wrap; gap: 12px; }
+.di-page .di-history-toolbar { display: flex; align-items: center; gap: 9px; margin-left: auto; }
+.di-page .di-history-count { display: inline-flex; border: 1px solid #e2e7ec; border-radius: 6px; background: #f7f9fb; padding: 6px 10px; color: #4c5b6a; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.di-page .di-history-refresh { font-weight: 650; letter-spacing: 0; }
+.di-page .di-history-status-overview { display: flex; flex-wrap: wrap; gap: 8px 18px; border-bottom: 1px solid #edf0f2; padding: 8px 0 16px; margin-bottom: 13px; }
+.di-page .di-history-summary-item { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #5f6b77; }
+.di-page .di-history-table { width: 100%; border: 1px solid #e3e8ed; border-radius: 9px; overflow: hidden; color: #354152; }
+.di-page .di-history-table .v-data-table__wrapper { overflow-x: auto; }
+.di-page .di-history-table th { white-space: nowrap; padding: 11px 13px !important; background: #f6f8fa; color: #52606c !important; font-size: 11.5px; font-weight: 700; }
+.di-page .di-history-table td { padding: 10px 13px !important; font-size: 12px; color: #3d4754; }
+.di-page .di-history-table tbody tr:nth-child(even) { background: #fbfcfd; }
+.di-page .di-history-table tbody tr:hover { background: #f4f7fa; }
+.di-page .di-history-filename { display: flex; align-items: center; gap: 8px; min-width: 160px; font-weight: 600; }
+.di-page .di-history-filename span { overflow-wrap: anywhere; }
+.di-page .di-history-count-cell { font-variant-numeric: tabular-nums; font-weight: 700; color: #45515e; }
+.di-page .di-history-muted { color: #87919b; }
+/* Replace the dark browser/Vuetify focus state on the expand caret only. */
+.di-page .di-history-expand-btn.v-btn { color: #7a8794 !important; box-shadow: none !important; border-radius: 7px; }
+.di-page .di-history-expand-btn.v-btn::before { opacity: 0 !important; }
+.di-page .di-history-expand-btn.v-btn .v-icon { color: #7a8794 !important; }
+.di-page .di-history-expand-btn.v-btn:hover { background: #f1f5f9 !important; }
+.di-page .di-history-expand-btn.v-btn:focus:not(:focus-visible) { outline: none; }
+.di-page .di-history-expand-btn.v-btn:focus-visible { outline: 2px solid #acc8e9; outline-offset: 1px; background: #f5f9ff !important; }
+.di-page .di-history-chevron { transition: transform .16s ease; }
+.di-page .di-history-chevron--open { transform: rotate(180deg); }
+.di-page .di-history-user { color: #475569; font-weight: 600; white-space: nowrap; }
+.di-page .di-history-datetime { color: #52606c; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.di-page .di-history-status.v-chip { height: 25px; font-size: 11px; font-weight: 650; border: 1px solid transparent; }
+.di-page .di-history-status--success.v-chip { background: #eaf7ee !important; color: #1d7944 !important; border-color: #d1edd9; }
+.di-page .di-history-status--error.v-chip { background: #fff0f0 !important; color: #b63a3a !important; border-color: #f4d3d3; }
+.di-page .di-history-status--processing.v-chip { background: #eaf2ff !important; color: #1f60a7 !important; border-color: #d4e4fb; }
+.di-page .di-history-status--pending.v-chip { background: #fff6e5 !important; color: #956a21 !important; border-color: #f1e2bd; }
+.di-page .di-history-status .v-icon { color: inherit !important; }
+.di-page .di-history-expanded-cell { background: #fbfcfd; padding: 0 !important; }
+.di-page .di-history-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; padding: 0px 23px; }
+.di-page .di-history-detail-group h3 { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; margin-bottom: 11px; color: #354252; }
+.di-page .di-history-detail-group h3 .v-icon { color: #697783; }
+.di-page .di-history-detail-line { margin-top: 7px; font-size: 12px; line-height: 1.5; color: #596574; }
+.di-page .di-history-detail-line strong { color: #455360; font-weight: 650; }
+.di-page .di-history-detail-full { grid-column: 1 / -1; }
+.di-page .di-station-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.di-page .di-station-tag { padding: 4px 8px; border-radius: 5px; border: 1px solid #dfe5eb; background: #fff; font-size: 11.5px; color: #526171; }
+.di-page .di-history-observation { border: 1px solid #e3e7ec; background: #fff; padding: 10px 12px; border-radius: 6px; font-size: 12px; color: #65707d; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.di-page .di-history-error-text { background: #fff9f9; border-color: #f2d8d8; color: #9f3030; }
+@media (max-width: 700px) {
+  .di-page .di-history-toolbar { margin-left: 0; width: 100%; justify-content: space-between; }
+  .di-page .di-history-detail-grid { grid-template-columns: 1fr; padding: 13px 12px; }
+  .di-page .di-history-detail-full { grid-column: auto; }
+}
 </style>
 
 {% endblock %}

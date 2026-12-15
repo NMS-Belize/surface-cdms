@@ -7,6 +7,7 @@ import os
 import socket
 import uuid
 from datetime import datetime, timedelta, timezone, date
+from datetime import time as datetimetime
 import calendar
 from ftplib import FTP, error_perm, error_reply
 from time import sleep, time
@@ -16,9 +17,11 @@ import csv
 import tempfile
 import urllib3
 from minio import Minio
+from itertools import islice
 
 import math, cmath
 from matplotlib.transforms import Bbox
+from matplotlib import cm, colors
 from metpy.interpolate import interpolate_to_grid
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils.dataframe import dataframe_to_rows
@@ -43,12 +46,13 @@ import wx.export_surface_oscar as exso
 from celery import shared_task, current_app
 from celery.utils.log import get_task_logger
 from django.core.cache import cache
-from django.db import connection
+from django.db import connection, connections, OperationalError, InterfaceError, transaction
+from django.utils import timezone as django_timezone
 from django.utils.timezone import now
 from django.db.models import Count, Q
-from django.db import transaction
 from django_celery_beat.models import PeriodicTask
-
+from wx.utils import generate_expected_times
+from wx import qc_review as _review
 
 from tempestas_api import settings
 from wx.decoders.flash import read_data as read_data_flash
@@ -66,6 +70,7 @@ from wx.decoders.weatherlink_json import read_file as read_file_weatherlink_json
 from wx.decoders.f2000 import read_file as read_file_f2000
 from wx.decoders.davis import read_file as read_file_davis
 from wx.decoders.R_format import read_file as read_file_R_format
+from wx.decoders.insert_missing_raw_data import insert_missing
 from wx.models import DataFile, CombineDataFile
 from wx.models import Document
 from wx.models import NoaaDcp
@@ -85,11 +90,18 @@ import pandas as pd
 from wx.models import Variable
 from wx.models import QcPersistThreshold, BackupTask, BackupLog, StagedRawData, StagedRawDataTask
 from wx.enums import QualityFlagEnum
+from wx.backup_scheduling import backup_now_utc, backup_timezone
+from wx.backup_recovery import (
+    BackupLogHeartbeat,
+    reconcile_stale_backup_logs,
+)
+from sqlalchemy import create_engine
 
 NOT_CHECKED = QualityFlagEnum.NOT_CHECKED.id
 SUSPICIOUS = QualityFlagEnum.SUSPICIOUS.id
 BAD = QualityFlagEnum.BAD.id
 GOOD = QualityFlagEnum.GOOD.id
+MISSING = QualityFlagEnum.MISSING.id
 
 logger = get_task_logger(__name__)
 db_logger = get_task_logger('db')
@@ -97,23 +109,6 @@ db_logger = get_task_logger('db')
 def get_connection():
     return psycopg2.connect(settings.SURFACE_CONNECTION_STRING)
 
-############################################################
-
-
-from wx.wave_data_generator import gen_dataframe_and_filename, format_and_send_data
-from wx.models import FTPServer
-
-@shared_task
-def gen_toa5_file():
-    logger.info('Inside dcp_tasks_scheduler')
-    df, filename = gen_dataframe_and_filename()
-    format_and_send_data(df, filename)
-
-
-############################################################
-
-
-from sqlalchemy import create_engine
 
 ENGINE = create_engine(
     f"postgresql+psycopg2://{settings.SURFACE_DB_USER}:{settings.SURFACE_DB_PASSWORD}@{settings.SURFACE_DB_HOST}:5432/{settings.SURFACE_DB_NAME}",
@@ -121,13 +116,67 @@ ENGINE = create_engine(
 )
 
 
+# Postgres Backup Procedure
 ############################################################
+# Existing global lock: scheduled and manual jobs MUST use the SAME key.
+BACKUP_LOCK_KEY = 'backup_postgres_lock'
+BACKUP_LOCK_TIMEOUT = 60 * 60 * 12
+
+
+def try_backup_lock():
+    return cache.add(BACKUP_LOCK_KEY, 'running', timeout=BACKUP_LOCK_TIMEOUT)
+
+
+def release_backup_lock():
+    # Preserves your existing behavior, but note the ownership caveat below.
+    cache.delete(BACKUP_LOCK_KEY)
+
+
+@shared_task
+def backup_postgres():
+    """Scheduled dispatcher; cron expressions mean local time in TIMEZONE_NAME."""
+    if not try_backup_lock():
+        logger.warning('Scheduled PostgreSQL backup skipped: another backup is running.')
+        return {'status': 'SKIPPED'}
+
+    try:
+        # Do not label naive datetime.now() as UTC; obtain a real UTC instant.
+        now_utc = backup_now_utc()
+        now_local = now_utc.astimezone(backup_timezone())
+
+        for entry in BackupTask.objects.filter(is_active=True).select_related('ftp_server'):
+            if croniter.match(entry.cron_schedule, now_local):
+                backup_process(entry)
+
+        backup_free_orphaned_files(orphan_retention_days=30)
+        return {'status': 'FINISHED'}
+    finally:
+        release_backup_lock()
+
+
+@shared_task
+def run_backup_task_now(backup_task_id):
+    """Manual trigger. Runs exactly one task, regardless of active/cron state."""
+    if not try_backup_lock():
+        logger.warning('Manual PostgreSQL backup skipped: another backup is running.')
+        return {'status': 'SKIPPED', 'reason': 'Another backup is already running'}
+
+    try:
+        entry = BackupTask.objects.select_related('ftp_server').get(pk=backup_task_id)
+        backup_process(entry)
+        # backup_process() currently records SUCCESS/FTP ERROR/BACKUP ERROR in BackupLog
+        # and returns None. FINISHED here does NOT mean that the backup succeeded.
+        return {'status': 'FINISHED', 'backup_task_id': backup_task_id}
+    finally:
+        release_backup_lock()
+
 
 def backup_set_running(backup_task, started_at, file_path):
     status = 'RUNNING'
     message = 'Backup process is currently running.'
     new_log = BackupLog(backup_task=backup_task,
                         started_at=started_at,
+                        last_heartbeat_at=started_at,
                         status=status,
                         message=message,
                         file_path=file_path)
@@ -210,24 +259,33 @@ def backup_create(file_path):
 
 
 def backup_ftp(file_name, file_path, ftp_server, remote_folder):
-    # remote_file_path = os.path.join(remote_folder, file_name)
+    """Upload a finished archive. 60 seconds is the per-socket inactivity timeout.
 
-    with FTP() as ftp:
+    The timeout does not limit total transfer duration; an active transfer can
+    take hours. A directory listing after STOR is not necessary and can hang
+    when the FTP server or its data channel becomes unavailable.
+    """
+    logger.info('Starting FTP upload for backup file %s', file_name)
+
+    with FTP(timeout=60) as ftp:
         ftp.connect(host=ftp_server.host, port=ftp_server.port)
         ftp.login(user=ftp_server.username, passwd=ftp_server.password)
-        # ftp.set_pasv(val = not ftp_server.is_active_mode)
-
-        # Make sure we are in the target folder
         ftp.cwd(remote_folder)
 
-        with open(file_path, "rb") as file:
-            ftp.storbinary(f"STOR {file_name}", file)
+        with open(file_path, 'rb') as backup_file:
+            # STOR completes only when the FTP server acknowledges the upload.
+            response = ftp.storbinary(f'STOR {file_name}', backup_file)
 
-        # with open(file_path, "rb") as file:
-        #     ftp.storbinary(f"STOR {remote_file_path}", file)
+        logger.info(
+            'FTP upload acknowledged for %s: %s',
+            file_name,
+            response,
+        )
 
-        ftp.dir()
-        ftp.quit()
+        # Do NOT call ftp.dir(): a second data connection is unnecessary here.
+        # The FTP context manager handles connection shutdown on exit.
+
+    logger.info('FTP connection closed for %s', file_name)
 
 
 def backup_log(log_id, backup_task, started_at, finished_at, status, message, file_path):
@@ -318,7 +376,7 @@ def backup_process(_entry):
     file_name = None
     file_path = None    
 
-    started_at = pytz.UTC.localize(datetime.now())
+    started_at = backup_now_utc()
     
     try:
         file_name = f"{started_at.strftime('%Y%m%d_%I%M_%p')}_{_entry.file_name}.tar.gz"
@@ -327,34 +385,57 @@ def backup_process(_entry):
 
         log_id = backup_set_running(_entry, started_at, file_path)
 
-        backup_create(file_path)
+        # A background heartbeat updates BackupLog even while pg_basebackup
+        # and tar compression block this Celery worker's main thread.
+        with BackupLogHeartbeat(log_id):
+            backup_create(file_path)
 
-        if _entry.ftp_server is not None:
-            try:
-                
-                # send backup via FTP
-                backup_ftp(file_name, file_path, _entry.ftp_server, _entry.remote_folder)
-
+            if _entry.ftp_server is not None:
+                try:
+                    # Transfer the completed local archive to the FTP server.
+                    backup_ftp(file_name, file_path, _entry.ftp_server, _entry.remote_folder)
+                    status = 'SUCCESS'
+                    message = 'Backup created and successfully sent via FTP.'
+                except Exception as e:
+                    status = 'FTP ERROR'
+                    message = str(e)
+                    logger.error('Exception happened during backup ftp %s', e)
+            else:
                 status = 'SUCCESS'
-                message = 'Backup created and successfully send via FTP.'
-            except Exception as e:
-                status = 'FTP ERROR'
-                message = str(e)
-                logger.error('Exception happened during backup ftp %s' %(e))                    
-        else:
-            status = 'SUCCESS'
-            message = 'Backup created.'
+                message = 'Backup created.'
 
     except Exception as e:
         status = 'BACKUP ERROR'
         message = str(e)
         logger.error('Exception happened during backup creation %s' %(e))
     finally:
-        finished_at = pytz.UTC.localize(datetime.now())
+        finished_at = backup_now_utc()
 
-        backup_log(log_id, _entry, started_at, finished_at, status, message, file_path)
+        # If PostgreSQL restarted during pg_basebackup, the original Django
+        # connection can be dead. Retry the *final log update* briefly using
+        # a fresh connection. If all attempts fail, Celery Beat will later
+        # reconcile this stale RUNNING log as INTERRUPTED.
+        try:
+            for attempt in range(3):
+                try:
+                    connections.close_all()
 
-        backup_free(_entry, started_at)
+                    backup_log(log_id, _entry, started_at, finished_at, status, message, file_path)
+
+                    break
+                except (OperationalError, InterfaceError):
+                    if attempt == 2:
+                        logger.exception('Unable to finalize BackupLog %s', log_id)
+                        raise
+                    sleep(5)
+        finally:
+            # Keep retention cleanup independent from the log update, so an
+            # outage does not permanently suppress all future cleanup.
+            try:
+                connections.close_all()
+                backup_free(_entry, started_at)
+            except Exception:
+                logger.exception('Backup retention cleanup failed for task %s', _entry.pk)
 
 
 def backup_free_orphaned_files(orphan_retention_days=30):
@@ -478,41 +559,16 @@ def backup_free_orphaned_files(orphan_retention_days=30):
         "deleted_orphan_logs": deleted_orphan_logs_count,
     }
 
-
-@shared_task
-def backup_postgres():
-
-    lock_key = "backup_postgres_lock"
-    lock_timeout = 60 * 60 * 12  # 12 hours
-
-    # If lock already exists, another backup_postgres is still running.
-    if not cache.add(lock_key, "running", timeout=lock_timeout):
-        logger.warning("backup_postgres skipped because another backup_postgres is already running.")
-        return
-
-    try:
-        now = pytz.UTC.localize(datetime.now())
-
-        _backup_tasks = BackupTask.objects.filter(is_active=True)
-
-        for _entry in _backup_tasks:
-            if croniter.match(_entry.cron_schedule, now):
-                backup_process(_entry)
-
-        # Clean up old backup files that no longer belong to any existing BackupTask.
-        backup_free_orphaned_files(orphan_retention_days=30)
-
-    finally:
-        cache.delete(lock_key)
-
 ############################################################
 
 
 @shared_task
 def calculate_hourly_summary(start_datetime=None, end_datetime=None, station_id_list=None):
     """
-        IMPORTANT: Hourly summaries are ran on SUSPICIOUS, GOOD and NOT CHECKED
-        
+        Completed validation: include validated Good (4), using consisted
+        when present and measured otherwise. Unvalidated observations: include
+        only AQC Not checked (1) or Good (4), using measured only.
+        Null and configured missing values are excluded.
         Hourly SUMMARIES include the top of the next hour and exclude the top of the current hour
         eg: (1300,1400]
 
@@ -541,7 +597,6 @@ def calculate_hourly_summary(start_datetime=None, end_datetime=None, station_id_
     if start_datetime > end_datetime:
         print('Error - start date is more recent than end date.')
         return
-    
     # ✅ Normalize to the hour bucket
     hour_start = start_datetime.replace(minute=0, second=0, microsecond=0)
     hour_end = hour_start + timedelta(hours=1)
@@ -598,10 +653,24 @@ def calculate_hourly_summary(start_datetime=None, end_datetime=None, station_id_
                 count(calc.value) AS num_records
             FROM 
                 raw_data rd
-                ,LATERAL (SELECT CASE WHEN rd.consisted IS NOT NULL THEN rd.consisted ELSE rd.measured END as value) AS calc
+                ,LATERAL (
+                    SELECT CASE
+                        -- A correction contributes only after validation.
+                        WHEN rd.is_validated
+                            THEN COALESCE(rd.consisted, rd.measured)
+                        ELSE rd.measured
+                    END AS value
+                ) AS calc
             WHERE rd.datetime > %(hour_start)s
               AND rd.datetime <=  %(hour_end)s
-              AND (rd.manual_flag in (1,4) OR (rd.manual_flag IS NULL AND rd.quality_flag in (1,2,4)))
+              AND (
+                  -- Completed validation takes precedence over AQC.
+                  (rd.is_validated AND rd.validated_flag = 4)
+                  OR (
+                      NOT rd.is_validated
+                      AND rd.quality_flag IN (1, 4)
+                  )
+              )
               AND NOT rd.is_daily
               AND calc.value != %(MISSING_VALUE)s
               AND station_id = ANY(%(station_ids)s) 
@@ -632,6 +701,11 @@ def calculate_hourly_summary(start_datetime=None, end_datetime=None, station_id_
 def calculate_daily_summary(start_date=None, end_date=None, station_id_list=None):
     """
     Calculate (or recalculate) DAILY summaries.
+
+    Completed validation: include validated Good (4), using consisted when
+    present and measured otherwise. Unvalidated observations: include only
+    AQC Not checked (1) or Good (4), using measured only.
+    Null and configured missing values are excluded.
 
     IMPORTANT DESIGN RULES
     ----------------------
@@ -812,8 +886,9 @@ def calculate_daily_summary(start_date=None, end_date=None, station_id_list=None
                                 rd.variable_id,
 
                                 CASE
-                                    WHEN rd.consisted IS NOT NULL
-                                        THEN rd.consisted
+                                    -- A correction contributes only after validation.
+                                    WHEN rd.is_validated
+                                        THEN COALESCE(rd.consisted, rd.measured)
                                     ELSE rd.measured
                                 END AS value
 
@@ -836,10 +911,11 @@ def calculate_daily_summary(start_date=None, end_date=None, station_id_list=None
                               )
 
                               AND (
-                                  rd.manual_flag IN (1, 4)
+                                  -- Completed validation takes precedence over AQC.
+                                  (rd.is_validated AND rd.validated_flag = 4)
                                   OR (
-                                      rd.manual_flag IS NULL
-                                      AND rd.quality_flag IN (1, 2, 4)
+                                      NOT rd.is_validated
+                                      AND rd.quality_flag IN (1, 4)
                                   )
                               )
                         ),
@@ -1144,7 +1220,6 @@ def calculate_station_minimum_interval(start_date=None, end_date=None, station_i
     )
 
 
-
 # retrieved data inventory (Individual MONTH VIEW)
 @shared_task
 def data_inventory_month_view(year, month, station_id, variable_id):
@@ -1168,6 +1243,14 @@ def data_inventory_month_view(year, month, station_id, variable_id):
 
     This ensures the QC percentage is calculated from the same
     reporting-day window as the stored completeness percentage.
+
+    QC eligibility (the same rules used by the summaries):
+    - Validated: only validated_flag=4 (Good) passes.
+      Use consisted when present; otherwise use measured.
+    - Unvalidated: only quality_flag IN (1, 4) passes.
+      Use measured, regardless of manual_flag or proposed_value.
+    - The selected value must be non-null and not MISSING_VALUE.
+    - Count all observations in the QC percentage denominator.
 
     Performance design:
     -------------------
@@ -1310,8 +1393,14 @@ def data_inventory_month_view(year, month, station_id, variable_id):
                     (rd.datetime AT TIME ZONE 'UTC')
                     + (%(utc_offset_minutes)s * INTERVAL '1 minute')
                 ) AS local_datetime,
-                rd.manual_flag,
-                rd.quality_flag
+                rd.is_validated,
+                rd.validated_flag,
+                rd.quality_flag,
+                CASE
+                    WHEN rd.is_validated
+                        THEN COALESCE(rd.consisted, rd.measured)
+                    ELSE rd.measured
+                END AS effective_value
             FROM raw_data rd
             WHERE rd.station_id = %(station_id)s
             AND rd.variable_id = %(variable_id)s
@@ -1334,8 +1423,10 @@ def data_inventory_month_view(year, month, station_id, variable_id):
                         THEN local_datetime::date - 1
                     ELSE local_datetime::date
                 END AS day_date,
-                manual_flag,
-                quality_flag
+                is_validated,
+                validated_flag,
+                quality_flag,
+                effective_value
             FROM raw_local
         ),
 
@@ -1343,9 +1434,18 @@ def data_inventory_month_view(year, month, station_id, variable_id):
             -- Aggregate QC once for the entire month.
             SELECT
                 day_date,
+                -- Keep failed/missing observations in the denominator.
                 COUNT(*) AS qc_amount,
                 COUNT(*) FILTER (
-                    WHERE COALESCE(manual_flag, quality_flag) IN (1, 4)
+                    WHERE (
+                        (is_validated AND validated_flag = 4)
+                        OR (
+                            NOT is_validated
+                            AND quality_flag IN (1, 4)
+                        )
+                    )
+                    AND effective_value IS NOT NULL
+                    AND effective_value != %(MISSING_VALUE)s
                 ) AS qc_passed_amount
             FROM raw_reporting_days
             GROUP BY day_date
@@ -1386,6 +1486,7 @@ def data_inventory_month_view(year, month, station_id, variable_id):
         "raw_start": raw_start,
         "raw_end": raw_end,
         "utc_offset_minutes": station.utc_offset_minutes,
+        "MISSING_VALUE": settings.MISSING_VALUE,
         "station_id": station_id,
         "variable_id": variable_id,
     }
@@ -1498,10 +1599,9 @@ def data_inventory_month_view(year, month, station_id, variable_id):
     return days
 
 
-
 @shared_task
 def calculate_last24h_summary():
-    # IMPORTANT: last24h summaries are run on SUSPICIOUS, GOOD and NOT CHECKED
+    """Refresh the rolling 24-hour summaries using the agreed QC rules."""
     start_at = time()
     run_datetime = datetime.now(pytz.UTC)
     end_datetime = run_datetime
@@ -1517,25 +1617,16 @@ def calculate_last24h_summary():
 
     try:
         with conn.cursor() as cursor:
-            sql_insert = f"""
-                INSERT INTO last24h_summary (
-                    datetime,
-                    station_id,
-                    variable_id,
-                    min_value,
-                    max_value,
-                    avg_value,
-                    sum_value,
-                    num_records,
-                    latest_value
-                )
-                WITH filtered AS (
+            sql_insert = """
+                WITH source_data AS (
                     SELECT
                         rd.datetime,
                         rd.station_id,
                         rd.variable_id,
                         CASE
-                            WHEN rd.consisted IS NOT NULL THEN rd.consisted
+                            -- Corrections contribute only after validation.
+                            WHEN rd.is_validated
+                                THEN COALESCE(rd.consisted, rd.measured)
                             ELSE rd.measured
                         END AS value
                     FROM raw_data rd
@@ -1543,15 +1634,24 @@ def calculate_last24h_summary():
                       AND rd.datetime <= %(end_datetime)s
                       AND rd.is_daily = false
                       AND (
-                            rd.consisted IS NOT NULL
-                            OR rd.quality_flag IN (1, 2, 4)
+                          -- Completed validation takes precedence over AQC.
+                          (rd.is_validated AND rd.validated_flag = 4)
+                          OR (
+                              NOT rd.is_validated
+                              AND rd.quality_flag IN (1, 4)
+                          )
                       )
-                      AND (
-                            CASE
-                                WHEN rd.consisted IS NOT NULL THEN rd.consisted
-                                ELSE rd.measured
-                            END
-                          ) != %(missing_value)s
+                ),
+                filtered AS (
+                    SELECT
+                        datetime,
+                        station_id,
+                        variable_id,
+                        value
+                    FROM source_data
+                    -- Check the selected value; zero is still valid.
+                    WHERE value IS NOT NULL
+                      AND value != %(missing_value)s
                 ),
                 agg AS (
                     SELECT
@@ -1568,6 +1668,7 @@ def calculate_last24h_summary():
                         variable_id
                 ),
                 latest AS (
+                    -- Use the newest observation eligible for the summary.
                     SELECT DISTINCT ON (station_id, variable_id)
                         station_id,
                         variable_id,
@@ -1577,6 +1678,28 @@ def calculate_last24h_summary():
                         station_id,
                         variable_id,
                         datetime DESC
+                ),
+                stale_rows AS (
+                    -- Remove old summaries when no eligible observations remain.
+                    -- These pairs are absent from agg, so they are not upserted.
+                    DELETE FROM last24h_summary AS previous
+                    WHERE NOT EXISTS (
+                        SELECT 1
+                        FROM agg
+                        WHERE agg.station_id = previous.station_id
+                          AND agg.variable_id = previous.variable_id
+                    )
+                )
+                INSERT INTO last24h_summary (
+                    datetime,
+                    station_id,
+                    variable_id,
+                    min_value,
+                    max_value,
+                    avg_value,
+                    sum_value,
+                    num_records,
+                    latest_value
                 )
                 SELECT
                     %(run_datetime)s AS datetime,
@@ -1631,7 +1754,6 @@ def calculate_last24h_summary():
     )
 
 
-
 @shared_task
 def process_document():
     available_decoders = {
@@ -1674,7 +1796,26 @@ def process_document():
 def dcp_tasks_scheduler():
     logger.info('Inside dcp_tasks_scheduler')
 
+    # Recover interrupted LRGS retrievals before scheduling new pulls.
+    try:
+        from wx.lrgs_recovery import recover_interrupted_runs
+
+        recovered_runs = recover_interrupted_runs(apply=True)
+
+        if recovered_runs:
+            logger.info(
+                'Recovered %s interrupted LRGS retrieval(s). Run IDs: %s',
+                len(recovered_runs),
+                recovered_runs
+            )
+
+    except Exception:
+        logger.exception(
+            'LRGS recovery failed. Will retry on the next scheduler pass.'
+        )
+
     noaa_list_to_process = []
+
     for noaaDcp in NoaaDcp.objects.all():
         if noaaDcp.dcp_address == '50203044':
             DEBUG = True
@@ -1713,45 +1854,13 @@ def dcp_tasks_scheduler():
 
 
 def retrieve_dcp_messages(noaa_dict):
-    current_noaa_dcp = noaa_dict["noaa_object"]
-    last_execution = noaa_dict["last_execution"]
+    """Preserve the scheduler entrypoint but use the new safe LRGS pipeline.
 
-    logger.info('Inside retrieve_dcp_messages ' + current_noaa_dcp.dcp_address)
-
-    related_stations = current_noaa_dcp.noaadcpsstation_set
-    related_stations_count = related_stations.count()
-    if related_stations_count == 0:
-        raise Exception(f"The noaa dcp '{current_noaa_dcp}' is not related to any Station.")
-    elif related_stations_count != 1:
-        raise Exception(f"The noaa dcp '{current_noaa_dcp}' is related to more than one Station.")
-
-    noaa_dcp_station = related_stations.first()
-    station_id = noaa_dcp_station.station_id
-    decoder = noaa_dcp_station.decoder.name
-
-    available_decoders = {
-        'NESA': read_data_nesa,
-        'SAT_TX325': read_data_sat_tx325,  
-        # 'SURTRON': read_data_surtron,
-    }
-
-    set_search_criteria(current_noaa_dcp, last_execution)
-
-    command = subprocess.Popen([settings.LRGS_EXECUTABLE_PATH,
-                                '-h', settings.LRGS_SERVER_HOST,
-                                '-p', settings.LRGS_SERVER_PORT,
-                                '-u', settings.LRGS_USER,
-                                '-P', settings.LRGS_PASSWORD,
-                                '-f', settings.LRGS_CS_FILE_PATH
-                                ], shell=False, stderr=subprocess.PIPE, stdout=subprocess.PIPE)
-
-    output, err_message = command.communicate()
-    response = output.decode('ascii')
-
-    try:
-        available_decoders[decoder](station_id, current_noaa_dcp.dcp_address, current_noaa_dcp.config_data, response, err_message)
-    except Exception as err:
-        logger.error(f'Error on retrieve_dcp_messages for dcp address "{current_noaa_dcp.dcp_address}". {repr(err)}')
+    now finds every active association, retrieves the DCP only once, and
+    routes by message receive time; every pull gets its own criteria file.
+    """
+    from wx.lrgs_tasks import retrieve_dcp_messages_updated
+    return retrieve_dcp_messages_updated(noaa_dict)
 
 
 def set_search_criteria(dcp, last_execution):
@@ -1865,6 +1974,440 @@ def save_flash_data(data_string):
     read_data_flash(data_string.encode('latin-1'))
 
 
+############################################################
+EXPORT_MODE_LABELS = {
+    "validated": "Validated data",
+    "qc_good": "Good data (Effective QC)",
+    "all": "All data",
+    "summary": "Stored summary",
+}
+
+
+def normalise_export_mode(source, export_mode):
+    if source != "raw_data":
+        if export_mode not in (None, "legacy", "summary"):
+            raise ValueError("Export selection filters are available for raw data only.")
+        return "summary"
+    mode = "legacy" if export_mode is None else export_mode
+    if mode not in ("legacy", "validated", "qc_good", "all"):
+        raise ValueError("Invalid raw-data export selection.")
+    return mode
+
+
+def describe_export_mode(export_mode, aqc_checks=False, mqc_checks=False, source=None):
+    if source and source.lower() not in ("raw_data", "raw data"):
+        return "Stored summary"
+    if export_mode in (None, "legacy"):
+        # Existing files used manual_flag for MQC; their labels must retain that meaning.
+        if aqc_checks and mqc_checks:
+            return "Legacy: AQC Good + MQC Good"
+        if aqc_checks:
+            return "Legacy: AQC Good"
+        if mqc_checks:
+            return "Legacy: MQC Good"
+        return "Legacy: All data"
+    return EXPORT_MODE_LABELS[export_mode]
+
+
+def describe_export_values(source):
+    if source != "raw_data":
+        return "Values from the selected stored summary and aggregation."
+    return (
+        "Numeric: consisted when validated and present, otherwise measured; "
+        "code variables use their stored code."
+    )
+
+
+def build_raw_export_query(export_mode, displayUTC, aqc_checks=False,
+                           mqc_checks=False, sparse_raw=False):
+    """Export actual observations, or the existing timed grid plus daily readings.
+
+    An is_daily=True timestamp is a station-local midnight *date marker*, never
+    an observation time. It is always shown as a local reporting date, even
+    when the user requests UTC for timed observations.
+    """
+    export_mode = normalise_export_mode("raw_data", export_mode)
+    quality_clause = ""
+    if export_mode == "validated":
+        quality_clause = "AND data.is_validated IS TRUE"
+    elif export_mode == "qc_good":
+        quality_clause = """
+            AND (CASE WHEN data.is_validated IS TRUE THEN data.validated_flag
+                      ELSE data.quality_flag END) = 4
+        """
+    elif export_mode == "legacy":
+        if aqc_checks:
+            quality_clause += " AND data.quality_flag = 4"
+        if mqc_checks:
+            quality_clause += " AND data.manual_flag = 4"
+
+    value_expression = """
+        CASE WHEN var.variable_type ILIKE 'code' THEN data.code::text
+             WHEN data.is_validated IS TRUE
+                 THEN COALESCE(data.consisted, data.measured)::text
+             ELSE data.measured::text END
+    """
+    effective_qc_id = """
+        CASE WHEN data.is_validated IS TRUE THEN data.validated_flag
+             ELSE data.quality_flag END
+    """
+    clock_shift = "" if displayUTC else " + %(utc_offset)s * INTERVAL '1 minute'"
+    local_daily_clock = "(data.datetime + %(utc_offset)s * INTERVAL '1 minute')"
+    actual_clock = (f"CASE WHEN data.is_daily IS TRUE THEN {local_daily_clock} "
+                    f"ELSE (data.datetime{clock_shift}) END")
+
+    # Manual non-synoptic exports must show real stored observations, without
+    # manufacturing thousands of timestamp-grid rows. Validated is also sparse.
+    # Historical timed observations remain included after a station type change.
+    if sparse_raw or export_mode == "validated":
+        return f"""
+            SELECT ({actual_clock}) AT TIME ZONE 'UTC' AS datetime,
+                   var.id AS variable_id, {value_expression} AS value,
+                   qc.name AS qc_flag, COALESCE(data.is_daily, FALSE) AS is_daily
+            FROM raw_data AS data
+            JOIN wx_variable AS var ON var.id = data.variable_id
+            LEFT JOIN wx_qualityflag AS qc ON qc.id = ({effective_qc_id})
+            WHERE data.station_id = %(station_id)s
+              AND data.datetime >= %(start_datetime)s
+              AND data.datetime < %(end_datetime)s
+              AND var.id IN %(variable_ids)s
+              {quality_clause}
+            ORDER BY data.datetime, data.is_daily, var.id
+        """
+
+    # Preserve the existing grid behavior for timed AWS/synoptic readings.
+    # Daily observations are UNIONed separately so they cannot be silently
+    # lost when station-local midnight falls outside the selected grid step.
+    # Also keep daily rows distinct from timed rows at the same clock value.
+    return f"""
+        WITH processed_data AS (
+            SELECT data.datetime, var.id AS variable_id,
+                   COALESCE({value_expression}, %(missing_value)s) AS value,
+                   qc.name AS qc_flag, COALESCE(data.is_daily, FALSE) AS is_daily
+            FROM raw_data AS data
+            JOIN wx_variable AS var ON var.id = data.variable_id
+            LEFT JOIN wx_qualityflag AS qc ON qc.id = ({effective_qc_id})
+            WHERE data.station_id = %(station_id)s
+              AND data.datetime >= %(start_datetime)s
+              AND data.datetime < %(end_datetime)s
+              AND var.id IN %(variable_ids)s
+              {quality_clause}
+        )
+        SELECT (times.generated_time{clock_shift}) AT TIME ZONE 'UTC' AS datetime,
+               variable.id AS variable_id,
+               COALESCE(p.value, %(missing_value)s) AS value,
+               p.qc_flag AS qc_flag, FALSE AS is_daily
+        FROM generate_series(
+             %(start_datetime)s, %(end_datetime)s,
+             %(data_interval)s * INTERVAL '1 second'
+        ) AS times(generated_time)
+        CROSS JOIN wx_variable AS variable
+        LEFT JOIN processed_data AS p
+          ON p.datetime = times.generated_time
+         AND p.variable_id = variable.id AND p.is_daily IS NOT TRUE
+        WHERE variable.id IN %(variable_ids)s
+          AND times.generated_time < %(end_datetime)s
+        UNION ALL
+        SELECT (p.datetime + %(utc_offset)s * INTERVAL '1 minute')
+                   AT TIME ZONE 'UTC' AS datetime,
+               p.variable_id, p.value, p.qc_flag, TRUE AS is_daily
+        FROM processed_data AS p
+        WHERE p.is_daily IS TRUE
+        ORDER BY datetime, is_daily, variable_id
+    """
+
+
+def convert_to_utc(naive_dt, offset_minutes):
+    """
+    Converts a naive local datetime and a UTC offset (in minutes) 
+    into an absolute, timezone-aware UTC datetime.
+    """
+    # 1. Create a timedelta from the offset minutes
+    offset = timedelta(minutes=offset_minutes)
+    
+    # 2. Shift the naive time by subtracting the offset to get UTC
+    utc_dt = naive_dt - offset
+    
+    # 3. Attach the UTC timezone using standard library timezone.utc
+    return utc_dt.replace(tzinfo=timezone.utc)
+
+
+# Calendar-based summaries use station-local calendar labels, not UTC instants.
+CALENDAR_EXPORT_SOURCES = frozenset({"daily_summary", "monthly_summary", "yearly_summary"})
+TIMESTAMP_EXPORT_SOURCES = frozenset({"raw_data", "hourly_summary"})
+
+
+def parse_export_date_range(source, start_date, end_date, *, date_only=False,
+                            inclusive_end=False, station_offset_minutes=None):
+    """Turn inclusive user dates into index-friendly half-open DB boundaries.
+
+    Legacy callers can omit the new flags and retain their existing exclusive
+    end semantics. For a new date-only request, the selected end day/month/year
+    is included by advancing its boundary by one corresponding calendar unit.
+    For custom times, the UI chooses minutes: include the entire final minute.
+    Timestamp selections are interpreted in the *selected station's* timezone.
+    """
+    if source not in CALENDAR_EXPORT_SOURCES | TIMESTAMP_EXPORT_SOURCES:
+        raise ValueError("Invalid export data source.")
+    try:
+        start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
+        end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Dates must use YYYY-MM-DD HH:MM:SS.") from exc
+
+    if source in CALENDAR_EXPORT_SOURCES:
+        if start.time() != datetime.min.time() or end.time() != datetime.min.time():
+            raise ValueError("Summary dates must be calendar boundaries at 00:00.")
+        if source in ("monthly_summary", "yearly_summary") and (start.day != 1 or end.day != 1):
+            raise ValueError("Monthly/yearly dates must begin on day 1.")
+        if source == "yearly_summary" and (start.month != 1 or end.month != 1):
+            raise ValueError("Yearly dates must begin January 1.")
+        start_boundary, end_boundary = start.date(), end.date()
+        if date_only:
+            if source == "daily_summary":
+                end_boundary += timedelta(days=1)
+            elif source == "monthly_summary":
+                end_boundary = (end_boundary.replace(day=28) + timedelta(days=4)).replace(day=1)
+            else:
+                end_boundary = end_boundary.replace(year=end_boundary.year + 1)
+    else:
+        offset = (settings.TIMEZONE_OFFSET if station_offset_minutes is None
+                  else int(station_offset_minutes))
+        if date_only:
+            start = datetime.combine(start.date(), datetime.min.time())
+            end = datetime.combine(end.date() + timedelta(days=1), datetime.min.time())
+        elif inclusive_end:
+            # End-minute inclusive, regardless of seconds within that minute.
+            end = end + timedelta(minutes=1)
+        start_boundary = convert_to_utc(start, offset)
+        end_boundary = convert_to_utc(end, offset)
+
+    if start_boundary >= end_boundary:
+        raise ValueError("Start must not be after end; a time range must contain data.")
+    return start_boundary, end_boundary
+
+
+def export_request_metadata(source, start_date, end_date):
+    """Keep the selected *display* boundaries as metadata, not shifted SQL ends.
+
+    Calendar boundaries are date labels. Timed boundaries use SURFACE's
+    configured offset for history metadata only; each worker uses the station
+    offset to perform the actual query.
+    """
+    start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
+    end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
+    if source in CALENDAR_EXPORT_SOURCES:
+        return export_metadata_datetime(start.date()), export_metadata_datetime(end.date())
+    return (convert_to_utc(start, settings.TIMEZONE_OFFSET),
+            convert_to_utc(end, settings.TIMEZONE_OFFSET))
+
+
+def export_metadata_datetime(boundary):
+    """Store calendar-date labels as UTC-midnight markers in DateTimeFields.
+
+    The marker is NOT the requested local instant. Consumers must format
+    summary boundaries as calendar labels without converting timezones.
+    """
+    if isinstance(boundary, datetime):
+        return boundary
+    return pytz.UTC.localize(datetime.combine(boundary, datetime.min.time()))
+
+
+def iter_export_windows(start, end, source, data_interval_seconds=None):
+    """Chunk timestamp exports, but fetch calendar summaries in one query.
+
+    Raw-data chunk lengths align to the selected grid interval so that the
+    generated timestamps do not shift when an export spans many days.
+    """
+    if source in CALENDAR_EXPORT_SOURCES:
+        yield start, end
+        return
+
+    if source == "raw_data" and data_interval_seconds is not None:
+        seconds = int(data_interval_seconds)
+        if seconds <= 0:
+            raise ValueError("Data interval must be greater than zero.")
+        # Approximately one day of data, but a whole number of grid steps.
+        steps = max(1, 86400 // seconds)
+        chunk_size = timedelta(seconds=steps * seconds)
+    else:
+        chunk_size = timedelta(days=1)
+
+    current = start
+    while current < end:
+        following = min(current + chunk_size, end)
+        yield current, following
+        current = following
+
+
+def build_summary_export_query(source, displayUTC):
+    """Parameterized, half-open summary query used by CSV and combined XLSX."""
+    spec = {
+        "hourly_summary": ("hourly_summary", "datetime", "1 hour"),
+        "daily_summary": ("daily_summary", "day", "1 day"),
+        "monthly_summary": ("monthly_summary", "date", "1 month"),
+        "yearly_summary": ("yearly_summary", "date", "1 year"),
+    }.get(source)
+    if spec is None:
+        raise ValueError("Invalid summary source.")
+    table, date_column, grid_interval = spec
+
+    if source == "hourly_summary":
+        record_time = f"data.{date_column}"
+        clock = ("grid.generated_time AT TIME ZONE 'UTC'" if displayUTC else
+                 "(grid.generated_time + %(utc_offset)s * INTERVAL '1 minute') AT TIME ZONE 'UTC'")
+        # UTC-hour grid must be aligned to whole hours, independent of the
+        # user-selected minute or station UTC offset (including half-hours).
+        start_expr = "%(start_datetime)s"
+        grid_start_expr = "date_trunc('hour', %(start_datetime)s::timestamptz)"
+        end_expr = "%(end_datetime)s"
+    else:
+        record_time = f"data.{date_column}::date"
+        clock = "grid.generated_time::date"
+        # Explicit timestamp casts avoid a session-timezone-dependent grid.
+        start_expr = "%(start_datetime)s::date::timestamp"
+        grid_start_expr = start_expr
+        end_expr = "%(end_datetime)s::date::timestamp"
+
+    return f"""
+        WITH processed_data AS (
+            SELECT {record_time} AS record_time,
+                   data.variable_id AS variable_id,
+                   COALESCE(
+                       CASE
+                           WHEN %(aggregation)s = 'avg' THEN data.avg_value
+                           WHEN %(aggregation)s = 'min' THEN data.min_value
+                           WHEN %(aggregation)s = 'max' THEN data.max_value
+                           WHEN %(aggregation)s = 'sum' THEN data.sum_value
+                           ELSE data.avg_value
+                       END, %(missing_value)s
+                   ) AS value
+            FROM {table} AS data
+            WHERE data.station_id = %(station_id)s
+              AND data.variable_id IN %(variable_ids)s
+              AND data.{date_column} >= %(start_datetime)s
+              AND data.{date_column} < %(end_datetime)s
+        )
+        SELECT {clock} AS datetime,
+               variable.id AS variable_id,
+               COALESCE(processed_data.value, %(missing_value)s) AS value
+        FROM generate_series(
+            {grid_start_expr},
+            {end_expr},
+            INTERVAL '{grid_interval}'
+        ) AS grid(generated_time)
+        CROSS JOIN wx_variable AS variable
+        LEFT JOIN processed_data
+          ON processed_data.record_time = {('grid.generated_time' if source == 'hourly_summary' else 'grid.generated_time::date')}
+         AND processed_data.variable_id = variable.id
+        WHERE variable.id IN %(variable_ids)s
+          AND grid.generated_time >= {start_expr}
+          AND grid.generated_time < {end_expr}
+        ORDER BY grid.generated_time, variable.id
+    """
+
+
+def fetch_export_rows(source, station_id, variable_ids, agg, displayUTC,
+                      start, end, data_interval_seconds, utc_offset_minutes,
+                      export_mode, aqc_checks, mqc_checks, sparse_raw=False):
+    """Execute the same source/QC query for CSV and combined XLSX."""
+    if source == "raw_data":
+        query = build_raw_export_query(export_mode, displayUTC, aqc_checks,
+                                       mqc_checks, sparse_raw=sparse_raw)
+    else:
+        query = build_summary_export_query(source, displayUTC)
+
+    rows = []
+    params = {
+        "station_id": station_id,
+        "variable_ids": tuple(variable_ids),
+        "aggregation": agg,
+        "utc_offset": utc_offset_minutes,
+        "data_interval": data_interval_seconds,
+        "missing_value": str(settings.MISSING_VALUE),
+    }
+    for window_start, window_end in iter_export_windows(
+        start, end, source,
+        data_interval_seconds if source == "raw_data" and export_mode != "validated" else None
+    ):
+        params.update(start_datetime=window_start, end_datetime=window_end)
+        with connection.cursor() as cursor:
+            cursor.execute(query, params)
+            rows.extend(cursor.fetchall())
+    return rows
+
+
+def build_export_dataframe(query_result, variable_dict, precision_dict, type_dict, source, raw_daily_friendly=False):
+    """Pivot readings, retaining is_daily on raw rows and all variable QC fields."""
+    variable_ids = sorted(variable_dict)
+    if source == "raw_data":
+        paired_columns = [column for variable_id in variable_ids for column in
+                          (variable_dict[variable_id], f"{variable_dict[variable_id]} QC")]
+        if query_result:
+            observations = pandas.DataFrame(
+                query_result, columns=["datetime", "variable_id", "value", "qc_flag", "is_daily"]
+            )
+            # A daily marker and a true timed reading can share 00:00.
+            observations["is_daily"] = observations["is_daily"].fillna(False).astype(bool)
+            has_daily = observations["is_daily"].any()
+            has_timed = (~observations["is_daily"]).any()
+            df = observations.pivot(
+                index=["datetime", "is_daily"], columns="variable_id",
+                values=["value", "qc_flag"]
+            )
+            selected = [(kind, variable_id) for variable_id in variable_ids
+                        for kind in ("value", "qc_flag")]
+            df = df.reindex(columns=pandas.MultiIndex.from_tuples(selected))
+            df.columns = paired_columns
+            datetime_index = pandas.DatetimeIndex(df.index.get_level_values("datetime"))
+            daily_index = df.index.get_level_values("is_daily")
+        else:
+            has_daily = False
+            # Empty daily-only exports still have date-only column headings.
+            has_timed = not raw_daily_friendly
+            df = pandas.DataFrame(columns=paired_columns)
+            datetime_index = pandas.DatetimeIndex([])
+            daily_index = []
+    else:
+        if query_result:
+            df = pandas.DataFrame(query_result, columns=["datetime", "variable_id", "value"])
+            df = df.pivot(index="datetime", columns="variable_id", values="value")
+            df = df.reindex(columns=variable_ids)
+            datetime_index = pandas.DatetimeIndex(df.index)
+            df.rename(columns=variable_dict, inplace=True)
+        else:
+            df = pandas.DataFrame(columns=[variable_dict[i] for i in variable_ids])
+            datetime_index = pandas.DatetimeIndex([])
+
+    value_columns = list(df.columns)
+    date_formats = [("Year", "%Y")]
+    if source != "yearly_summary":
+        date_formats.append(("Month", "%m"))
+    if source not in ("monthly_summary", "yearly_summary"):
+        date_formats.append(("Day", "%d"))
+    if source == "hourly_summary" or (source == "raw_data" and has_timed):
+        date_formats.append(("Time", "%H:%M:%S"))
+    for name, fmt in date_formats:
+        values = list(datetime_index.strftime(fmt))
+        if source == "raw_data" and name == "Time":
+            values = ["" if daily else time for daily, time in zip(daily_index, values)]
+        df[name] = values
+    if source == "raw_data" and has_daily and has_timed:
+        df["Observation Type"] = ["Daily" if d else "Timed" for d in daily_index]
+        date_formats.append(("Observation Type", None))
+    date_columns = [name for name, _ in date_formats]
+    df = df[date_columns + value_columns].reset_index(drop=True)
+    if source in CALENDAR_EXPORT_SOURCES:
+        df = df.drop_duplicates(subset=date_columns, keep="first")
+
+    for symbol, precision in precision_dict.items():
+        if symbol in df.columns and str(type_dict.get(symbol, "")).lower() != "code":
+            df[symbol] = df[symbol].map(
+                lambda value: format_export_value_by_precision(value, precision)
+            )
+    return df
+
+
 def format_export_value_by_precision(value, precision):
     """
     Format an exported numeric value using the variable's configured precision.
@@ -1884,8 +2427,8 @@ def format_export_value_by_precision(value, precision):
         return value
 
     # Keep the missing-data sentinel unchanged
-    if str(value) == "-99.9":
-        return "-99.9"
+    if str(value) == str(settings.MISSING_VALUE):
+        return str(settings.MISSING_VALUE)
 
     # If no precision is configured, leave the value as-is
     if precision is None:
@@ -1911,83 +2454,28 @@ def format_export_value_by_precision(value, precision):
 
 
 @shared_task
-def export_data(station_id, source, start_date, end_date, variable_ids, file_id, agg, aqc_checks, mqc_checks, displayUTC):
+def export_data(station_id, source, start_date, end_date, variable_ids, file_id, agg, aqc_checks, mqc_checks, displayUTC, export_mode=None, date_only=False, inclusive_end=False, sparse_raw=False):
+    current_datafile = DataFile.objects.get(pk=file_id)
     try:
+        export_mode = normalise_export_mode(source, export_mode or current_datafile.export_mode)
         logger.info(f'Exporting data (file "{file_id}")')
-
-        start_date_utc = pytz.UTC.localize(datetime.strptime(start_date, '%Y-%m-%d %H:%M:%S'))
-        end_date_utc = pytz.UTC.localize(datetime.strptime(end_date, '%Y-%m-%d %H:%M:%S'))
 
         station = Station.objects.get(pk=station_id)
         station_timezone_offset_min = station.utc_offset_minutes
-        station_local_tz = timezone(timedelta(minutes=station_timezone_offset_min)) # Convert minutes into a timezone object
-
-        current_datafile = DataFile.objects.get(pk=file_id)
-
+        start_boundary, end_boundary = parse_export_date_range(
+            source, start_date, end_date, date_only=date_only,
+            inclusive_end=inclusive_end,
+            station_offset_minutes=station_timezone_offset_min,
+        )
         variable_ids = tuple(variable_ids)
-        # variable_ids = ','.join([str(x) for x in variable_ids])
+        data_source_description = {
+            "raw_data": "Raw data",
+            "hourly_summary": "Hourly summary",
+            "daily_summary": "Daily summary",
+            "monthly_summary": "Monthly summary",
+            "yearly_summary": "Yearly summary",
+        }[source]
 
-        # Diferent data sources have diferents columns names for the measurement data and diferents intervals
-        if source == 'raw_data':
-            datetime_variable = 'datetime'
-            data_source_description = 'Raw data'
-            converted_start_date = start_date_utc
-            converted_end_date = end_date_utc
-
-        else:
-            # measured_source = '''
-            #     CASE WHEN var.sampling_operation_id in (1,2) THEN data.avg_value
-            #          WHEN var.sampling_operation_id = 3      THEN data.min_value
-            #          WHEN var.sampling_operation_id = 4      THEN data.max_value
-            #          WHEN var.sampling_operation_id = 6      THEN data.sum_value
-            #     ELSE data.sum_value END as value '''
-            if source == 'hourly_summary':
-                datetime_variable = 'datetime'
-                date_source = f"(datetime + interval '{station.utc_offset_minutes} minutes') at time zone 'utc' as date"
-                data_source_description = 'Hourly summary'
-                converted_start_date = start_date_utc
-                converted_end_date = end_date_utc
-
-            # This particular summary calculates the date (timezone naive date feild) using the date calculated with 
-            # the stations local offset. This is why we apply on offset to the start and end dates.
-            elif source == 'daily_summary':
-                datetime_variable = 'day'
-                data_source_description = 'Daily summary'
-                date_source = "day::date"
-                converted_start_date = start_date_utc.astimezone(station_local_tz).date()
-                converted_end_date = end_date_utc.astimezone(station_local_tz).date()
-
-            # This particular summary calculates the date (timezone naive date feild) using the date calculated with 
-            # the stations local offset. This is why we apply on offset to the start and end dates.
-            elif source == 'monthly_summary':
-                # measured_source = '''
-                #     CASE WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-                #         WHEN var.sampling_operation_id = 3      THEN data.min_value
-                #         WHEN var.sampling_operation_id = 4      THEN data.max_value
-                #         WHEN var.sampling_operation_id = 6      THEN data.sum_value
-                #     ELSE data.sum_value END as value '''
-                datetime_variable = 'date'
-                date_source = "date::date"
-                data_source_description = 'Monthly summary'
-                converted_start_date = start_date_utc.astimezone(station_local_tz).date()
-                converted_end_date = end_date_utc.astimezone(station_local_tz).date()
-
-            # This particular summary calculates the date (timezone naive date feild) using the date calculated with 
-            # the stations local offset. This is why we apply on offset to the start and end dates.
-            elif source == 'yearly_summary':
-                # measured_source = '''
-                #     CASE WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-                #         WHEN var.sampling_operation_id = 3      THEN data.min_value
-                #         WHEN var.sampling_operation_id = 4      THEN data.max_value
-                #         WHEN var.sampling_operation_id = 6      THEN data.sum_value
-                #     ELSE data.sum_value END as value '''
-                datetime_variable = 'date'
-                date_source = "date::date"
-                data_source_description = 'Yearly summary'
-                converted_start_date = start_date_utc.astimezone(station_local_tz).date()
-                converted_end_date = end_date_utc.astimezone(station_local_tz).date()
-
-        
         variable_dict = {}
         variable_precision_dict = {}
         variable_type_dict = {}
@@ -2026,326 +2514,48 @@ def export_data(station_id, source, start_date, end_date, variable_ids, file_id,
 
                 variable_names_string += f'{row[2]}   '
 
-        # Iterate over the start and end date day by day to split the queries
-        datetime_list = [converted_start_date]
-        current_datetime = converted_start_date
-        while current_datetime < converted_end_date and (current_datetime + timedelta(days=1)) < converted_end_date:
-            current_datetime = current_datetime + timedelta(days=1)
-            datetime_list.append(current_datetime)
-        datetime_list.append(converted_end_date)
-
-        # adding an extra day to the list when the source is monthly_summary or daily_summary
-        # This will cause the last month/day to be included in the output
-        if source in ['monthly_summary', 'daily_summary']:
-            datetime_list.append(converted_end_date + timedelta(days=1))
-
-            # in the case of querying for the monthly_summary of only 1 month
-            # strip the datetime_list of the last value so that there are no duplicates
-            if len(datetime_list) == 3 and source == 'monthly_summary':
-                datetime_list.pop()
-        # adding an extra hour to the list when the souce is hourly_summary
-        elif source == 'hourly_summary':
-            datetime_list.append(converted_end_date + timedelta(hours=1))
-        # adding extra seconds to the list when the souce is raw_data
-        # the number of seconds added is based on the data interval selected
-        elif source == 'raw_data':
-            datetime_list.append(converted_end_date + timedelta(seconds=current_datafile.interval_in_seconds))
-
-        # quality control clause based on users request
-        quality_clause = ""
-
-        # if user request aqc data
-        if aqc_checks and mqc_checks:
-            quality_clause = """
-                AND data.quality_flag = 4
-                AND data.manual_flag = 4
-            """
-        elif aqc_checks:
-            quality_clause = """
-                AND data.quality_flag = 4
-            """
-        elif mqc_checks:
-            quality_clause = """
-                AND data.manual_flag = 4
-            """
-
-        query_result = []
-        for i in range(0, len(datetime_list) - 1):
-            current_start_datetime = datetime_list[i]
-            current_end_datetime = datetime_list[i + 1]
-
-            with connection.cursor() as cursor:
-                if source == 'raw_data': 
-
-                    # removing the offset addition from the query based on the truthines of displayUTC. Removed `+ interval '%(utc_offset)s minutes'`
-                    if displayUTC:
-                        query_raw_data = f'''
-                            WITH processed_data AS (
-                                SELECT datetime
-                                    ,var.id as variable_id
-                                    ,COALESCE(CASE WHEN var.variable_type ilike 'code' THEN data.code ELSE data.measured::varchar END, '-99.9') AS value
-                                FROM raw_data data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                                {quality_clause}
-                            )
-                            SELECT (generated_time) at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '%(data_interval)s seconds') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        ''' 
-                    # keeping the offset addition in the query based on the truthines of displayUTC.
-                    else:
-                        query_raw_data = f'''
-                            WITH processed_data AS (
-                                SELECT datetime
-                                    ,var.id as variable_id
-                                    ,COALESCE(CASE WHEN var.variable_type ilike 'code' THEN data.code ELSE data.measured::varchar END, '-99.9') AS value
-                                FROM raw_data data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                                {quality_clause}
-                            )
-                            SELECT (generated_time + interval '%(utc_offset)s minutes') at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '%(data_interval)s seconds') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        ''' 
-
-                    logging.info(query_raw_data, {'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'data_interval': current_datafile.interval_in_seconds})
-
-
-                    cursor.execute(query_raw_data, {'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'data_interval': current_datafile.interval_in_seconds})
-
-                elif source == 'hourly_summary':
-                    
-                    # removing the offset addition from the query based on the truthines of displayUTC. Removed `+ interval '%(utc_offset)s minutes'`
-                    if displayUTC:
-                        query_hourly = '''
-                            WITH processed_data AS (
-                                SELECT datetime ,var.id as variable_id
-                                ,COALESCE(
-                                    CASE
-                                        WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                        WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                        WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                        WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                        ELSE data.avg_value 
-                                    END, '-99.9'
-                                ) as value  
-                                FROM hourly_summary data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                            )
-                            SELECT (generated_time) at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '1 hours') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        '''
-                    # keeping the offset addition in the query based on the truthines of displayUTC.
-                    else:
-                        query_hourly = '''
-                            WITH processed_data AS (
-                                SELECT datetime ,var.id as variable_id
-                                ,COALESCE(
-                                    CASE
-                                        WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                        WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                        WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                        WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                        ELSE data.avg_value 
-                                    END, '-99.9'
-                                ) as value  
-                                FROM hourly_summary data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                            )
-                            SELECT (generated_time + interval '%(utc_offset)s minutes') at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '1 hours') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        '''
-                    
-                    logging.info(query_hourly,{'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime, 
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_hourly,{'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime, 
-                          'station_id': station_id, 'aggregation': agg})
-                    
-                elif source == 'daily_summary':
-                    query_daily = '''
-                        WITH processed_data AS (
-                            SELECT day ,var.id as variable_id
-                            ,COALESCE(
-                                CASE
-                                    WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                    WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                    WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                    WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                    ELSE data.avg_value 
-                                END, '-99.9'
-                            ) as value  
-                            FROM daily_summary data
-                            JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                            WHERE data.day >= %(start_datetime)s
-                            AND data.day <= %(end_datetime)s
-                            AND data.station_id = %(station_id)s
-                        )
-                        SELECT (generated_time) as datetime
-                            ,variable.id
-                            ,COALESCE(value, '-99.9')
-                        FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '1 days') generated_time
-                        JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                        LEFT JOIN processed_data ON day = generated_time AND variable.id = variable_id
-                    '''
-
-                    logging.info(query_daily, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_daily, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-                
-                elif source == 'monthly_summary':
-                    query_monthly = '''
-                        WITH processed_data AS (
-                            SELECT date ,var.id as variable_id
-                            ,COALESCE(
-                                CASE
-                                    WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                    WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                    WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                    WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                    ELSE data.avg_value 
-                                END, '-99.9'
-                            ) as value  
-                            FROM monthly_summary data
-                            JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                            WHERE data.date >= %(start_datetime)s
-                            AND data.date <= %(end_datetime)s
-                            AND data.station_id = %(station_id)s
-                        )
-                        SELECT (generated_time) as datetime
-                            ,variable.id
-                            ,COALESCE(value, '-99.9')
-                        FROM generate_series(%(start_datetime)s, %(end_datetime)s, INTERVAL '1 months') generated_time
-                        JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                        LEFT JOIN processed_data ON date = generated_time AND variable.id = variable_id
-                        '''
-                    
-                    logging.info(query_monthly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_monthly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                elif source == 'yearly_summary':
-                    query_yearly = '''
-                        WITH processed_data AS (
-                            SELECT date ,var.id as variable_id
-                            ,COALESCE(
-                                CASE
-                                    WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                    WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                    WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                    WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                    ELSE data.avg_value 
-                                END, '-99.9'
-                            ) as value  
-                            FROM yearly_summary data
-                            JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                            WHERE data.date >= %(start_datetime)s
-                            AND data.date < %(end_datetime)s
-                            AND data.station_id = %(station_id)s
-                        )
-                        SELECT (generated_time) as datetime
-                            ,variable.id
-                            ,COALESCE(value, '-99.9')
-                        FROM generate_series(%(start_datetime)s, %(end_datetime)s, INTERVAL '1 years') generated_time
-                        JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                        LEFT JOIN processed_data ON date = generated_time AND variable.id = variable_id
-                        ''' 
-
-                    logging.info(query_yearly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_yearly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-                
-                query_result.extend(cursor.fetchall())
-
-
+        # Shared query and half-open boundaries for normal CSV and combined XLSX.
+        query_result = fetch_export_rows(
+            source=source, station_id=station_id, variable_ids=variable_ids,
+            agg=agg, displayUTC=displayUTC, start=start_boundary, end=end_boundary,
+            data_interval_seconds=current_datafile.interval_in_seconds,
+            utc_offset_minutes=station_timezone_offset_min,
+            export_mode=export_mode, aqc_checks=aqc_checks, mqc_checks=mqc_checks,
+            sparse_raw=sparse_raw,
+        )
 
         filepath = f'{settings.EXPORTED_DATA_CELERY_PATH}{file_id}.csv'
         date_of_completion = datetime.utcnow()
 
         with open(filepath, 'w') as f: 
 
-            # modify the displayed start and end date in the csv file based on the summary type
-            # show the hour, minute, second, year, month, day in the output
-            if data_source_description in ["Raw data", "Hourly summary"]:
-                start_date_header = start_date_utc.strftime('%Y-%m-%d %H:%M:%S')
-                end_date_header = end_date_utc.strftime('%Y-%m-%d %H:%M:%S')
-            # show just the year, month and day
-            elif data_source_description in ["Daily summary"]:
-                start_date_header = start_date_utc.strftime('%Y-%m-%d')
-                end_date_header = end_date_utc.strftime('%Y-%m-%d')
-            # show just the year and month
-            elif data_source_description in ["Monthly summary"]:
-                start_date_header = start_date_utc.strftime('%Y-%m')
-                end_date_header = end_date_utc.strftime('%Y-%m')
-            # show just the year
-            elif data_source_description in ["Yearly summary"]:
-                start_date_header = start_date_utc.strftime('%Y')
-                end_date_header = int(end_date_utc.strftime('%Y')) - 1
-            # generic: show everything (hour, minute, second, year, month, day)
-            else:
-                start_date_header = start_date_utc.strftime('%Y-%m-%d %H:%M:%S')
-                end_date_header = end_date_utc.strftime('%Y-%m-%d %H:%M:%S')
-
+            # User-facing selected boundaries are both inclusive. The SQL end
+            # is shifted to an exclusive boundary internally to avoid overlap.
+            source_fmt = {"daily_summary": "%Y-%m-%d", "monthly_summary": "%Y-%m",
+                          "yearly_summary": "%Y"}
+            original_start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
+            original_end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
+            header_fmt = source_fmt.get(source, "%Y-%m-%d" if date_only else "%Y-%m-%d %H:%M")
             f.write(f'Station:{station.code} - {station.name}\n')
             f.write(f'Data source:{data_source_description}\n')
             f.write(f'Description:{variable_names_string}\n')
             f.write(f'Latitude:{station.latitude}\n')
             f.write(f'Longitude:{station.longitude}\n')
-            f.write(f'Passed AQC Checks: {current_datafile.aqc_checks}\n')
-            f.write(f'Passed MQC Checks: {current_datafile.mqc_checks}\n')
+            selection = describe_export_mode(export_mode, aqc_checks, mqc_checks, source)
+            f.write(f'Export selection:{selection}\n')
+            f.write(f'Value selection:{describe_export_values(source)}\n')
             f.write(f'Date of completion (UTC):{date_of_completion.strftime("%Y-%m-%d %H:%M:%S")}\n')
             f.write(f'Prepared by:{current_datafile.prepared_by}\n')
-            f.write(f'Start date (UTC):{start_date_header}, End date (UTC):{end_date_header}\n\n')
-            if displayUTC:
-                f.write('Dates below are displayed in UTC\n\n')
+            f.write(f'Start (inclusive):{original_start.strftime(header_fmt)}, End (inclusive):{original_end.strftime(header_fmt)}\n\n')
+            if source in CALENDAR_EXPORT_SOURCES:
+                f.write('Dates below are station-local summary reporting periods.\n\n')
+            elif source == 'raw_data':
+                f.write('is_daily observations represent station-local reporting DATES; placeholder midnight is not a measurement time.\n')
+                f.write(('Timed readings displayed in UTC.\n\n' if displayUTC else
+                         f'Timed readings displayed in station-local time ({convert_offset_min_to_hrs(station_timezone_offset_min)}).\n\n'))
             else:
-                f.write(f'Dates below are displayed in stations local time {convert_offset_min_to_hrs(station_timezone_offset_min)}\n\n')
+                f.write(('Hourly timestamps displayed in UTC.\n\n' if displayUTC else
+                         f'Hourly timestamps displayed in station-local time ({convert_offset_min_to_hrs(station_timezone_offset_min)}).\n\n'))
 
             # Check the value of the agg to inform aggregation
             if agg == "min":
@@ -2365,72 +2575,16 @@ def export_data(station_id, source, start_date, end_date, variable_ids, file_id,
                 f.write(f'Aggregation: Instantaneous Raw Data\n\n')
 
 
-        lines = 0
-        if query_result:
-            df = pandas.DataFrame(data=query_result).pivot(index=0, columns=1)
-            df.rename(columns=variable_dict, inplace=True)
-            df.columns = df.columns.droplevel(0)
-            if source == 'daily_summary':
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                df['Month'] = df.index.map(lambda x: x.strftime('%m'))
-                df['Day'] = df.index.map(lambda x: x.strftime('%d'))
-                cols = df.columns.tolist()
-                cols = cols[-3:] + cols[:-3]
-                df = df[cols]
-                df = df.drop_duplicates(subset=['Day', 'Month', 'Year'], keep='first')
-            elif source == 'monthly_summary':                
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                df['Month'] = df.index.map(lambda x: x.strftime('%m'))
-                cols = df.columns.tolist()
-                cols = cols[-2:] + cols[:-2]
-                df = df[cols]
-                df = df.drop_duplicates(subset=['Month', 'Year'], keep='first')
-            elif source == 'yearly_summary':
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                cols = df.columns.tolist()
-                cols = cols[-1:] + cols[:-1]
-                df = df[cols]
-                df = df.drop_duplicates(subset=['Year'], keep='first')
-            else:
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                df['Month'] = df.index.map(lambda x: x.strftime('%m'))
-                df['Day'] = df.index.map(lambda x: x.strftime('%d'))
-                df['Time'] = df.index.map(lambda x: x.strftime('%H:%M:%S'))
-                cols = df.columns.tolist()
-                cols = cols[-4:] + cols[:-4]
-                df = df[cols]
+        # Empty exports still have headings and can be converted to XLSX.
+        df = build_export_dataframe(
+            query_result, variable_dict, variable_precision_dict,
+            variable_type_dict, source, raw_daily_friendly=sparse_raw
+        )
+        df.to_csv(filepath, index=False, mode="a", header=True)
+        lines = len(df.index)
 
-
-            # Apply each variable's configured precision before writing the CSV.
-            #
-            # At this point, the DataFrame columns have already been renamed from
-            # variable IDs to variable symbols using variable_dict.
-            #
-            # Example:
-            #   If Air Temperature has symbol "AT" and precision=4,
-            #   then values in df["AT"] will be exported like:
-            #       25.3000
-            #       25.3457
-            #
-            # Code variables are skipped because their values are not normal numeric
-            # measured values.
-            for variable_symbol, precision in variable_precision_dict.items():
-                if variable_symbol not in df.columns:
-                    continue
-
-                variable_type = variable_type_dict.get(variable_symbol)
-
-                if variable_type and variable_type.lower() == "code":
-                    continue
-
-                df[variable_symbol] = df[variable_symbol].map(
-                    lambda value: format_export_value_by_precision(value, precision)
-                )
-
-            df.to_csv(filepath, index=False, mode='a', header=True)
-
-
-            lines = len(df.index)
+        # Mark ready only after both output formats have been created.
+        convert_csv_xlsx(filepath, station.name, file_id)
 
         current_datafile.ready = True
         current_datafile.ready_at = date_of_completion
@@ -2438,70 +2592,55 @@ def export_data(station_id, source, start_date, end_date, variable_ids, file_id,
         current_datafile.save()
         logger.info(f'Data exported successfully (file "{file_id}")')
 
-        # create a new .xlsx version of the file
-        convert_csv_xlsx(filepath, station.name, file_id)
-
 
     except Exception as e:
         current_datafile.ready = False
         current_datafile.ready_at = datetime.utcnow()
         current_datafile.lines = 0
         current_datafile.save()
-        logger.error(f'Error on export data file "{file_id}". {repr(e)}')
+        logger.exception(f'Error on export data file "{file_id}". {repr(e)}')
 
 
 # converts csv files to .xlsx format
+# Convert CSV with proper quoting and blank cells, including headings-only files.
 def convert_csv_xlsx(file_path, file_station, file_id):
-    if os.path.exists(file_path) and file_station:
-        # open the csv and read all lines
-        with open(file_path, 'r') as file:
-            lines = file.readlines()
+    import csv
 
-        try:
-            # represents the workbook
-            wb = Workbook()
-            # currently active default worksheet in the workbook
-            ws = wb.active
-            # Naming the worksheet
-            ws.title = f'{file_station}'
+    wb = Workbook()
+    ws = wb.active
+    # Excel sheet names must be <=31 characters and contain no / : * ? [ ] \.
+    import re
+    safe_sheet_name = re.sub(r'[\[\]:*?/\\]', '', str(file_station)).strip()
+    ws.title = (safe_sheet_name or 'Station')[:31]
+    table_started = False
 
-            # Write metadata
-            for i, line in enumerate(lines):
-                # Stop adding metadata once the data table starts
-                if "Year" in line:
-                    start_data_index = i + 1
-                    break
-                # writing the metadata to a single column
-                ws.cell(row=i + 1, column=1, value=line.strip())
+    with open(file_path, "r", newline="") as file:
+        for row in csv.reader(file):
+            if not table_started and row and row[0] == "Year":
+                table_started = True
+            if table_started:
+                ws.append([None if value == "" else value for value in row])
+            else:
+                ws.append([",".join(row)])
 
-            # Write tabular data headers and rows
-            headers = lines[start_data_index - 1].strip().split(",")
-            ws.append(headers)  # Add headers
+    if not table_started:
+        raise ValueError("The exported CSV has no table headings.")
 
-            # Add the tabular data stating from start_data_index till the end of the list
-            for line in lines[start_data_index:]:
-                row_data = line.strip().split(",")
-                ws.append(row_data)
-        except Exception as e:
-            logger.error(f'An error occured while attempting to convert {file_id}.csv to .xlsx. Error Output: {e}')
-
-        try:
-            # Save the workbook
-            wb.save(f'{settings.EXPORTED_DATA_CELERY_PATH}{file_id}.xlsx')  
-        except Exception as e:
-            logger.error(f'An error occured while attempting to save the {file_id}.xlsx file. Error Output: {e}')
+    wb.save(f"{settings.EXPORTED_DATA_CELERY_PATH}{file_id}.xlsx")
 
 
 # combine .xlsx files into a single .xlsx file
 @shared_task
-def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_ids, aggregation, displayUTC, data_interval_seconds, prepared_by, data_source_description, aqc_checks, mqc_checks, entry_id):
+def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_ids, aggregation, displayUTC, data_interval_seconds, prepared_by, data_source_description, aqc_checks, mqc_checks, entry_id, export_mode=None, date_only=False, inclusive_end=False, sparse_raw=False):
     # grab the current combine xlsx data file entry
     current_datafile = CombineDataFile.objects.get(pk=entry_id)
 
     try:
 
         # list containing the data frame of each station
+        export_mode = normalise_export_mode(data_source, export_mode or current_datafile.export_mode)
         station_data_frames = []
+        total_lines = 0
 
         for station_id in station_ids:
             # a list to hold the dataframes containing the data queried from the db
@@ -2513,16 +2652,16 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
             if aggregation:
                 for agg in aggregation:
 
-                    export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds))
+                    export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=export_mode, date_only=date_only, inclusive_end=inclusive_end, sparse_raw=sparse_raw))
             else:
-                export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, aggregation, aqc_checks, mqc_checks, displayUTC, data_interval_seconds))
+                export_data_df.append(export_data_xlsx(station_id, data_source, start_date, end_date, variable_ids, aggregation, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=export_mode, date_only=date_only, inclusive_end=inclusive_end, sparse_raw=sparse_raw))
 
-            # Getting the columns in common between dataframs pertaining to a specific station
-            if data_source in ['raw_data', 'hourly_summary']:
-                # selecting the year, month, day, time columns which all dataframe will have in common given the data source
+            # Raw exports contain no aggregation: keep the generated dataframe
+            # intact so variable QC, Daily/Timed and optional Time are preserved.
+            if data_source == 'raw_data':
+                station_df = export_data_df[0]
+            elif data_source == 'hourly_summary':
                 station_df = export_data_df[0].iloc[:, :4]
-
-                # loop through the output dataframes and concat the columns containing data to the station dataframe
                 for df in export_data_df:
                     station_df = pandas.concat([station_df, df.iloc[:, 4:]], axis=1)
 
@@ -2597,6 +2736,7 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
 
             # the number of entries in the data
             lines = len(station_data_frames[x].index)
+            total_lines += lines
 
             # Create a new sheet with the station name
             sheet = combined_workbook.create_sheet(title=f"{station.name} - {station.code}")
@@ -2604,10 +2744,10 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
             # Write DataFrame to the sheet
             for r_idx, row in enumerate(dataframe_to_rows(station_data_frames[x], index=False, header=True), start=1):
                 for c_idx, value in enumerate(row, start=1):
-                    sheet.cell(row=r_idx, column=c_idx, value=value)
+                    sheet.cell(row=r_idx, column=c_idx, value=None if pandas.isna(value) else value)
 
             # insert a new row at the top of the sheet to add the aggregation options and headers
-            sheet.insert_rows(1, 12) # insert two rows at row 1
+            sheet.insert_rows(1, 13)  # Metadata and aggregation headings occupy separate rows.
 
             # raw data does not have any aggregation options
             if data_source != 'raw_data':
@@ -2633,13 +2773,13 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
 
                 for x in range(qty_merge,-1,-1):
                     # Merge
-                    sheet.merge_cells(start_row=12, start_column=start_col, end_row=12, end_column=end_col)
-                    cell = sheet.cell(row=12, column=start_col, value=aggregation[x].upper())
+                    sheet.merge_cells(start_row=13, start_column=start_col, end_row=13, end_column=end_col)
+                    cell = sheet.cell(row=13, column=start_col, value=aggregation[x].upper())
                     cell.font = Font(bold=True)
                     cell.alignment = Alignment(horizontal="center", vertical="center")
 
                     # Apply bold border to all merged cells
-                    for row in range(12, 13):  # Only row 12
+                    for row in range(13, 14):  # Only the aggregation heading row
                         for col in range(start_col, end_col + 1):
                             sheet.cell(row=row, column=col).border = bold_border
 
@@ -2654,27 +2794,44 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
             cell = sheet.cell(row=3, column=1, value=f'Description:{variable_names_string}')
             cell = sheet.cell(row=4, column=1, value=f'Latitude:{station.latitude}')
             cell = sheet.cell(row=5, column=1, value=f'Longitude:{station.longitude}')
-            cell = sheet.cell(row=6, column=1, value=f'Passed AQC Checks:{aqc_checks}')
-            cell = sheet.cell(row=7, column=1, value=f'Passed MQC Checks:{mqc_checks}')
+            selection = describe_export_mode(export_mode, aqc_checks, mqc_checks, data_source)
+            cell = sheet.cell(row=6, column=1, value=f'Export selection:{selection}')
+            cell = sheet.cell(row=7, column=1, value=f'Value selection:{describe_export_values(data_source)}')
             cell = sheet.cell(row=8, column=1, value=f'Date of completion (UTC):{date_of_completion.strftime("%Y-%m-%d %H:%M:%S")}')
             cell = sheet.cell(row=9, column=1, value=f'Prepared by:{prepared_by}')
 
-            if displayUTC and data_source in ['raw_data','hourly_summary']:
-                cell = sheet.cell(row=11, column=1, value=f'Start date (UTC):{start_date}, End date (UTC):{end_date}')
-                cell = sheet.cell(row=12, column=1, value=f'Dates below are displayed in UTC.')
+            # Selected labels are inclusive; internal query end is exclusive.
+            start_boundary, end_boundary = parse_export_date_range(
+                data_source, start_date, end_date, date_only=date_only,
+                inclusive_end=inclusive_end,
+                station_offset_minutes=station_timezone_offset_min,
+            )
+            fmt = {"daily_summary": "%Y-%m-%d", "monthly_summary": "%Y-%m",
+                   "yearly_summary": "%Y"}.get(
+                       data_source, "%Y-%m-%d" if date_only else "%Y-%m-%d %H:%M")
+            shown_start = datetime.strptime(start_date, "%Y-%m-%d %H:%M:%S")
+            shown_end = datetime.strptime(end_date, "%Y-%m-%d %H:%M:%S")
+            sheet.cell(row=11, column=1, value=(
+                f'Start (inclusive):{shown_start.strftime(fmt)}, '
+                f'End (inclusive):{shown_end.strftime(fmt)}'
+            ))
+            if data_source in CALENDAR_EXPORT_SOURCES:
+                note = 'Dates below are station-local summary reporting periods.'
+            elif data_source == 'raw_data':
+                note = ('Daily observations are dates (not timed). Timed values use '
+                        + ('UTC.' if displayUTC else
+                           f'station local time {convert_offset_min_to_hrs(station_timezone_offset_min)}.'))
             else:
-                updated_start_date = pytz.UTC.localize(datetime.strptime(start_date, '%Y-%m-%d %H:%M:%S'))
-                updated_end_date = pytz.UTC.localize(datetime.strptime(end_date, '%Y-%m-%d %H:%M:%S'))
-
-                cell = sheet.cell(row=11, column=1, value=f'Start date (UTC):{updated_start_date.strftime("%Y-%m-%d %H:%M:%S")}, End date (UTC):{updated_end_date.strftime("%Y-%m-%d %H:%M:%S")}')
-                cell = sheet.cell(row=12, column=1, value=f'Dates below are displayed in stations local time {convert_offset_min_to_hrs(station_timezone_offset_min)}')
+                note = ('Hourly timestamps displayed in UTC.' if displayUTC else
+                        f'Hourly timestamps displayed in station local time {convert_offset_min_to_hrs(station_timezone_offset_min)}.')
+            sheet.cell(row=12, column=1, value=note)
 
         # Save the workbook
         combined_workbook.save(output_file)
 
         current_datafile.ready = True
         current_datafile.ready_at = date_of_completion
-        current_datafile.lines = lines
+        current_datafile.lines = total_lines
         current_datafile.save()
         logger.info(f'Combine Data exported successfully (file "combine-{entry_id}")')
     
@@ -2688,78 +2845,16 @@ def combine_xlsx_files(station_ids, data_source, start_date, end_date, variable_
 
 
 # returns the data frame for each query ran in order to facilitate combining the files later
-def export_data_xlsx(station_id, source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds):
-
-    start_date_utc = pytz.UTC.localize(datetime.strptime(start_date, '%Y-%m-%d %H:%M:%S'))
-    end_date_utc = pytz.UTC.localize(datetime.strptime(end_date, '%Y-%m-%d %H:%M:%S'))
+def export_data_xlsx(station_id, source, start_date, end_date, variable_ids, agg, aqc_checks, mqc_checks, displayUTC, data_interval_seconds, export_mode=None, date_only=False, inclusive_end=False, sparse_raw=False):
+    export_mode = normalise_export_mode(source, export_mode)
 
     station = Station.objects.get(pk=station_id)
     station_timezone_offset_min = station.utc_offset_minutes
-    station_local_tz = timezone(timedelta(minutes=station_timezone_offset_min)) # Convert minutes into a timezone object
-
-
+    start_boundary, end_boundary = parse_export_date_range(
+        source, start_date, end_date, date_only=date_only,
+        inclusive_end=inclusive_end, station_offset_minutes=station_timezone_offset_min,
+    )
     variable_ids = tuple(variable_ids)
-    # variable_ids = ','.join([str(x) for x in variable_ids])
-
-    # Diferent data sources have diferents columns names for the measurement data and diferents intervals
-    if source == 'raw_data':
-        datetime_variable = 'datetime'
-        data_source_description = 'Raw data'
-        converted_start_date = start_date_utc
-        converted_end_date = end_date_utc
-
-    else:
-        # measured_source = '''
-        #     CASE WHEN var.sampling_operation_id in (1,2) THEN data.avg_value
-        #          WHEN var.sampling_operation_id = 3      THEN data.min_value
-        #          WHEN var.sampling_operation_id = 4      THEN data.max_value
-        #          WHEN var.sampling_operation_id = 6      THEN data.sum_value
-        #     ELSE data.sum_value END as value '''
-        if source == 'hourly_summary':
-            datetime_variable = 'datetime'
-            date_source = f"(datetime + interval '{station.utc_offset_minutes} minutes') at time zone 'utc' as date"
-            data_source_description = 'Hourly summary'
-            converted_start_date = start_date_utc
-            converted_end_date = end_date_utc
-
-        # This particular summary calculates the date (timezone naive date feild) using the date calculated with 
-        # the stations local offset. This is why we apply on offset to the start and end dates.
-        elif source == 'daily_summary':
-            datetime_variable = 'day'
-            data_source_description = 'Daily summary'
-            date_source = "day::date"
-            converted_start_date = start_date_utc.astimezone(station_local_tz).date()
-            converted_end_date = end_date_utc.astimezone(station_local_tz).date()
-
-        # This particular summary calculates the date (timezone naive date feild) using the date calculated with 
-        # the stations local offset. This is why we apply on offset to the start and end dates.
-        elif source == 'monthly_summary':
-            # measured_source = '''
-            #     CASE WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-            #         WHEN var.sampling_operation_id = 3      THEN data.min_value
-            #         WHEN var.sampling_operation_id = 4      THEN data.max_value
-            #         WHEN var.sampling_operation_id = 6      THEN data.sum_value
-            #     ELSE data.sum_value END as value '''
-            datetime_variable = 'date'
-            date_source = "date::date"
-            data_source_description = 'Monthly summary'
-            converted_start_date = start_date_utc.astimezone(station_local_tz).date()
-            converted_end_date = end_date_utc.astimezone(station_local_tz).date()
-
-        # This particular summary calculates the date (timezone naive date feild) using the date calculated with 
-        # the stations local offset. This is why we apply on offset to the start and end dates.
-        elif source == 'yearly_summary':
-            # measured_source = '''
-            #     CASE WHEN var.sampling_operation_id in (1,2) THEN data.avg_value::real
-            #         WHEN var.sampling_operation_id = 3      THEN data.min_value
-            #         WHEN var.sampling_operation_id = 4      THEN data.max_value
-            #         WHEN var.sampling_operation_id = 6      THEN data.sum_value
-            #     ELSE data.sum_value END as value '''
-            datetime_variable = 'date'
-            date_source = "date::date"
-            data_source_description = 'Yearly summary'
-            converted_start_date = start_date_utc.astimezone(station_local_tz).date()
-            converted_end_date = end_date_utc.astimezone(station_local_tz).date()
 
     try:
         variable_dict = {}
@@ -2800,354 +2895,28 @@ def export_data_xlsx(station_id, source, start_date, end_date, variable_ids, agg
 
                 variable_names_string += f'{row[2]}   '
 
-        # Iterate over the start and end date day by day to split the queries
-        datetime_list = [converted_start_date]
-        current_datetime = converted_start_date
-        while current_datetime < converted_end_date and (current_datetime + timedelta(days=1)) < converted_end_date:
-            current_datetime = current_datetime + timedelta(days=1)
-            datetime_list.append(current_datetime)
-        datetime_list.append(converted_end_date)
+        query_result = fetch_export_rows(
+            source=source, station_id=station_id, variable_ids=variable_ids,
+            agg=agg, displayUTC=displayUTC, start=start_boundary, end=end_boundary,
+            data_interval_seconds=data_interval_seconds,
+            utc_offset_minutes=station_timezone_offset_min,
+            export_mode=export_mode, aqc_checks=aqc_checks, mqc_checks=mqc_checks,
+            sparse_raw=sparse_raw,
+        )
 
-        # adding an extra day to the list when the source is monthly_summary or daily_summary
-        # This will cause the last month/day to be included in the output
-        if source in ['monthly_summary', 'daily_summary']:
-            datetime_list.append(converted_end_date + timedelta(days=1))
-
-            # in the case of querying for the monthly_summary of only 1 month
-            # strip the datetime_list of the last value so that there are no duplicates
-            if len(datetime_list) == 3 and source == 'monthly_summary':
-                datetime_list.pop()
-        # adding an extra hour to the list when the souce is hourly_summary
-        elif source == 'hourly_summary':
-            datetime_list.append(converted_end_date + timedelta(hours=1))
-        # adding extra seconds to the list when the souce is raw_data
-        # the number of seconds added is based on the data interval selected
-        elif source == 'raw_data':
-            datetime_list.append(converted_end_date + timedelta(seconds=data_interval_seconds))
-
-        # quality control clause based on users request
-        quality_clause = ""
-
-        # if user request aqc data
-        if aqc_checks and mqc_checks:
-            quality_clause = """
-                AND data.quality_flag = 4
-                AND data.manual_flag = 4
-            """
-        elif aqc_checks:
-            quality_clause = """
-                AND data.quality_flag = 4
-            """
-        elif mqc_checks:
-            quality_clause = """
-                AND data.manual_flag = 4
-            """
-
-
-        query_result = []
-        for i in range(0, len(datetime_list) - 1):
-            current_start_datetime = datetime_list[i]
-            current_end_datetime = datetime_list[i + 1]
-
-            with connection.cursor() as cursor:
-                if source == 'raw_data': 
-
-                    # removing the offset addition from the query based on the truthines of displayUTC. Removed `+ interval '%(utc_offset)s minutes'`
-                    if displayUTC:
-                        query_raw_data = f'''
-                            WITH processed_data AS (
-                                SELECT datetime
-                                    ,var.id as variable_id
-                                    ,COALESCE(CASE WHEN var.variable_type ilike 'code' THEN data.code ELSE data.measured::varchar END, '-99.9') AS value
-                                FROM raw_data data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                                {quality_clause}
-                            )
-                            SELECT (generated_time) at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '%(data_interval)s seconds') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        ''' 
-                    # keeping the offset addition in the query based on the truthines of displayUTC.
-                    else:
-                        query_raw_data = f'''
-                            WITH processed_data AS (
-                                SELECT datetime
-                                    ,var.id as variable_id
-                                    ,COALESCE(CASE WHEN var.variable_type ilike 'code' THEN data.code ELSE data.measured::varchar END, '-99.9') AS value
-                                FROM raw_data data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                                {quality_clause}
-                            )
-                            SELECT (generated_time + interval '%(utc_offset)s minutes') at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '%(data_interval)s seconds') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        ''' 
-
-                    logging.info(query_raw_data, {'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'data_interval': data_interval_seconds})
-
-
-                    cursor.execute(query_raw_data, {'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'data_interval': data_interval_seconds})
-
-                elif source == 'hourly_summary':
-                    
-                    # removing the offset addition from the query based on the truthines of displayUTC. Removed `+ interval '%(utc_offset)s minutes'`
-                    if displayUTC:
-                        query_hourly = '''
-                            WITH processed_data AS (
-                                SELECT datetime ,var.id as variable_id
-                                ,COALESCE(
-                                    CASE
-                                        WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                        WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                        WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                        WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                        ELSE data.avg_value 
-                                    END, '-99.9'
-                                ) as value  
-                                FROM hourly_summary data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                            )
-                            SELECT (generated_time) at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '1 hours') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        '''
-                    # keeping the offset addition in the query based on the truthines of displayUTC.
-                    else:
-                        query_hourly = '''
-                            WITH processed_data AS (
-                                SELECT datetime ,var.id as variable_id
-                                ,COALESCE(
-                                    CASE
-                                        WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                        WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                        WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                        WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                        ELSE data.avg_value 
-                                    END, '-99.9'
-                                ) as value  
-                                FROM hourly_summary data
-                                JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                                WHERE data.datetime >= %(start_datetime)s
-                                AND data.datetime <= %(end_datetime)s
-                                AND data.station_id = %(station_id)s
-                            )
-                            SELECT (generated_time + interval '%(utc_offset)s minutes') at time zone 'utc' as datetime
-                                ,variable.id
-                                ,COALESCE(value, '-99.9')
-
-                            FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '1 hours') generated_time
-                            JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                            LEFT JOIN processed_data ON datetime = generated_time AND variable.id = variable_id
-                        '''
-                    
-                    logging.info(query_hourly,{'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime, 
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_hourly,{'utc_offset': station.utc_offset_minutes, 'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime, 
-                          'station_id': station_id, 'aggregation': agg})
-                    
-                elif source == 'daily_summary':
-                    query_daily = '''
-                        WITH processed_data AS (
-                            SELECT day ,var.id as variable_id
-                            ,COALESCE(
-                                CASE
-                                    WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                    WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                    WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                    WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                    ELSE data.avg_value 
-                                END, '-99.9'
-                            ) as value  
-                            FROM daily_summary data
-                            JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                            WHERE data.day >= %(start_datetime)s
-                            AND data.day <= %(end_datetime)s
-                            AND data.station_id = %(station_id)s
-                        )
-                        SELECT (generated_time) as datetime
-                            ,variable.id
-                            ,COALESCE(value, '-99.9')
-                        FROM generate_series(%(start_datetime)s, %(end_datetime)s - INTERVAL '1 seconds', INTERVAL '1 days') generated_time
-                        JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                        LEFT JOIN processed_data ON day = generated_time AND variable.id = variable_id
-                    '''
-
-                    logging.info(query_daily, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_daily, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-                
-                elif source == 'monthly_summary':
-                    query_monthly = '''
-                        WITH processed_data AS (
-                            SELECT date ,var.id as variable_id
-                            ,COALESCE(
-                                CASE
-                                    WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                    WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                    WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                    WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                    ELSE data.avg_value 
-                                END, '-99.9'
-                            ) as value  
-                            FROM monthly_summary data
-                            JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                            WHERE data.date >= %(start_datetime)s
-                            AND data.date <= %(end_datetime)s
-                            AND data.station_id = %(station_id)s
-                        )
-                        SELECT (generated_time) as datetime
-                            ,variable.id
-                            ,COALESCE(value, '-99.9')
-                        FROM generate_series(%(start_datetime)s, %(end_datetime)s, INTERVAL '1 months') generated_time
-                        JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                        LEFT JOIN processed_data ON date = generated_time AND variable.id = variable_id
-                        '''
-                    
-                    logging.info(query_monthly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_monthly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                elif source == 'yearly_summary':
-                    query_yearly = '''
-                        WITH processed_data AS (
-                            SELECT date ,var.id as variable_id
-                            ,COALESCE(
-                                CASE
-                                    WHEN %(aggregation)s = 'avg'      THEN data.avg_value::real 
-                                    WHEN %(aggregation)s = 'min'      THEN data.min_value
-                                    WHEN %(aggregation)s = 'max'      THEN data.max_value
-                                    WHEN %(aggregation)s = 'sum'      THEN data.sum_value
-                                    ELSE data.avg_value 
-                                END, '-99.9'
-                            ) as value  
-                            FROM yearly_summary data
-                            JOIN wx_variable var ON data.variable_id = var.id AND var.id IN %(variable_ids)s
-                            WHERE data.date >= %(start_datetime)s
-                            AND data.date < %(end_datetime)s
-                            AND data.station_id = %(station_id)s
-                        )
-                        SELECT (generated_time) as datetime
-                            ,variable.id
-                            ,COALESCE(value, '-99.9')
-                        FROM generate_series(%(start_datetime)s, %(end_datetime)s, INTERVAL '1 years') generated_time
-                        JOIN wx_variable variable ON variable.id IN %(variable_ids)s
-                        LEFT JOIN processed_data ON date = generated_time AND variable.id = variable_id
-                        ''' 
-
-                    logging.info(query_yearly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-
-                    cursor.execute(query_yearly, {'variable_ids': variable_ids,
-                          'start_datetime': current_start_datetime, 'end_datetime': current_end_datetime,
-                          'station_id': station_id, 'aggregation': agg})
-                
-                query_result.extend(cursor.fetchall())
-
-
-        if query_result:
-            
-            df = pandas.DataFrame(data=query_result).pivot(index=0, columns=1)
-            df.rename(columns=variable_dict, inplace=True)
-            df.columns = df.columns.droplevel(0)
-            if source == 'daily_summary':
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                df['Month'] = df.index.map(lambda x: x.strftime('%m'))
-                df['Day'] = df.index.map(lambda x: x.strftime('%d'))
-                cols = df.columns.tolist()
-                cols = cols[-3:] + cols[:-3]
-                df = df[cols]
-                df = df.drop_duplicates(subset=['Day', 'Month', 'Year'], keep='first')
-            elif source == 'monthly_summary':                
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                df['Month'] = df.index.map(lambda x: x.strftime('%m'))
-                cols = df.columns.tolist()
-                cols = cols[-2:] + cols[:-2]
-                df = df[cols]
-                df = df.drop_duplicates(subset=['Month', 'Year'], keep='first')
-            elif source == 'yearly_summary':
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                cols = df.columns.tolist()
-                cols = cols[-1:] + cols[:-1]
-                df = df[cols]
-                df = df.drop_duplicates(subset=['Year'], keep='first')
-            else:
-                df['Year'] = df.index.map(lambda x: x.strftime('%Y'))
-                df['Month'] = df.index.map(lambda x: x.strftime('%m'))
-                df['Day'] = df.index.map(lambda x: x.strftime('%d'))
-                df['Time'] = df.index.map(lambda x: x.strftime('%H:%M:%S'))
-                cols = df.columns.tolist()
-                cols = cols[-4:] + cols[:-4]
-                df = df[cols]
-
-            # Apply each variable's configured precision before returning the DataFrame.
-            #
-            # At this point:
-            #   - df has already been pivoted
-            #   - variable ID columns have already been renamed to variable symbols
-            #   - Year/Month/Day/Time columns have already been added
-            #
-            # Example:
-            #   If Air Temperature has symbol "AT" and precision=4,
-            #   then df["AT"] will contain values like:
-            #       25.3000
-            #       25.3457
-            #
-            # Code variables are skipped because they are not normal numeric measured values.
-            for variable_symbol, precision in variable_precision_dict.items():
-                if variable_symbol not in df.columns:
-                    continue
-
-                variable_type = variable_type_dict.get(variable_symbol)
-
-                if variable_type and variable_type.lower() == "code":
-                    continue
-
-                df[variable_symbol] = df[variable_symbol].map(
-                    lambda value: format_export_value_by_precision(value, precision)
-                )
-
-            return df
+        return build_export_dataframe(
+            query_result, variable_dict, variable_precision_dict,
+            variable_type_dict, source, raw_daily_friendly=sparse_raw
+        )
 
     except Exception as e:
-        logger.error(f'Error on export data as combine xlsx. Error - {repr(e)}')
+        logger.exception(f'Error on export data as combine xlsx. Error - {repr(e)}')
+        raise  # The parent task must record a failed query as an error.
 
 
 ############################################################
+
+
 @shared_task
 def ftp_ingest_standard_station_files():
     process_in_chunks = False
@@ -3973,444 +3742,168 @@ def process_single_staged_raw_data_task(staged_task_id):
 
 ############################################################
 
-
-# modify manual station data file object with the Month and Station_List
+# Replace ingest_manual_station_files with the function below.
 @shared_task
 def ingest_manual_station_files(data_file_id_list, selected_decoder="default"):
-    """
-    Process station data files for Month and Station Names.
-    """
+    """Extract metadata and process each uploaded file once."""
 
-    try:
+    for entry_id in data_file_id_list:
+        try:
+            manual_file = ManualStationDataFile.objects.get(id=entry_id)
 
-        for entry_id in data_file_id_list:
-            manual_station_data_file = ManualStationDataFile.objects.get(id=entry_id)
+            logger.info("Processing Manual Datafile: %s", manual_file.filepath)
 
-            filepath = manual_station_data_file.filepath
+            if selected_decoder == "default":
+                # Reuse this workbook during decoding instead of reopening it.
+                with pandas.ExcelFile(manual_file.filepath) as source:
+                    sheet_month = None
 
-            logger.info(f'Processing Manual Datafile: {filepath}')
+                    header_block = source.parse(
+                        source.sheet_names[0],
+                        header=None,
+                        nrows=5,
+                        na_filter=False,
+                    )
 
-            sheet_month = None
+                    for value in header_block.to_numpy().ravel():
+                        if isinstance(value, str):
+                            match = re.search(r"MONTH:\s*([A-Za-z]+)", value)
+                            if match:
+                                sheet_month = match.group(1)
+                                break
 
-            if selected_decoder == 'default':
-                source = pandas.ExcelFile(filepath)
+                    manual_file.stations_list = "       ".join(source.sheet_names)
+                    manual_file.month = sheet_month
+                    manual_file.save(update_fields=["stations_list", "month"])
 
-                stations_list = '       '.join(source.sheet_names) # combining stations list into a long sting
-
-                header_block = source.parse(source.sheet_names[0], header=None, nrows=5, na_filter=False)
-
-                for v in header_block.to_numpy().ravel():
-                    if isinstance(v, str) and "MONTH:" in v:
-                        m = re.search(r"MONTH:\s*([A-Za-z]+)", v)
-                        if m:
-                            sheet_month = m.group(1)
-                            break
+                    process_manual_station_data_files(
+                        [entry_id],
+                        selected_decoder,
+                        manual_file,
+                        excel_source=source,
+                    )
             else:
-                sheet_month = "---"
-                stations_list = "---"
+                manual_file.stations_list = "---"
+                manual_file.month = "---"
+                manual_file.save(update_fields=["stations_list", "month"])
 
-            
-            # update the manual station data file object
-            manual_station_data_file.stations_list = stations_list
-            manual_station_data_file.month = sheet_month
-            manual_station_data_file.save()
+                process_manual_station_data_files(
+                    [entry_id],
+                    selected_decoder,
+                    manual_file,
+                )
 
-            # process manual station data files
-            process_manual_station_data_files(data_file_id_list, selected_decoder, manual_station_data_file)
+        except Exception as err:
+            # Parsing may fail *before* the inner processor sets its status.
+            # Mark the file terminal here too; do not leave Processing forever.
+            ManualStationDataFile.objects.filter(id=entry_id).update(
+                status_id=4,
+                observation=str(err),
+                finished_at=django_timezone.now(),
+            )
 
-    except Exception as e:
-        logger.error('OS error. ' + repr(e))
-        db_logger.error('OS error. ' + repr(e))
+            logger.exception("Failed processing manual file id=%s", entry_id)
+            db_logger.error(
+                "Failed processing manual file id=%s: %r", entry_id, err
+            )
 
 
-# process manual station data files
-def process_manual_station_data_files(data_file_id_list, selected_decoder="default", manual_station_data_file=None):
-    """
-    Process manual station data files
-
-    Parameters: 
-        data_file_id_list: list containing the id of the station data files to process
-    """
+# Replace process_manual_station_data_files with the function below.
+def process_manual_station_data_files(
+    data_file_id_list,
+    selected_decoder="default",
+    manual_station_data_file=None,
+    excel_source=None,
+):
+    """Process manual station files and record their actual completion time."""
 
     match_decoder = {
-        'default': 'BELIZE MANUAL DAILY DATA',
-        'davis': 'DAVIS',
-        'f2000': 'F2000',
-        'r_format': 'RFormat',
+        "default": "BELIZE MANUAL DAILY DATA",
+        "davis": "DAVIS",
+        "f2000": "F2000",
+        "r_format": "RFormat",
     }
 
     available_decoders = {
-        'BELIZE MANUAL DAILY DATA': read_file_manual_data,
-        'DAVIS': read_file_davis,
-        'F2000': read_file_f2000,
-        'RFormat': read_file_rformat,
+        "BELIZE MANUAL DAILY DATA": read_file_manual_data,
+        "DAVIS": read_file_davis,
+        "F2000": read_file_f2000,
+        "RFormat": read_file_rformat,
     }
 
-    # Get ManualStationDataFile to process
-    # Filter status id to process only StationDataFiles with code 1 (Not processed) or 6 (Reprocess)
-    station_data_file_list = ManualStationDataFile.objects.filter(id__in=data_file_id_list)
+    station_data_file_list = ManualStationDataFile.objects.filter(
+        id__in=data_file_id_list
+    )
 
-    # Mark all files as Being processed
     for station_data_file in station_data_file_list:
-        # Update status id to 2 (Being processed)
+        # Clear a previous completion timestamp if a file is reprocessed.
         station_data_file.status_id = 2
-        station_data_file.save()
+        station_data_file.finished_at = None
+        station_data_file.save(update_fields=["status", "finished_at"])
 
+        current_decoder = None
         try:
-            current_decoder = available_decoders[match_decoder[selected_decoder]] # match the correct decoder based on the selected_decoder
-            logger.info('Processing file "{0}" with "{1}" decoder.'.format(station_data_file.filepath, current_decoder))
+            current_decoder = available_decoders[match_decoder[selected_decoder]]
+            logger.info(
+                'Processing file "%s" with "%s" decoder.',
+                station_data_file.filepath,
+                current_decoder,
+            )
 
             if selected_decoder == "default":
-                current_decoder(filename=station_data_file.filepath
-                                , override_data_on_conflict=station_data_file.override_data_on_conflict
-                                , is_manually_validated=station_data_file.is_manually_validated)
-                
+                current_decoder(
+                    filename=station_data_file.filepath,
+                    override_data_on_conflict=station_data_file.override_data_on_conflict,
+                    is_manually_reviewed=station_data_file.is_manually_reviewed,
+                    excel_source=excel_source,
+                )
             elif selected_decoder == "davis":
-                current_decoder(filename=station_data_file.filepath
-                                , override_data_on_conflict=station_data_file.override_data_on_conflict
-                                , origin_file_name=manual_station_data_file.file_name)
-                
+                current_decoder(
+                    filename=station_data_file.filepath,
+                    override_data_on_conflict=station_data_file.override_data_on_conflict,
+                    origin_file_name=manual_station_data_file.file_name,
+                )
             else:
-                current_decoder(filename=station_data_file.filepath
-                                , override_data_on_conflict=station_data_file.override_data_on_conflict)
+                current_decoder(
+                    filename=station_data_file.filepath,
+                    override_data_on_conflict=station_data_file.override_data_on_conflict,
+                )
 
         except Exception as err:
-            # Update status id to 4 (Error)
             station_data_file.status_id = 4
-            station_data_file.observation = (err)
-            station_data_file.save()
+            station_data_file.observation = str(err)
+            station_data_file.finished_at = django_timezone.now()
+            station_data_file.save(update_fields=["status", "observation", "finished_at"])
 
-            logger.error('Error Processing file "{0}" with "{1}" decoder. '
-                         .format(station_data_file.filepath, current_decoder) + repr(err))
-            db_logger.error('Error Processing file "{0}" with "{1}" decoder. '
-                            .format(station_data_file.filepath, current_decoder) + repr(err))
+            logger.error(
+                'Error Processing file "%s" with "%s" decoder. %r',
+                station_data_file.filepath,
+                current_decoder,
+                err,
+            )
+            db_logger.error(
+                'Error Processing file "%s" with "%s" decoder. %r',
+                station_data_file.filepath,
+                current_decoder,
+                err,
+            )
         else:
-            # Update status id to 3 (Processed)
             station_data_file.status_id = 3
-            station_data_file.save()
+            station_data_file.finished_at = django_timezone.now()
+            station_data_file.save(update_fields=["status", "finished_at"])
 
         try:
-            # attempting to delete already process manual station data file regardless of status
             os.remove(station_data_file.filepath)
-            logger.info(f'Manual station data file deleted after processing. File path: {station_data_file.filepath}')
-        except Exception as e:
-            logger.error('An error occured whill attempting to delete manual station data file.')
-            logger.error(f'Error - {repr(e)}')
+            logger.info(
+                "Manual station data file deleted after processing. File path: %s",
+                station_data_file.filepath,
+            )
+        except Exception as err:
+            logger.error("Unable to delete processed manual station file.")
+            logger.error("Error - %r", err)
+
+############################################################
 
-
-# Persist Logic Starts here
-# Despite its name this fxn doesn't get only hourly_raw_data
-# persist checks called during hourly AND daily summaries call this fxn with daily summaries retrieving data for the whole day.
-def get_hourly_raw_data(start_datetime, end_datetime, station_ids):
-    con = get_connection()
-
-    # note that in the query bellow the 'qc_persist_quality_flag IS NULL' condition IS COMMENTED OUT!
-    sql = '''SELECT *
-             FROM raw_data
-             WHERE datetime BETWEEN %(start_datetime)s AND %(end_datetime)s
-               AND station_id = ANY(%(station_ids)s) 
-               -- AND qc_persist_quality_flag IS NULL
-             ORDER BY datetime DESC
-          '''
-    params = {"station_ids": station_ids, "start_datetime": start_datetime, "end_datetime": end_datetime}
-    
-
-    # sql_query = pd.read_sql_query(sql=sql, con=con, params=params)
-    # con.close()
-
-    # df = pd.DataFrame(sql_query)
-
-    df = pd.read_sql_query(sql=sql, con=ENGINE, params=params)
-
-    return df
-
-
-# Build a dictionary of stations and their variables with observed datetime ranges
-def get_hourly_sv_dict(start_datetime, end_datetime, station_ids):
-
-    # Retrieve raw_data for the given time range and station IDs
-    df = get_hourly_raw_data(start_datetime, end_datetime, station_ids)
-
-    dict_sv = {}
-
-    # Loop through each station
-    # Note: stations with no data in the time range will map to an empty dict
-    for station_id in station_ids:
-
-        # Get unique variable IDs observed at this station
-        variable_ids = df[df['station_id']==station_id].variable_id.unique()
-
-        dict_v = {}
-
-        # For each variable, determine the earliest and latest datetime observed
-        for variable_id in variable_ids:
-
-            s_datetime = df[(df['station_id']==station_id) & (df['variable_id']==variable_id)].datetime.min()
-
-            e_datetime = df[(df['station_id']==station_id) & (df['variable_id']==variable_id)].datetime.max()
-
-            dict_v[variable_id] = (s_datetime, e_datetime)
-
-        # Assign variable ranges to the station
-        dict_sv[station_id] = dict_v
-
-    # Resulting format of dict_sv:
-    # {
-    #     station_id: {
-    #         variable_id: (start_datetime, end_datetime)
-    #     }
-    # }
-
-    return dict_sv
-
-
-
-def get_hourly_sv_data(start_datetime, end_datetime, station_id, variable_id, window):
-    sql = '''
-        SELECT *
-        FROM raw_data
-        WHERE (datetime BETWEEN %(start_datetime)s AND %(end_datetime)s)
-          AND station_id = %(station_id)s
-          AND variable_id = %(variable_id)s
-    '''
-
-    params = {
-        "station_id": station_id,
-        "variable_id": int(variable_id),
-        "start_datetime": start_datetime - timedelta(seconds=window),
-        "end_datetime": end_datetime,
-    }
-
-    df = pd.read_sql_query(sql=sql, con=ENGINE, params=params)
-
-    # sql_query = pd.read_sql_query(sql=sql, con=con, params=params)
-    # con.close()
-
-    # df = pd.DataFrame(sql_query)
-
-    if not df.empty:
-        mask = df.datetime.between(start_datetime, end_datetime)
-        df["updated"] = False
-        df.loc[mask, "updated"] = True
-
-    return df
-
-
-
-def most_frequent(List):
-    return max(set(List), key = List.count)
-
-# Interval
-# This function computes the most common time difference (in seconds) between consecutive datetime 
-# entries in a DataFrame, effectively detecting the dataset’s sampling interval.
-# If each interval occurs exactly once, it returns the first one it encounters.
-def get_interval(df):
-    interval_list = df.datetime.diff(periods=1).dt.total_seconds().replace(np.nan, 0).astype("int32")
-    interval_list = list(interval_list)
-    interval = most_frequent(interval_list)
-    return abs(interval)
-
-# Window
-def get_window(station_id, variable_id):
-
-    # default window of 3600 seconds (1 hour) if the station/variable doesn't exist
-    try:
-        _station = Station.objects.get(id=station_id)
-        _variable = Variable.objects.get(id=variable_id) 
-    except ObjectDoesNotExist:
-        return 3600
-        
-    if  _station.is_automatic:
-        hours = _variable.persistence_window_hourly
-
-        if hours is None:
-            hours = 1 # 1 Hour
-    else:
-        hours = _variable.persistence_window
-
-        if hours is None:
-            hours = 96 # 4 Days
-
-    return hours*3600
-
-# Thresholds
-def get_thresholds(station_id, variable_id, interval, window):
-    thresholds = {}
-    if window == 0 or interval==0:
-        return thresholds
-
-    try:
-        # Trying to set persist thresholds using current station
-        _persist = QcPersistThreshold.objects.get(station_id=station_id, variable_id=variable_id, interval=interval, window=window)
-        thresholds['persist_min'] = _persist.minimum_variance
-        thresholds['persist_des'] = 'Custom station Threshold'
-    except ObjectDoesNotExist:
-        try:
-            # Trying to set persist thresholds using current station with NULL intervall
-            _range = QcPersistThreshold.objects.get(station_id=station_id, variable_id=variable_id, interval__isnull=True, window=window)        
-            thresholds['persist_min'] = _persist.minimum_variance
-            thresholds['persist_des'] = 'Custom station Threshold'
-        except ObjectDoesNotExist:
-            try:
-                # Trying to set persist thresholds using current station
-                _station = Station.objects.get(pk=station_id)
-                _persist = QcPersistThreshold.objects.get(station_id=_station.reference_station_id, variable_id=variable_id, interval=interval, window=window)
-                thresholds['persist_min'] = _persist.minimum_variance
-                thresholds['persist_des'] = 'Reference station threshold'
-            except ObjectDoesNotExist:
-                try:
-                    # Trying to set persist thresholds using current station with NULL intervall
-                    _station = Station.objects.get(pk=station_id)
-                    _persist = QcPersistThreshold.objects.get(station_id=_station.reference_station_id, variable_id=variable_id, interval__isnull=True, window=window)        
-                    thresholds['persist_min'] = _persist.minimum_variance
-                    thresholds['persist_des'] = 'Reference station threshold'
-                except ObjectDoesNotExist:
-                    try:
-                        # Trying to set persistence thresholds using global ranges
-                        _station = Station.objects.get(pk=station_id)
-                        _persist = Variable.objects.get(pk=variable_id)
-                        if _station.is_automatic:
-                            thresholds['persist_min'] = _persist.persistence_hourly
-                            thresholds['persist_des'] = 'Global threshold (Automatic)'
-                        else:
-                            thresholds['persist_min'] = _persist.persistence
-                            thresholds['persist_des'] = 'Global threshold (Manual)'
-                    except ObjectDoesNotExist:
-                        pass;                    
-    return thresholds
-
-# Persistance function and calculation
-def persit_function(values):
-    return abs(max(values)-min(values))
-
-def get_persist(row, df, window):
-    datetime = row.datetime
-
-    s_datetime = datetime-timedelta(seconds=window)
-    e_datetime = datetime
-
-    mask = df.datetime.between(s_datetime, e_datetime)
-    List = list(df[mask]['measured'])
-
-    persist = persit_function(List)
-    return persist
-
-def qc_persist(value, thresholds):
-    if 'persist_min' not in thresholds:
-        return NOT_CHECKED, "Threshold not found"
-
-    p_min = thresholds['persist_min']
-    p_des = thresholds['persist_des']
-           
-    if p_min is None:
-        return NOT_CHECKED, "Threshold not found"           
-
-    if value >= p_min:
-        return GOOD, p_des
-    else:
-        return BAD, p_des    
-
-def set_persist_sus(row, df, window, persist_flag):
-    updated = row.updated
-    datetime = row.datetime
-
-    if persist_flag in [BAD, SUSPICIOUS]:
-        return persist_flag, updated
-
-    s_datetime = datetime
-    e_datetime = datetime+timedelta(seconds=window)
-
-    mask = df.datetime.between(s_datetime, e_datetime)
-    List = list(df[mask]['qc_persist_quality_flag'])
-
-    if BAD in List:
-        return SUSPICIOUS, True
-    
-    return persist_flag, updated
-
-def qc_final(row, persist_flag):
-    range_flag = row.qc_range_quality_flag
-    step_flag = row.qc_step_quality_flag
-
-    flags = (persist_flag, range_flag, step_flag)
-    if BAD in flags:
-        return BAD
-    elif GOOD in flags:
-        return GOOD
-    elif SUSPICIOUS in flags:
-        return SUSPICIOUS        
-    return NOT_CHECKED
-
-def set_persist(row, df, s_datetime, e_datetime, interval, window, thresholds):
-    if s_datetime <= row.datetime <= e_datetime:
-        persist = get_persist(row, df, window)
-        persist_flag, persist_des = qc_persist(persist, thresholds)
-
-    else:
-        persist_flag, persist_des = row.qc_persist_quality_flag, row.qc_persist_description
-
-    # By the pandas apply function order, the previous rows are calculated so we can set suspicous flags using them
-    persist_flag, updated = set_persist_sus(row, df, window, persist_flag)
-
-    # Finally compute the final flag using all three flags, range, step, and persistence
-    final_flag =  qc_final(row, persist_flag)
-
-    return updated, persist_flag, persist_des, final_flag
-
-# Persistance update
-def update_insert_persist(df):
-    data = df.to_dict('records')
-    query = '''
-            INSERT INTO raw_data(created_at, updated_at, datetime, station_id, variable_id, measured, qc_persist_quality_flag, qc_persist_description, quality_flag)
-                VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, %(datetime)s, %(station_id)s, %(variable_id)s, 0, %(qc_persist_quality_flag)s, %(qc_persist_description)s, %(quality_flag)s)
-            ON CONFLICT (datetime, station_id, variable_id) DO UPDATE SET
-                updated_at=CURRENT_TIMESTAMP,
-                qc_persist_quality_flag = %(qc_persist_quality_flag)s,
-                qc_persist_description = %(qc_persist_description)s,
-                quality_flag = %(quality_flag)s
-            '''
-    con = get_connection()            
-    with con.cursor() as cursor:
-        cursor.executemany(query, data)
-    con.commit()
-    con.close()
-
-# Main Persist Function
-def update_qc_persist(start_datetime, end_datetime, station_ids, summary_type):
-
-    # Dictionary of stations and their variables with observed datetime ranges
-    dict_sv = get_hourly_sv_dict(start_datetime, end_datetime, station_ids)
-
-    for station_id in dict_sv:
-
-        for variable_id in dict_sv[station_id]:
-            # grab datetime ranges
-            s_datetime, e_datetime = dict_sv[station_id][variable_id]
-
-            # Get the window from persistence window hourly or persistence window from the variable
-            window = get_window(station_id, variable_id)
-
-            df = get_hourly_sv_data(s_datetime, e_datetime, station_id, variable_id, window)
-            
-            if not df.empty:
-                interval = get_interval(df)
-
-                thresholds = get_thresholds(station_id, variable_id, interval, window)   
-                
-                columns = ['updated', 'qc_persist_quality_flag', 'qc_persist_description', 'quality_flag']
-                
-                df[columns] = df.apply(
-                    lambda row: set_persist(row, df, s_datetime, e_datetime, interval, window, thresholds), 
-                    axis=1, 
-                    result_type="expand")
-
-                df = df[df['updated']==True]                
-
-                columns = ['station_id', 'variable_id', 'qc_persist_quality_flag', 'qc_persist_description', 'quality_flag', 'datetime']
-
-                update_insert_persist(df[columns])
-
-                recalculate_summary(df, station_id, s_datetime, e_datetime, summary_type)
 
 def insert_summay(date, station_id, summary_type):
     query_hourly = '''
@@ -4435,6 +3928,7 @@ def insert_summay(date, station_id, summary_type):
     con.commit()
     con.close()
 
+
 def recalculate_summary(df, station_id, s_datetime, e_datetime, summary_type):
     mask = df.datetime.between(s_datetime, e_datetime)    
     datetimes = list(df[~mask]['datetime'])
@@ -4455,6 +3949,7 @@ def recalculate_summary(df, station_id, s_datetime, e_datetime, summary_type):
 
                     insert_summay(date, station_id, summary_type)
 
+
 def hourly_summary(hourly_summary_tasks_ids, station_ids, s_datetime, e_datetime):
     try:
         HourlySummaryTask.objects.filter(id__in=hourly_summary_tasks_ids).update(started_at=datetime.now(tz=pytz.UTC))
@@ -4464,6 +3959,7 @@ def hourly_summary(hourly_summary_tasks_ids, station_ids, s_datetime, e_datetime
         db_logger.error('Error calculation hourly summary for hour "{0}". '.format(s_datetime) + repr(err))
     else:
         HourlySummaryTask.objects.filter(id__in=hourly_summary_tasks_ids).update(finished_at=datetime.now(tz=pytz.UTC))
+
 
 @shared_task
 def process_hourly_summary_tasks():
@@ -4477,10 +3973,6 @@ def process_hourly_summary_tasks():
         hourly_summary_tasks = HourlySummaryTask.objects.filter(started_at=None, datetime=hourly_summary_datetime)
         hourly_summary_tasks_ids = list(hourly_summary_tasks.values_list('id', flat=True))
         station_ids = list(hourly_summary_tasks.values_list('station_id', flat=True).distinct())
-
-        # legacy way of calculating QC persist
-        # if station_ids:
-        #     update_qc_persist(start_datetime, end_datetime, station_ids, 'hourly')
 
         # Updating Hourly summary task
         hourly_summary(hourly_summary_tasks_ids, station_ids, start_datetime, end_datetime)
@@ -6435,354 +5927,175 @@ def aquacrop_gen_daily_data():
         logger.error(f'Error on aquacrop_gen_daily_data: {repr(e)}')
 
 
-# fetch interpolation data
+# ########################################################################################
+from .spatial_analysis_helpers import (
+    NO_DATA_IMAGE_URL,
+    clean_custom_points,
+    configured_bounds,
+    fetch_station_observations,
+    validate_image_parameters,
+)
+
+
+def _render_spatial_image(points, image_parameters, bounds):
+    """Apply Cressman interpolation, colorize, and mask the image efficiently.
+
+    Uses the existing country/region alpha-mask image. No hardcoded coordinates,
+    no intermediate PNG, and no Python per-pixel alpha loops.
+    """
+    if not points or len(points) < image_parameters["minimum_neighbors"]:
+        return NO_DATA_IMAGE_URL
+
+    lon = np.asarray([item["longitude"] for item in points], dtype="float64")
+    lat = np.asarray([item["latitude"] for item in points], dtype="float64")
+    values = np.asarray([item["measured"] for item in points], dtype="float64")
+    valid = np.isfinite(lon) & np.isfinite(lat) & np.isfinite(values)
+    valid &= values != float(settings.MISSING_VALUE)
+    if valid.sum() < image_parameters["minimum_neighbors"]:
+        return NO_DATA_IMAGE_URL
+
+    # interpolate_to_grid is the same existing helper your tasks used before.
+    _gx, _gy, grid = interpolate_to_grid(
+        lon[valid],
+        lat[valid],
+        values[valid],
+        interp_type="cressman",
+        minimum_neighbors=image_parameters["minimum_neighbors"],
+        hres=image_parameters["hres"],
+        search_radius=image_parameters["search_radius"],
+        boundary_coords={
+            "west": bounds["west"],
+            "east": bounds["east"],
+            "south": bounds["south"],
+            "north": bounds["north"],
+        },
+    )
+
+    grid = np.ma.masked_invalid(np.ma.asarray(grid, dtype="float64"))
+    if grid.ndim != 2:
+        raise ValueError("Interpolation must return a two-dimensional grid.")
+    if not np.ma.count(grid):
+        return NO_DATA_IMAGE_URL
+
+    rgba = cm.get_cmap(image_parameters["cmap"])(
+        colors.Normalize(vmin=image_parameters["vmin"], vmax=image_parameters["vmax"])(grid),
+        bytes=True,
+    )
+    rgba = np.asarray(rgba, dtype="uint8")
+    # Original implementation used imshow(grid, origin='lower'). cv2.imwrite
+    # writes its first row at the top, so the array must be vertically flipped.
+    rgba = np.flipud(rgba).copy()
+    rgba[..., 3] = np.where(np.flipud(np.ma.getmaskarray(grid)), 0, rgba[..., 3])
+
+    # The PNG mask determines output resolution and the irregular geographic
+    # outline; its alpha combines with the interpolated grid's missing-data alpha.
+    shape_path = settings.SPATIAL_ANALYSIS_SHAPE_FILE_PATH
+    region_mask = cv2.imread(str(shape_path), cv2.IMREAD_UNCHANGED)
+    if region_mask is None:
+        raise FileNotFoundError("Spatial analysis shape/mask image not found: {}".format(shape_path))
+    if region_mask.ndim != 3 or region_mask.shape[2] != 4:
+        raise ValueError("Spatial analysis shape/mask PNG must include an alpha channel.")
+    height, width = region_mask.shape[:2]
+    max_output_pixels = int(getattr(settings, "SPATIAL_ANALYSIS_MAX_OUTPUT_PIXELS", 16000000))
+    if height * width > max_output_pixels:
+        raise ValueError("Shape mask image is too large ({} pixels).".format(height * width))
+
+    rgba = cv2.resize(rgba, (width, height), interpolation=cv2.INTER_LINEAR)
+    shape_alpha = region_mask[..., 3].astype("float32") / 255.0
+    rgba[..., 3] = np.rint(rgba[..., 3].astype("float32") * shape_alpha).astype("uint8")
+
+    out_dir = Path(getattr(settings, "SPATIAL_ANALYSIS_OUTPUT_DIR",
+                           "/surface/static/images/spatial_img"))
+    url_prefix = getattr(settings, "SPATIAL_ANALYSIS_OUTPUT_URL",
+                         "/static/images/spatial_img/").rstrip("/")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    filename = "{}.png".format(uuid.uuid4().hex)
+    final_path = out_dir / filename
+    tmp_path = out_dir / ("{}.tmp.png".format(uuid.uuid4().hex))
+    try:
+        # OpenCV expects BGRA when writing PNGs.
+        bgra = cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGRA)
+        if not cv2.imwrite(str(tmp_path), bgra):
+            raise IOError("Could not write the interpolation PNG.")
+        os.replace(str(tmp_path), str(final_path))
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()
+    return "{}/{}".format(url_prefix, filename)
+
+
 @shared_task
 def fetch_interpolation_data_task(
-    *,
-    start_datetime,
-    end_datetime,
-    variable_id,
-    agg="instant",
-    source="raw_data",
-    quality_flags=None
+    *, start_datetime, end_datetime, variable_id,
+    agg="instant", source="raw_data", quality_flags=None,
 ):
-    """
-    Fetches and aggregates climate interpolation data.
-    Returns a Python dict (Celery-safe).
-    """
-
-    where_query = ""
-
-    # RAW DATA SOURCE LOGIC
-    if source == "raw_data":
-        dt_query = "datetime"
-        value_query = "measured"
-        source_query = "raw_data"
-
-        if quality_flags:
-            try:
-                [int(qf) for qf in quality_flags.split(',')]
-            except ValueError:
-                raise ValueError("Invalid quality_flags value.")
-
-            where_query = (
-                f" measured != {settings.MISSING_VALUE} "
-                f"AND quality_flag IN ({quality_flags}) AND "
-            )
-        else:
-            where_query = f" measured != {settings.MISSING_VALUE} AND "
-
-    # SUMMARY DATA SOURCES
-    else:
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT sampling_operation_id
-                FROM wx_variable
-                WHERE id=%(variable_id)s
-            """, params={'variable_id': variable_id})
-            sampling_operation = cursor.fetchone()[0]
-
-        if sampling_operation in [6, 7]:
-            value_query = "sum_value"
-        elif sampling_operation == 3:
-            value_query = "min_value"
-        elif sampling_operation == 4:
-            value_query = "max_value"
-        else:
-            value_query = "avg_value"
-
-        if source == "hourly":
-            dt_query = "datetime"
-            source_query = "hourly_summary"
-        elif source == "daily":
-            dt_query = "day"
-            source_query = "daily_summary"
-        elif source == "monthly":
-            dt_query = "date"
-            source_query = "monthly_summary"
-        elif source == "yearly":
-            dt_query = "date"
-            source_query = "yearly_summary"
-
-    # TIME FILTERING
-    if agg == "instant":
-        where_query += (
-            "variable_id=%(variable_id)s AND "
-            + dt_query + "=%(datetime)s"
-        )
-        params = {
-            'datetime': start_datetime,
-            'variable_id': variable_id
-        }
-    else:
-        where_query += (
-            "variable_id=%(variable_id)s AND "
-            + dt_query + " >= %(start_datetime)s AND "
-            + dt_query + " <= %(end_datetime)s"
-        )
-        params = {
-            'start_datetime': start_datetime,
-            'end_datetime': end_datetime,
-            'variable_id': variable_id
-        }
-
-    # QUERY EXECUTION
-    with connection.cursor() as cursor:
-        cursor.execute("""
-            SELECT
-                a.station_id,
-                b.name,
-                b.code,
-                b.latitude,
-                b.longitude,
-                a.""" + value_query + """ AS measured
-            FROM """ + source_query + """ a
-            INNER JOIN wx_station b ON a.station_id=b.id
-            WHERE """ + where_query,
-            params=params
-        )
-        raw_data = cursor.fetchall()
-
-    data = []
-
-    for row in raw_data:
-        data.append({
-            'station_id': row[0],
-            'name': row[1],
-            'code': row[2],
-            'latitude': row[3],
-            'longitude': row[4],
-            'measured': row[5],
-        })
-
-    # AGGREGATION
-    if agg != "instant" and raw_data:
-        df = pd.json_normalize(data)
-        data = json.loads(
-            df.groupby(
-                ['station_id', 'name', 'code', 'longitude', 'latitude']
-            )
-            .agg(agg)
-            .reset_index()
-            .sort_values('name')
-            .to_json(orient="records")
-        )
-
+    """Return station values with validated-value and effective-QC precedence."""
+    data = fetch_station_observations(
+        start_datetime=start_datetime,
+        end_datetime=end_datetime,
+        variable_id=variable_id,
+        agg=agg,
+        source=source,
+        quality_flags=quality_flags,
+    )
     return {"data": data}
 
 
-
-# fetch interpolation image
 @shared_task
 def fetch_interpolation_img_task(
-    start_datetime,
-    end_datetime,
-    variable_id,
-    cmap,
-    hres,
-    minimum_neighbors,
-    search_radius,
-    agg,
-    source,
-    vmin,
-    vmax,
-    quality_flags,
-    stands_llat,
-    stands_llon,
-    stands_ulat,
-    stands_ulon
+    start_datetime, end_datetime, variable_id, cmap, hres, minimum_neighbors,
+    search_radius, agg, source, vmin, vmax, quality_flags,
+    stands_llat, stands_llon, stands_ulat, stands_ulon,
 ):
-
-    # dir where spatial analysis image overlay can be found. Create it if it doesn't exits else just move on
-    out_dir = Path("/surface/static/images/spatial_img") 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    
-    # dir where spatial analysis image overlay can be found. Create it if it doesn't exits else just move on
-    out_dir = Path("/surface/static/images/spatial_img") 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    
-    stations_df = pd.read_sql_query("""
-        SELECT id,name,alias_name,code,latitude,longitude
-        FROM wx_station
-        WHERE longitude!=0
-        """,
-                                    con=connection
-                                    )
-    
-    stations = geopandas.GeoDataFrame(
-        stations_df, 
-        geometry=geopandas.points_from_xy(stations_df.longitude, stations_df.latitude)
+    """Generate an image using the same station values as the data task."""
+    bounds = {
+        "south": float(stands_llat),
+        "west": float(stands_llon),
+        "north": float(stands_ulat),
+        "east": float(stands_ulon),
+    }
+    image_parameters = validate_image_parameters({
+        "cmap": cmap,
+        "hres": hres,
+        "minimum_neighbors": minimum_neighbors,
+        "search_radius": search_radius,
+        "vmin": vmin,
+        "vmax": vmax,
+    }, bounds=bounds)
+    points = fetch_station_observations(
+        start_datetime=start_datetime,
+        end_datetime=end_datetime,
+        variable_id=variable_id,
+        agg=agg,
+        source=source,
+        quality_flags=quality_flags,
     )
-    
-    stations.crs = 'epsg:4326'
-
-    where_query = ""
-    if source == "raw_data":
-        dt_query = "datetime"
-        value_query = "measured"
-        source_query = "raw_data"
-        if quality_flags:
-            try:
-                [int(qf) for qf in quality_flags.split(',')]
-            except ValueError:
-                raise ValueError("Invalid quality_flags value.")
-
-            where_query = f" measured != {settings.MISSING_VALUE} AND quality_flag IN ({quality_flags}) AND "
-        else:
-            where_query = f" measured != {settings.MISSING_VALUE} AND "
-    else:
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT sampling_operation_id
-                FROM wx_variable
-                WHERE id=%(variable_id)s
-                """,
-                           params={'variable_id': variable_id}
-                           )
-            sampling_operation = cursor.fetchone()[0]
-
-        if sampling_operation in [6, 7]:
-            value_query = "sum_value"
-        elif sampling_operation == 3:
-            value_query = "min_value"
-        elif sampling_operation == 4:
-            value_query = "max_value"
-        else:
-            value_query = "avg_value"
-
-        if source == "hourly":
-            dt_query = "datetime"
-            source_query = "hourly_summary"
-
-        elif source == "daily":
-            dt_query = "day"
-            source_query = "daily_summary"
-
-        elif source == "monthly":
-            dt_query = "date"
-            source_query = "monthly_summary"
-
-        elif source == "yearly":
-            dt_query = "date"
-            source_query = "yearly_summary"
-
-    if agg == "instant":
-        where_query += "variable_id=%(variable_id)s AND " + dt_query + "=%(datetime)s"
-        params = {'datetime': start_datetime, 'variable_id': variable_id}
-    else:
-        where_query += "variable_id=%(variable_id)s AND " + dt_query + " >= %(start_datetime)s AND " + dt_query + " <= %(end_datetime)s"
-        params = {'start_datetime': start_datetime, 'end_datetime': end_datetime, 'variable_id': variable_id}
-
-    climate_data = pd.read_sql_query(
-        "SELECT station_id,variable_id," + dt_query + "," + value_query + """
-        FROM """ + source_query + """
-        WHERE """ + where_query + "",
-        params=params,
-        con=connection
-    )
-
-    if len(climate_data) == 0:
-        return {"data":"/static/images/no-interpolated-data.png"}
-
-    df_merged = pd.merge(left=climate_data, right=stations, how='left', left_on='station_id', right_on='id')
-    df_climate = df_merged[["station_id", dt_query, "longitude", "latitude", value_query]]
-
-    if agg != "instant":
-        df_climate = (
-            df_climate
-            .groupby(['station_id', 'longitude', 'latitude'], as_index=False)
-            .agg({value_query: agg})
-        )
-
-    gx, gy, img = interpolate_to_grid(
-        df_climate["longitude"],
-        df_climate["latitude"],
-        df_climate[value_query],
-        interp_type='cressman',
-        minimum_neighbors=int(minimum_neighbors),
-        hres=float(hres),
-        search_radius=float(search_radius),
-        boundary_coords={'west': stands_llon, 'east': stands_ulon, 'south': stands_llat, 'north': stands_ulat}
-    )
-
-    fig = plt.figure(frameon=False)
-    ax = plt.Axes(fig, [0., 0., 1., 1.])
-    ax.set_axis_off()
-    fig.add_axes(ax)
-    ax.imshow(img, origin='lower', cmap=cmap, vmin=vmin, vmax=vmax)
-    fname = str(uuid.uuid4())
-    fig.savefig("/surface/static/images/spatial_img/" + fname + ".png", dpi='figure', format='png', transparent=True,
-                bbox_inches=Bbox.from_bounds(2, 0, 2.333, 4.013))
-
-    image1 = cv2.imread("/surface/static/images/spatial_img/" + fname + ".png", cv2.IMREAD_UNCHANGED)
-    image2 = cv2.imread(settings.SPATIAL_ANALYSIS_SHAPE_FILE_PATH, cv2.IMREAD_UNCHANGED)
-    image1 = cv2.resize(image1, dsize=(image2.shape[1], image2.shape[0]))
-    for i in range(image1.shape[0]):
-        for j in range(image1.shape[1]):
-            image1[i][j][3] = image2[i][j][3]
-    cv2.imwrite("/surface/static/images/spatial_img/" + fname + "-output.png", image1)
-
-    return {"data":f"/static/images/spatial_img/{fname}-output.png"}
+    return {"data": _render_spatial_image(points, image_parameters, bounds)}
 
 
-# fetch interpolation image after custom value has been added
 @shared_task
 def fetch_mod_interpolation_img_task(
-    stands_llat,
-    stands_llon,
-    stands_ulat,
-    stands_ulon,
-    parameters,
-    vmin,
-    vmax,
-    json_body_data
+    stands_llat, stands_llon, stands_ulat, stands_ulon,
+    parameters, vmin, vmax, json_body_data,
 ):
-
-    df_climate = pd.json_normalize(json_body_data)
-
-    # dir where spatial analysis image overlay can be found. Create it if it doesn't exits else just move on
-    out_dir = Path("/surface/static/images/spatial_img") 
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    try:
-        df_climate = df_climate[["station_id", "longitude", "latitude", "measured"]]
-    except KeyError:
-        return {"data":"/static/images/no-interpolated-data.png"}
-
-    gx, gy, img = interpolate_to_grid(
-        df_climate["longitude"],
-        df_climate["latitude"],
-        df_climate["measured"],
-        interp_type='cressman',
-        minimum_neighbors=int(parameters["minimum_neighbors"]),
-        hres=float(parameters["hres"]),
-        search_radius=float(parameters["search_radius"]),
-        boundary_coords={'west': stands_llon, 'east': stands_ulon, 'south': stands_llat, 'north': stands_ulat}
-    )
-
-    fig = plt.figure(frameon=False)
-    ax = plt.Axes(fig, [0., 0., 1., 1.])
-    ax.set_axis_off()
-    fig.add_axes(ax)
-    ax.imshow(img, origin='lower', cmap=parameters["cmap"]["value"], vmin=vmin, vmax=vmax)
-    
-    fname = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ_") + str(uuid.uuid4())
-
-    fig.savefig("/surface/static/images/spatial_img/" + fname + ".png", dpi='figure', format='png', transparent=True,
-                bbox_inches=Bbox.from_bounds(2, 0, 2.333, 4.013))
-    
-    image1 = cv2.imread("/surface/static/images/spatial_img/" + fname + ".png", cv2.IMREAD_UNCHANGED)
-    image2 = cv2.imread(settings.SPATIAL_ANALYSIS_SHAPE_FILE_PATH, cv2.IMREAD_UNCHANGED)
-    image1 = cv2.resize(image1, dsize=(image2.shape[1], image2.shape[0]))
-
-    for i in range(image1.shape[0]):
-        for j in range(image1.shape[1]):
-            image1[i][j][3] = image2[i][j][3]
-
-    cv2.imwrite("/surface/static/images/spatial_img/" + fname + "-output.png", image1)
-
-    return {"data":f"/static/images/spatial_img/{fname}-output.png"}
-
+    """Re-render the grid after users select, add or edit observation points."""
+    bounds = {
+        "south": float(stands_llat),
+        "west": float(stands_llon),
+        "north": float(stands_ulat),
+        "east": float(stands_ulon),
+    }
+    image_parameters = validate_image_parameters({
+        "cmap": parameters.get("cmap", "Spectral_r"),
+        "hres": parameters.get("hres"),
+        "minimum_neighbors": parameters.get("minimum_neighbors"),
+        "search_radius": parameters.get("search_radius"),
+        "vmin": vmin,
+        "vmax": vmax,
+    }, bounds=bounds)
+    points = clean_custom_points(json_body_data)
+    return {"data": _render_spatial_image(points, image_parameters, bounds)}
+# ########################################################################################
 
 # Remove stale interpolation image clean up tasks
 @shared_task
@@ -6797,533 +6110,59 @@ def interpolation_img_cleanup():
 
 
 
-ALLOWED_UPDATE_FIELDS = {"manual_flag", "consisted", "remarks"}
-
-def _build_set_clause(updates: dict):
-    """
-    Returns (set_clause_sql, set_params)
-    Example: ("manual_flag=%s, remarks=%s", [4, "note"])
-    """
-    parts = []
-    params = []
-
-    for key in ("manual_flag", "consisted", "remarks"):
-        if key not in updates:
-            continue
-        if key not in ALLOWED_UPDATE_FIELDS:
-            continue
-
-        parts.append(sql.SQL("{}=%s").format(sql.Identifier(key)))
-        params.append(updates[key])
-
-    if not parts:
-        raise ValueError("No valid fields to update.")
-
-    return sql.SQL(", ").join(parts), params
-
-
-# Update the QC manual checks
 @shared_task(bind=True)
-def qc_manual_checks(self, station_id: int, variable_id: int, req_datetime: str, updates: dict):
-    """
-    req_datetime: ISO string like '2026-02-05T12:00:00Z'
-    updates: {"manual_flag": 4, "consisted": 1.23, "remarks": "ok"}
-    """
-    # Parse datetime (UTC)
-    dt = datetime.strptime(req_datetime, "%Y-%m-%dT%H:%M:%SZ").replace(
-        tzinfo=timezone.utc
-    )
-    now_time = datetime.now(timezone.utc)
-
-    set_sql, set_params = _build_set_clause(updates)
-
-    with transaction.atomic():
-        with connection.cursor() as cursor:
-            # 1) Find chunk containing dt
-            cursor.execute(
-                """
-                SELECT chunk_schema, chunk_name, is_compressed
-                FROM timescaledb_information.chunks
-                WHERE hypertable_name = 'raw_data'
-                  AND %s::timestamptz >= range_start
-                  AND %s::timestamptz <  range_end
-                LIMIT 1
-                """,
-                (dt, dt),
-            )
-            row = cursor.fetchone()
-            if not row:
-                raise ValueError("No chunk found for datetime (unexpected).")
-
-            chunk_schema, chunk_name, is_compressed = row
-            if is_compressed:
-                # Guardrail for the future: compressed chunks are not safe to update directly
-                raise ValueError("Target chunk is compressed; cannot apply manual QC update.")
-
-            # 2) Update chunk directly
-            update_stmt = sql.SQL("""
-                UPDATE {chunk}
-                SET {set_clause}
-                WHERE station_id = %s
-                  AND variable_id = %s
-                  AND datetime = %s::timestamptz
-            """).format(
-                chunk=sql.Identifier(chunk_schema, chunk_name),
-                set_clause=set_sql,
-            )
-
-            params = list(set_params) + [station_id, variable_id, dt]
-            cursor.execute(update_stmt, params)
-
-            if cursor.rowcount == 0:
-                raise ValueError("No matching record found to update.")
-
-            # 3) Schedule summaries
-            cursor.execute("""
-                INSERT INTO wx_hourlysummarytask (station_id, datetime, updated_at, created_at)
-                VALUES (%s, %s, %s, %s)
-                ON CONFLICT DO NOTHING
-            """, (station_id, dt, now_time, now_time))
-
-            cursor.execute("""
-                INSERT INTO wx_dailysummarytask (station_id, date, updated_at, created_at)
-                SELECT
-                    %s,
-                    ( (%s AT TIME ZONE 'UTC') + make_interval(mins => COALESCE(s.utc_offset_minutes, 0)) )::date,
-                    %s, %s
-                FROM wx_station s
-                WHERE s.id = %s
-                ON CONFLICT DO NOTHING
-            """, (station_id, dt, now_time, now_time, station_id))
-
-    return {"updated": True}
-
-
-@shared_task(bind=True)
-def qc_manual_checks_bulk(
-    self,
-    station_id: int,
-    variable_id: int,
-    manual_flag: int,
-    remarks: str,
-    datetime_list: list,
-):
-    """
-    Bulk QC update:
-    - Updates raw_data rows for a station+variable at many datetimes
-    - Uses Timescale chunk lookup to update chunk tables directly (fast)
-    - Groups datetimes by chunk to reduce chunk lookups and UPDATE statements
-    - Dedupe hourly/daily summary task inserts (insert once per unique hour/day)
-
-    Inputs:
-      datetime_list: list of ISO-Z strings like '2026-02-05T12:00:00Z'
-    """
-
-    # -----------------------------
-    # 1) Normalize / parse datetimes
-    # -----------------------------
-    if not datetime_list:
-        raise ValueError("datetime_list is empty.")
-
-    # Parse to aware UTC datetimes
-    dts = []
-    for dt_str in datetime_list:
-        try:
-            dt = datetime.strptime(dt_str, "%Y-%m-%dT%H:%M:%SZ").replace(
-                tzinfo=timezone.utc
-            )
-            dts.append(dt)
-        except Exception:
-            raise ValueError(f"Invalid datetime format: {dt_str}")
-
-    # remove duplicates early
-    dts = sorted(set(dts))
-
-    # Compute min/max for chunk range query
-    min_dt = dts[0]
-    max_dt = dts[-1]
-
-    now_time = datetime.now(timezone.utc)
-
-    # -----------------------------
-    # 2) Run everything atomically
-    # -----------------------------
-    with transaction.atomic():
-        with connection.cursor() as cursor:
-
-            # ------------------------------------------------------------
-            # 2a) Fetch station offset ONCE (needed for daily summary date)
-            # ------------------------------------------------------------
-            cursor.execute(
-                "SELECT utc_offset_minutes FROM wx_station WHERE id = %s",
-                (station_id,),
-            )
-            row = cursor.fetchone()
-            utc_offset_minutes = row[0] if row and row[0] is not None else 0
-
-            # ------------------------------------------------------------
-            # 2b) Fetch ONLY chunks that overlap our [min_dt, max_dt] range
-            #     This avoids scanning 5867 chunks in Python.
-            # ------------------------------------------------------------
-            cursor.execute(
-                """
-                SELECT chunk_schema, chunk_name, range_start, range_end, is_compressed
-                FROM timescaledb_information.chunks
-                WHERE hypertable_name = 'raw_data'
-                  -- Overlap check for half-open ranges:
-                  -- chunk overlaps [min_dt, max_dt] if:
-                  --   range_end > min_dt AND range_start <= max_dt
-                  AND range_end  > %s::timestamptz
-                  AND range_start <= %s::timestamptz
-                ORDER BY range_start
-                """,
-                (min_dt, max_dt),
-            )
-            chunk_rows = cursor.fetchall()
-            if not chunk_rows:
-                # This would be unusual unless the datetimes are outside the hypertable data range
-                raise ValueError("No chunks found for the requested datetime range.")
-
-            # Guardrail: if any relevant chunk is compressed, bulk update should stop.
-            # for (_, _, _, _, is_compressed) in chunk_rows:
-            #     if is_compressed:
-            #         raise ValueError("One or more target chunks are compressed; cannot apply bulk update.")
-
-            # ------------------------------------------------------------
-            # 2c) Group each datetime into its owning chunk
-            #     Uses the standard half-open test:
-            #       range_start <= dt < range_end
-            # ------------------------------------------------------------
-            chunk_map = {}  # (schema, name) -> list[datetime]
-
-            # Convert chunk ranges into a list of dicts for easier looping
-            chunks = [
-                {
-                    "schema": r[0],
-                    "name": r[1],
-                    "start": r[2],
-                    "end": r[3],
-                }
-                for r in chunk_rows
-            ]
-
-            # Assign each dt to exactly one chunk
-            # (Given standard chunking, each dt should match exactly one chunk.)
-            for dt in dts:
-                matched = False
-                for ch in chunks:
-                    if ch["start"] <= dt < ch["end"]:
-                        key = (ch["schema"], ch["name"])
-                        chunk_map.setdefault(key, []).append(dt)
-                        matched = True
-                        break
-                if not matched:
-                    # If this happens, it usually indicates a boundary/format issue.
-                    raise ValueError(f"No chunk matched datetime {dt.isoformat()}")
-
-            # ------------------------------------------------------------
-            # 2d) Perform one UPDATE per chunk using datetime = ANY(array)
-            # ------------------------------------------------------------
-            # We'll track total updated rows for debugging/monitoring.
-            total_updated = 0
-
-            for (chunk_schema, chunk_name), chunk_dts in chunk_map.items():
-                # Build safe SQL for the chunk table name
-                update_stmt = sql.SQL("""
-                    UPDATE {chunk}
-                    SET manual_flag = %s,
-                        remarks = %s,
-                        consisted = NULL
-                    WHERE station_id = %s
-                      AND variable_id = %s
-                      AND datetime = ANY(%s::timestamptz[])
-                """).format(
-                    chunk=sql.Identifier(chunk_schema, chunk_name)
-                )
-
-                # IMPORTANT:
-                # - psycopg2 can adapt Python lists into PostgreSQL arrays.
-                # - We cast explicitly to timestamptz[] so Postgres knows the type.
-                cursor.execute(
-                    update_stmt,
-                    (manual_flag, remarks, station_id, variable_id, chunk_dts),
-                )
-
-                # rowcount is how many rows were updated in this statement
-                total_updated += cursor.rowcount
-
-            if total_updated == 0:
-                # Nothing matched. Could be wrong station/variable, or datetimes not present.
-                raise ValueError("No matching records found to update in bulk.")
-
-            # ------------------------------------------------------------
-            # 2e) Dedupe hourly + daily summary task scheduling
-            # ------------------------------------------------------------
-            # Hourly: dedupe by hour bucket (UTC hour)
-            # Daily: dedupe by station-local date (offset minutes)
-            hourly_set = set()
-            daily_set = set()
-
-            for dt in dts:
-                # Convert UTC dt -> station-local datetime
-                local_dt = dt + timedelta(minutes=utc_offset_minutes)
-
-                # DAILY bucket: if dt is exactly at 00:00:00, treat it as belonging to the previous day
-                # (matches daily summary logic that effectively assigns midnight boundary values to the prior day)
-                if (local_dt.hour == 0 and local_dt.minute == 0 and local_dt.second == 0 and local_dt.microsecond == 0):
-                    local_dt = local_dt - timedelta(seconds=1)
-
-                daily_set.add(local_dt.date())
-
-                # Hour bucket stays UTC (unchanged)
-                hour_dt = dt.replace(minute=0, second=0, microsecond=0)
-                hourly_set.add(hour_dt)
-
-            # Insert hourly summary tasks once per unique hour
-            cursor.executemany(
-                """
-                INSERT INTO wx_hourlysummarytask (station_id, datetime, updated_at, created_at)
-                VALUES (%s, %s, %s, %s)
-                ON CONFLICT DO NOTHING
-                """,
-                [(station_id, hour_dt, now_time, now_time) for hour_dt in sorted(hourly_set)],
-            )
-
-            # Insert daily summary tasks once per unique day
-            cursor.executemany(
-                """
-                INSERT INTO wx_dailysummarytask (station_id, date, updated_at, created_at)
-                VALUES (%s, %s, %s, %s)
-                ON CONFLICT DO NOTHING
-                """,
-                [(station_id, day, now_time, now_time) for day in sorted(daily_set)],
-            )
-
-    # Return useful info for debugging/polling responses
-    return {
-        "updated_rows": total_updated,
-        "unique_hours": len(hourly_set),
-        "unique_days": len(daily_set),
-        "chunks_touched": len(chunk_map),
-    }
-
-
-# Get data for the QC manual checks
-@shared_task
-def get_qc_data(sql_string, where_parameters, response, station_id):
-    with connection.cursor() as cursor:
-
-        cursor.execute(sql_string, where_parameters)
-        rows = cursor.fetchall()
-
-        for row in rows:
-            obj = {
-                'datetime': row[0],
-                'measured': row[1],
-                'consisted': row[2],
-                'automatic_flag': row[3],
-                'manual_flag': row[4],
-                'station_id': row[5],
-                'variable_id': row[6],
-                'remarks': row[7],
-                'qc_range_quality_flag': row[8],
-                'qc_step_quality_flag': row[9],
-                'qc_persist_quality_flag': row[10]
-            }
-
-            response['results'].append(obj)
-
-        response['station_utc_offset'] = get_station_offset_min(station_id)
-
-    return response
-
-
-# IMPORTANT:
-# Monthly capture replaces all existing raw_data rows for the same
-# station + variable(s) + displayed local day before inserting the new
-# daily/manual value.
-#
-# This intentionally does NOT filter by is_daily because this form is
-# used for manual daily stations, and any higher-frequency rows present
-# for these stations are treated as replaceable/test/noise data.
-def delete_existing_monthly_daily_rows(records_list, utc_offset_minutes):
-    """
-    Delete existing monthly/daily raw_data rows before inserting updated values.
-
-    This matches rows by:
-        station_id
-        variable_id
-        station-local day
-
-    Performance notes:
-        - Uses datetime range filtering instead of:
-              (datetime + offset)::date = local_date
-
-          This is faster because PostgreSQL/Timescale can use indexes
-          and chunk pruning on the datetime column.
-
-        - Does NOT use RETURNING because we only need the number of rows
-          deleted. cursor.rowcount is cheaper than fetching deleted rows.
-    """
-
-    if not records_list:
-        return
-
-    delete_groups = {}
-
-    for record in records_list:
-        station_id = int(record[0])
-        variable_id = int(record[1])
-        data_datetime = record[3]
-
-        # record[3] should already be the station-local datetime
-        # for the monthly form row.
-        #
-        # Example:
-        #   2026-05-02 00:00:00-06:00
-        day_start = data_datetime.replace(
-            hour=0,
-            minute=0,
-            second=0,
-            microsecond=0,
-        )
-
-        # Half-open interval:
-        #   day_start <= datetime < day_end
-        #
-        # This safely captures all records for that local day.
-        day_end = day_start + timedelta(days=1)
-
-        key = (station_id, day_start, day_end)
-
-        if key not in delete_groups:
-            delete_groups[key] = set()
-
-        delete_groups[key].add(variable_id)
-
-    delete_query = """
-        DELETE FROM raw_data
-        WHERE station_id = %s
-          AND variable_id = ANY(%s)
-          AND datetime >= %s
-          AND datetime < %s
-    """
-
-    with psycopg2.connect(settings.SURFACE_CONNECTION_STRING) as conn:
-        with conn.cursor() as cursor:
-            for (station_id, day_start, day_end), variable_ids in delete_groups.items():
-                variable_ids = list(variable_ids)
-
-                cursor.execute(
-                    delete_query,
-                    [
-                        station_id,
-                        variable_ids,
-                        day_start,
-                        day_end,
-                    ]
-                )
-
-                deleted_count = cursor.rowcount
-
-                logger.info(
-                    "Monthly pre-insert cleanup deleted %s rows | station_id=%s | day_start=%s | day_end=%s | variable_ids=%s",
-                    deleted_count,
-                    station_id,
-                    day_start,
-                    day_end,
-                    variable_ids,
-                )
-
-        conn.commit()
-
-
-# Process saving of the monthly form
-@shared_task(bind=True)
-def save_monthly_form(self, records_list, first_day, station_id, override_data_on_conflict, utc_offset_minutes):
+def save_monthly_form(self, records_list, first_day, station_id,
+                      override_data_on_conflict, utc_offset_minutes):
+    from wx.monthly_capture import replace_monthly_cells
+
+    # The capture view always sends True. Never turn an unexpected False
+    # into permission to delete existing observations.
+    if records_list and override_data_on_conflict is not True:
+        raise ValueError("Monthly replacement requires explicit overwrite.")
     try:
-        first_day = pandas.to_datetime(first_day)
-
-        fixed_records = []
-
-        for record in records_list:
-            record = list(record)
-
-            # index 3 = data_datetime
-            dt = record[3]
-
-            if isinstance(dt, str):
-                record[3] = pandas.to_datetime(dt)
-
-            fixed_records.append(tuple(record))
-
-        # If there are no records, do not call insert_rd_daily.
-        # This can happen if the user only cleared cells or only changed remarks
-        # on a row that has no measurement values to save.
-        if not fixed_records:
-            logger.info(
-                "Monthly form save skipped insert because records_list is empty | first_day=%s | station_id=%s",
-                first_day,
-                station_id,
-            )
-            return {
-                "inserted": 0,
-                "message": "No monthly records to insert."
-            }
-
-        # Delete existing values for the same displayed local day first
-        delete_existing_monthly_daily_rows(
-            fixed_records,
-            utc_offset_minutes
-        )
-
-        insert_rd_daily(
-            raw_data_list=fixed_records,
-            date=first_day,
-            station_id=station_id,
-            override_data_on_conflict=True,
-            utc_offset_minutes=utc_offset_minutes
-        )
-
-        return {
-            "inserted": len(fixed_records),
-            "message": "Monthly records saved successfully."
-        }
-
-    except Exception as e:
-        logger.error(f"Monthly form save task failed: {repr(e)}")
-        raise e
+        return replace_monthly_cells(
+            records_list, first_day, station_id, utc_offset_minutes)
+    except Exception:
+        logger.exception("Monthly save failed for station %s, month %s",
+                         station_id, first_day)
+        raise
 
 
-# Process saving of the synop form
 @shared_task(bind=True)
 def save_synop_form(self, records_list, day, station_id, station_utc_offset):
+    from dateutil.parser import isoparse
+    from django.db import connection, transaction
+    from wx import capture_stations
+
+    fixed_records = []
+    for record in records_list:
+        row = list(record)
+        if len(row) != 18 or int(row[0]) != int(station_id) or row[14] is not False:
+            raise ValueError("Expected hourly observations for one SYNOP station.")
+        if isinstance(row[3], str):
+            row[3] = isoparse(row[3])
+        fixed_records.append(tuple(row))
+
+    if not fixed_records:
+        return
+
     try:
-        # Convert datetime strings back to datetime objects
-        fixed_records = []
-
-        for record in records_list:
-            record = list(record)
-
-            # index 3 = data_datetime
-            dt = record[3]
-
-            if isinstance(dt, str):
-                record[3] = dateutil.parser.isoparse(dt)
-
-            fixed_records.append(tuple(record))
-
-        insert_rd_synop(
-            raw_data_list=fixed_records,
-            date=day,
-            station_id=station_id,
-            override_data_on_conflict=True,
-            utc_offset_minutes=station_utc_offset
-        )
-
-    except Exception as e:
-        logger.error(f"Task failed: {repr(e)}")
-        raise e
+        # Hold a shared lock on the station while the existing decoder writes
+        # using its own connection. This does not wrap that writer's commit.
+        with transaction.atomic(using=connection.alias), connection.cursor() as cursor:
+            if not capture_stations.lock_eligible(
+                    cursor, station_id, station_utc_offset, synoptic=True):
+                raise ValueError("SYNOP station eligibility or UTC offset changed. Reload before saving.")
+            insert_rd_synop(
+                raw_data_list=fixed_records,
+                date=day,
+                station_id=station_id,
+                override_data_on_conflict=True,
+                utc_offset_minutes=station_utc_offset,
+            )
+    except Exception:
+        logger.exception("SYNOP save failed for station %s, day %s", station_id, day)
+        raise
 
 
 def convert_utc_to_offset(utc_dt, offset_minutes):
@@ -7380,3 +6219,267 @@ def get_station_offset_min(station_id):
     station = Station.objects.get(id=int(station_id))
     
     return station.utc_offset_minutes
+
+
+# ###########################################################################################################
+# Data Validation helpers
+
+# Get data for the QC manual checks
+# Replace only the two named tasks. Keep fill_missing_data and existing imports.
+@shared_task
+def get_qc_data(sql_string, where_parameters, response, station_id, can_view_validation=False):
+    with connection.cursor() as cursor:
+
+        cursor.execute(sql_string, where_parameters)
+        rows = cursor.fetchall()
+
+        for row in rows:
+            obj = {
+                'measured': row[1],
+                'automatic_flag': row[3],
+                'manual_flag': row[4],
+                'station_id': row[5],
+                'variable_id': row[6],
+                'remarks': row[7],
+                'qc_range_quality_flag': row[8],
+                'qc_step_quality_flag': row[9],
+                'qc_persist_quality_flag': row[10],
+                'proposed_value': row[11],
+                'is_validated': row[14], 'is_daily': row[15], 'version': row[16],
+                'datetime': row[0].isoformat(),
+            }
+
+            if can_view_validation:
+                obj.update(consisted=row[2], validated_flag=row[12], validated_remarks=row[13])
+            response['results'].append(obj)
+
+        response['station_utc_offset'] = get_station_offset_min(station_id)
+
+    return response
+
+
+MAX_EXPECTED_QC_INSERT_MISSING_RECORDS = 1000
+
+
+# qc_validate_fill_missing helper fxn
+@shared_task(bind=True)
+def fill_missing_data(
+    self,
+    station_id,
+    variable_id,
+    start_date,
+    end_date,
+    interval,
+    utc_offset_minutes,
+):
+
+    # Re-create the naive station-local datetimes passed by the view.
+    start = datetime.fromisoformat(start_date)
+    end = datetime.fromisoformat(end_date)
+
+    # Generate at most one more timestamp than allowed so a very
+    # large request cannot build an unlimited list in memory.
+    expected_local = list(
+        islice(
+            generate_expected_times(start, end, interval),
+            MAX_EXPECTED_QC_INSERT_MISSING_RECORDS + 1,
+        )
+    )
+
+    if len(expected_local) > MAX_EXPECTED_QC_INSERT_MISSING_RECORDS:
+        # raise ValueError(
+        #     "Selected range contains too many records to insert (limit 1000)."
+        # )
+
+        return {
+            "limit_violation": f"Selected range contains too many records ({len(expected_local)}) to insert (limit 1000).",
+        }
+
+    # The generated timestamps represent the station's local clock.
+    # Attach the station's fixed offset, then convert to UTC for DB work.
+    station_tz = timezone(timedelta(minutes=utc_offset_minutes))
+
+    expected_utc = [
+        local_dt.replace(tzinfo=station_tz).astimezone(
+            timezone.utc
+        )
+        for local_dt in expected_local
+    ]
+
+    expected_count = len(expected_utc)
+
+    if not expected_utc:
+        return {
+            "expected_count": 0,
+            "missing_count": 0,
+            "inserted_count": 0,
+        }
+
+    # Retrieve only records that match timestamps we expect to exist.
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT datetime
+            FROM raw_data
+            WHERE station_id = %s
+              AND variable_id = %s
+              AND datetime >= %s
+              AND datetime <= %s
+              AND datetime = ANY(%s::timestamptz[])
+            """,
+            [
+                station_id,
+                variable_id,
+                expected_utc[0],
+                expected_utc[-1],
+                expected_utc,
+            ],
+        )
+
+        existing = {
+            row[0].astimezone(timezone.utc)
+            for row in cursor.fetchall()
+        }
+
+    # Anything not already present becomes a missing observation.
+    missing = [
+        utc_dt
+        for utc_dt in expected_utc
+        if utc_dt not in existing
+    ]
+
+    inserted_count = insert_missing(
+        station_id=station_id,
+        variable_id=variable_id,
+        interval_seconds=interval,
+        missing_datetimes=missing,
+    )
+
+    return {
+        "expected_count": expected_count,
+        "missing_count": len(missing),
+        "inserted_count": inserted_count,
+    }
+
+
+@shared_task
+def save_qc_reviews(station_id, variable_id, rows, single=False, can_validate=False, can_review=False):
+    """One transaction, ordered locks, set-based updates per Timescale chunk."""
+    from collections import defaultdict
+    from wx.models import QualityFlag
+    from psycopg2.extras import execute_values
+
+    _review.check_request(rows, single, can_validate,
+                          set(QualityFlag.objects.values_list("pk", flat=True)), can_review=can_review)
+    requests = {_review.instant(row["datetime"]): row for row in rows}
+    skipped, saved, summaries = [], [], []
+    keys = ("datetime", "manual_flag", "proposed_value", "remarks",
+            "validated_flag", "consisted", "validated_remarks", "is_validated",
+            "measured", "version")
+    touched = set()
+
+    def skip(dt, reason):
+        skipped.append({"datetime": requests[dt]["datetime"], "reason": reason})
+
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT chunk_schema, chunk_name, range_start, range_end, is_compressed
+            FROM timescaledb_information.chunks
+            WHERE hypertable_name='raw_data' AND hypertable_schema=current_schema()
+              AND range_start <= %s AND range_end > %s
+            ORDER BY range_start, chunk_schema, chunk_name
+        """, (max(requests), min(requests)))
+        chunks = cursor.fetchall()
+        for schema, name, start, end, compressed in chunks:
+            times = sorted(dt for dt in requests if start <= dt < end)
+            if not times:
+                continue
+            if compressed:
+                raise ValueError("Cannot edit compressed history. No changes saved.")
+            table = sql.Identifier(schema, name)
+            cursor.execute(sql.SQL("""
+                SELECT value.datetime, manual_flag, proposed_value, remarks,
+                       validated_flag, consisted, validated_remarks, is_validated,
+                       measured, {version}
+                FROM {table} AS value
+                WHERE station_id=%s AND variable_id=%s AND datetime=ANY(%s::timestamptz[])
+                ORDER BY datetime FOR UPDATE
+            """).format(table=table, version=sql.SQL(_review.VERSION_SQL)),
+                           (station_id, variable_id, times))
+            groups = defaultdict(list)
+            for record in cursor.fetchall():
+                current = dict(zip(keys, record))
+                dt = current["datetime"]
+                touched.add(dt)
+                try:
+                    change = _review.prepare(current, requests[dt], settings.MISSING_VALUE,
+                                             single, can_validate, can_review=can_review)
+                except ValueError as error:
+                    skip(dt, str(error))
+                    continue
+                fields = tuple(sorted(change))
+                groups[fields].append((station_id, variable_id, dt, *(change[f] for f in fields)))
+                if "is_validated" in change:
+                    summaries.append(dt)
+
+            # Only write requested fields. Explicit casts handle all-null columns.
+            casts = {"manual_flag": "integer", "validated_flag": "integer",
+                     "consisted": "numeric", "proposed_value": "numeric",
+                     "remarks": "text", "validated_remarks": "text", "is_validated": "boolean"}
+            for fields, values in groups.items():
+                identifiers = [sql.Identifier(f) for f in fields]
+                query = sql.SQL("""
+                    UPDATE {table} AS value SET {assign}, updated_at=now()
+                    FROM (VALUES %s) AS incoming(sid,vid,ts,{columns})
+                    WHERE value.station_id=incoming.sid AND value.variable_id=incoming.vid
+                      AND value.datetime=incoming.ts
+                    RETURNING value.datetime, {version}
+                """).format(
+                    table=table, version=sql.SQL(_review.VERSION_SQL),
+                    columns=sql.SQL(",").join(identifiers),
+                    assign=sql.SQL(",").join(sql.SQL("{0}=incoming.{0}").format(i)
+                                              for i in identifiers))
+                template = "(%s,%s,%s::timestamptz," + ",".join("%s::" + casts[f] for f in fields) + ")"
+                for pos in range(0, len(values), 500):
+                    batch = values[pos:pos+500]
+                    execute_values(cursor, query.as_string(cursor.cursor), batch,
+                                   template=template, page_size=500)
+                    results = cursor.fetchall()
+                    if len(results) != len(batch):
+                        raise RuntimeError("Incomplete review update. Transaction cancelled.")
+                    for dt, version in results:
+                        saved.append({"datetime": requests[dt]["datetime"], "version": version})
+        for dt in requests.keys() - touched:
+            skip(dt, "Observation no longer available")
+        if summaries:
+            cursor.execute("""
+                INSERT INTO wx_hourlysummarytask (station_id,datetime,updated_at,created_at)
+                SELECT %s, ts, now(), now() FROM unnest(%s::timestamptz[]) AS times(ts)
+                ON CONFLICT DO NOTHING
+            """, (station_id, summaries))
+            cursor.execute("""
+                INSERT INTO wx_dailysummarytask (station_id,date,updated_at,created_at)
+                SELECT DISTINCT s.id, ((ts AT TIME ZONE 'UTC') +
+                    make_interval(mins => coalesce(s.utc_offset_minutes,0)))::date, now(), now()
+                FROM wx_station s CROSS JOIN unnest(%s::timestamptz[]) AS times(ts)
+                WHERE s.id=%s ON CONFLICT DO NOTHING
+            """, (summaries, station_id))
+    return {"saved": saved, "skipped": skipped, "updated_rows": len(saved)}
+
+
+
+
+# ###########################################################################################################
+
+# -----------------------------------------------------------------------
+# LRGS Ingestion Tasks
+# -----------------------------------------------------------------------
+# Import the LRGS tasks so Celery autodiscovery registers them.
+#
+# The implementation lives in wx/lrgs_tasks.py to keep LRGS retrieval
+# logic separate from the existing large tasks.py module.
+#
+# Placing this import at the end minimizes circular-import problems,
+# since the LRGS retrieval adapter also uses existing decoder functions.
+# -----------------------------------------------------------------------
+from wx.lrgs_tasks import lrgs_pull_now_task

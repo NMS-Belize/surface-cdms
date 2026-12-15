@@ -429,7 +429,7 @@ def get_data(raw_data_list, utc_offset_minutes=None):
     return reads
 
 
-def insert_query(reads, station_id, date, override_data_on_conflict):
+def insert_query(reads, station_id, date, override_data_on_conflict, utc_offset_minutes):
     """
     Bulk insert/update daily raw_data rows.
 
@@ -459,10 +459,15 @@ def insert_query(reads, station_id, date, override_data_on_conflict):
                         qc_persist_description = excluded.qc_persist_description,
                         manual_flag = null,
                         consisted = null,
+                        is_validated = false,
+                        validated_flag = null,
+                        validated_remarks = null,
+                        proposed_value = null,
                         remarks = excluded.remarks,
                         observer = excluded.observer,
                         code = excluded.code,
                         updated_at = now()
+                    WHERE raw_data.is_validated IS NOT TRUE
                 """
             else:
                 on_conflict_sql = " ON CONFLICT DO NOTHING "
@@ -491,24 +496,26 @@ def insert_query(reads, station_id, date, override_data_on_conflict):
                 )
                 VALUES %s
                 {on_conflict_sql}
-                RETURNING station_id, variable_id, datetime
+                RETURNING station_id, variable_id, datetime, measured, code
             """, reads, fetch=True)
 
             if inserted_raw_data:
-                now = datetime.datetime.now()
+                now = timezone.now()
 
-                # One daily summary task per station/day that was inserted or updated.
-                daily_summary_tasks = set(
-                    map(
-                        lambda raw_data: (
-                            raw_data[0],
-                            raw_data[2].date(),
-                            now,
-                            now,
-                        ),
-                        inserted_raw_data,
-                    )
+                # Use the station's local calendar for daily summary tasks.
+                station_tz = datetime.timezone(
+                    datetime.timedelta(minutes=utc_offset_minutes if utc_offset_minutes is not None else -360)
                 )
+
+                daily_summary_tasks = {
+                    (
+                        row[0],
+                        row[2].astimezone(station_tz).date(),
+                        now,
+                        now,
+                    )
+                    for row in inserted_raw_data
+                }
 
                 execute_values(cursor, """
                     INSERT INTO wx_dailysummarytask (
@@ -519,7 +526,7 @@ def insert_query(reads, station_id, date, override_data_on_conflict):
                     )
                     VALUES %s
                     ON CONFLICT DO NOTHING
-                """, daily_summary_tasks)
+                """, list(daily_summary_tasks))
 
         conn.commit()
 
@@ -528,6 +535,9 @@ def insert_query(reads, station_id, date, override_data_on_conflict):
         len(reads),
         time.perf_counter() - start,
     )
+
+    # PostgreSQL excludes skipped conflicts, including validated observations.
+    return inserted_raw_data
 
 
 def update_stationvariable(reads):
@@ -548,7 +558,8 @@ def update_stationvariable(reads):
         variable_id = read[1]
         observation_datetime = read[2]
         observation_value = read[3]
-        observation_code = read[16]
+        # Accept compact RETURNING rows and the original full insert layout.
+        observation_code = read[4] if len(read) == 5 else read[16]
 
         key = (station_id, variable_id)
 
@@ -641,10 +652,11 @@ def insert(raw_data_list, date, station_id, override_data_on_conflict=False, utc
         )
         raise ValueError("No records were prepared for insert. Save aborted.")
 
-    insert_query(reads, station_id, date, override_data_on_conflict)
+    saved_rows = insert_query(reads, station_id, date, override_data_on_conflict, utc_offset_minutes)
     after_insert = time.perf_counter()
 
-    update_stationvariable(reads)
+    if saved_rows:
+        update_stationvariable(saved_rows)
     after_stationvariable = time.perf_counter()
 
     logger.info(

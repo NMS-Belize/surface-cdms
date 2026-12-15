@@ -184,6 +184,7 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'static')
 
+SURFACE_INGESTION_DOWNLOAD_ROOTS = ["/data/"]
 
 MEDIA_URL = '/media/'
 # MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -271,6 +272,9 @@ CELERY_TASK_ROUTES = {
     'wx.tasks.ftp_ingest_highfrequency_station_files': {
         'queue': 'ingest',
     },
+    'wx.tasks.lrgs_pull_now_task': {
+        'queue': 'ingest', # Manual LRGS pulls run on the ingestion queue so long-running, historical retrievals do not occupy the maintenance worker.
+    },
 
     # -----------------------------------------------------------------------
     # Maintenance Queue
@@ -299,13 +303,13 @@ CELERY_TASK_ROUTES = {
     'wx.tasks.dcp_tasks_scheduler': {
         'queue': 'maintenance',
     },
-    'wx.tasks.gen_toa5_file': {
-        'queue': 'maintenance',
-    },
     'wx.tasks.interpolation_img_cleanup': {
         'queue': 'maintenance',
     },
     'wx.tasks.disable_unregistered_periodic_tasks': {
+        'queue': 'maintenance',
+    },
+    'surface.reconcile_stale_backup_logs': {
         'queue': 'maintenance',
     },
 
@@ -367,6 +371,8 @@ CACHES = {
 }
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+
+LRGS_PULL_TIMEOUT_SECONDS = 180
 LRGS_EXECUTABLE_PATH = os.getenv('LRGS_EXECUTABLE_PATH')
 LRGS_SERVER_HOST = os.getenv('LRGS_SERVER_HOST')
 LRGS_SERVER_PORT = os.getenv('LRGS_SERVER_PORT')
@@ -449,6 +455,10 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 15000000  #15MB
 
 # check to ensure the permission map is always up to date
 WX_PERMISSIONS_STRICT_MAP = True  # set False in prod if you’re worried
+
+# controles how often liveliness checks on backup task are completed
+BACKUP_HEARTBEAT_INTERVAL_SECONDS = 60
+BACKUP_HEARTBEAT_STALE_MINUTES = 20
 
 # surface version
 APP_VERSION_LABEL = str(os.getenv('SURFACE_CDMS_VERSION'))

@@ -1,38 +1,37 @@
 {% extends "base.html" %} {% block content %} {% load static %} {% load wx_filters %}
 
-<div class="srf-container" style="max-height: 280px">
-  <div
-    class="srf-flex flex-row align-items-center justify-content-between srf-padding"
-  >
-    <span class="srf-display-1 text-uppercase">Data Export</span><br /><br />
-  </div>
-  
-  <div class="srf-flex justify-content-between srf-padding" id="app" v-cloak>
-    <v-app>
-      <!-- Notifying user that the time values entered must be in THE STATIONS LOCAL TIME -->
-      <div style="width: 50%;">
-          <v-alert
-              type="info"
-              dense
-              outlined
-              text
-              color="purple"
-          >
-            Note: All dates and times entered must be in <b>UTC.</b>
-          </v-alert>
-      </div>
+<div class="srf-container de-page">
 
+  <div id="app" class="de-app" v-cloak>
+    <header class="de-page-heading">
       <div>
-        <form class="col l12">
+        <span class="srf-display-1 text-uppercase">Data Export</span>
+        <p>Prepare station observations and summaries for download in CSV or Excel format.</p>
+      </div>
+    </header>
 
-          <!-- Form title -->
-          <h6>Station Filters</h6>
+    <v-app>
+      <main class="de-workspace">
 
+        <form class="de-form">
+          {% csrf_token %} <!-- Ensures the CSRF cookie exists for axios POST actions. -->
+          <!-- Station filtering and selection -->
+          <section class="de-section de-section--stations">
+            <div class="de-section-head">
+              <span class="de-section-step"><v-icon size="20">mdi-map-marker-multiple-outline</v-icon></span>
+              <div class="de-section-title">
+                <h2>Choose stations</h2>
+                <p>Choose the stations and reporting category for this export.</p>
+              </div>
+              <i class="material-icons-outlined de-section-symbol" aria-hidden="true">place</i>
+            </div>
+            <div class="de-section-body">
+              <div class="de-small-label">FILTER STATIONS</div>
           <!-- Row 1-->
-          <v-row dense justify="start" class="mb-3">
+          <v-row dense justify="start" class="de-filter-row">
             <!-- administrative region selector -->
-            <v-col class="text-center" cols="3">
-              <v-autocomplete
+            <v-col cols="12" sm="6" md="4" style="margin-right: 50px;">
+              <v-autocomplete outlined dense
                 item-text="name"
                 item-value="name"
                 v-model="filter.stationAdminRegion"
@@ -43,58 +42,82 @@
               ></v-autocomplete>
             </v-col>
 
-            <!-- Watershed Selector -->
-            <v-col class="text-center" cols="3">
-              <v-autocomplete
-                item-text="name"
-                item-value="name"
-                v-model="filter.stationWatershed"
-                :items="stationWatershedList"
-                label="Watershed"
-                autocomplete="off"
-                clearable
-              ></v-autocomplete>
+            <!-- Station status: use the shared segmented toggle appearance. -->
+            <v-col cols="12" sm="6" md="2">
+              <div class="de-mode-field">
+                <label class="de-mode-label">Station status</label>
+                <div class="de-mode-switch" role="group" aria-label="Station status">
+                  <button
+                    type="button"
+                    :class="{ active: filter.isActive }"
+                    :aria-pressed="filter.isActive ? 'true' : 'false'"
+                    @click="setStationStatus(true)"
+                  >
+                    Active
+                  </button>
+                  <button
+                    type="button"
+                    :class="{ active: !filter.isActive }"
+                    :aria-pressed="!filter.isActive ? 'true' : 'false'"
+                    @click="setStationStatus(false)"
+                  >
+                    Inactive
+                  </button>
+                </div>
+              </div>
             </v-col>
 
-            <!-- Station Profile Selector -->
-            <v-col class="text-center" cols="2">
-              <v-autocomplete
-                item-text="name"
-                item-value="id"
-                v-model="filter.stationProfile"
-                :items="stationProfileList"
-                label="Profile"
-                autocomplete="off"
-                clearable
-              ></v-autocomplete>
+            <!-- Station type: same segmented toggle design. -->
+            <v-col cols="12" sm="6" md="2">
+              <div class="de-mode-field">
+                <label class="de-mode-label">Station type</label>
+                <div class="de-mode-switch" role="group" aria-label="Station type">
+                  <button
+                    type="button"
+                    :class="{ active: filter.isAutomatic }"
+                    :aria-pressed="filter.isAutomatic ? 'true' : 'false'"
+                    @click="setStationMode(true)"
+                  >
+                    Automatic
+                  </button>
+                  <button
+                    type="button"
+                    :class="{ active: !filter.isAutomatic }"
+                    :aria-pressed="!filter.isAutomatic ? 'true' : 'false'"
+                    @click="setStationMode(false)"
+                  >
+                    Manual
+                  </button>
+                </div>
+              </div>
             </v-col>
 
-            <!-- is active switch -->
-            <v-col class="text-center" cols="2">
-              <v-switch
-                inset
-                v-model="filter.isActive"
-                @change="invertValue(filter.isActive)"
-                label="Active"
-              ></v-switch>
-            </v-col>
-
-            <!-- is automatic switch -->
-            <v-col class="text-center" cols="2">
-              <v-switch
-                inset
-                v-model="filter.isAutomatic"
-                @change="invertValue(filter.isAutomatic)"
-                label="Automatic"
-              ></v-switch>
+            <!-- Only manual stations need the Synoptic / Non-synoptic distinction. -->
+            <v-col cols="12" sm="6" md="2" v-if="!filter.isAutomatic">
+              <div class="de-mode-field">
+                <label class="de-mode-label">Manual category</label>
+                <div class="de-mode-switch" role="group" aria-label="Manual category">
+                  <button type="button" :class="{ active: filter.isSynoptic }"
+                    :aria-pressed="filter.isSynoptic ? 'true' : 'false'"
+                    @click="setSynopticMode(true)">Synoptic</button>
+                  <button type="button" :class="{ active: !filter.isSynoptic }"
+                    :aria-pressed="!filter.isSynoptic ? 'true' : 'false'"
+                    @click="setSynopticMode(false)">Non-synoptic</button>
+                </div>
+              </div>
             </v-col>
           </v-row>
 
+              <div class="de-subsection-divider"></div>
+              <div class="de-selection-bar">
+                <div class="de-small-label">STATION SELECTION</div>
+                <span class="de-selection-count">[[ station.length ]] selected · [[ stationList.length ]] available</span>
+              </div>
           <!-- Row 2 -->
-          <v-row dense justify="start" class="pt-3">
+          <v-row dense justify="start" class="de-station-row">
             <!-- station search -->
-            <v-col class="text-center" cols="10">
-              <v-autocomplete
+            <v-col cols="12" md="9">
+              <v-autocomplete outlined dense
                 v-model="station"
                 :items="stationList"
                 :search-input.sync="searchStations"
@@ -110,25 +133,39 @@
             </v-col>
 
             <!-- select all station button -->
-            <v-col class="text-center" cols="2">
+            <v-col cols="12" md="3">
               <v-btn
-                class="ml-2"
+                class="de-select-all"
                 outlined
                 justify-end
                 color="primary"
                 @click="selectAllStations"
-                >Select All</v-btn
+                >Select all [[ stationList.length ]] stations</v-btn
               >
             </v-col>
           </v-row>
 
+            </div>
+          </section>
+
+          <!-- Export source and variables -->
+          <section class="de-section de-section--data">
+            <div class="de-section-head">
+              <span class="de-section-step"><v-icon size="20">mdi-tune-variant</v-icon></span>
+              <div class="de-section-title">
+                <h2>Data selection</h2>
+                <p>Choose the data source, interval or aggregation, and the variables to include.</p>
+              </div>
+              <i class="material-icons-outlined de-section-symbol" aria-hidden="true">tune</i>
+            </div>
+            <div class="de-section-body">
           <!-- Row 3 -->
-          <v-row dense justify="start" class="pt-3">
+          <v-row dense justify="start" class="de-fields-row">
             <!-- data source-->
-            <v-col class="text-center" :cols="6">
-              <v-select
+            <v-col cols="12" md="6">
+              <v-select outlined dense
                 v-model="source"
-                :items="sources"
+                :items="availableSources"
                 label="Data Source"
                 return-object
                 v-on:change="onChangeTimescale"
@@ -136,26 +173,25 @@
             </v-col>
                     
             <!-- data interval -->
-            <v-col class="text-center" :cols="6" v-if="source.source === 'raw_data'">
-              <v-select
+            <v-col cols="12" md="6" v-if="source.source === 'raw_data' && !dailyOnlyRaw">
+              <v-select outlined dense
               v-model="dataInterval"
               :items="dataIntervals"
               label="Data Interval"
+              :disabled="exportMode === 'validated'"
+              :hint="exportMode === 'validated' ? 'Validated exports return actual observations only.' : 'Timed exports can fill gaps using this interval; daily records always remain actual observations.'"
+              persistent-hint
               ></v-select>
             </v-col>
 
             <!-- dropdown for aggregation -->
-            <v-col class="text-center" :cols="6" v-if="source.source != 'raw_data'">
-              <!-- <v-select
-                v-model="aggregation"
-                :items="aggregations"
-                label="Aggregation"
-              ></v-select> -->
-              <v-autocomplete
+            <v-col cols="12" md="6" v-if="source.source != 'raw_data'">
+              <v-autocomplete outlined dense
                 v-model="aggregation"
                 :items="aggregations"
                 :search-input.sync="searchAggregations"
-                label="Aggregation"
+                label="Aggregation (required)"
+                :rules="[v => v.length > 0 || 'Choose at least one aggregation']"
                 multiple
                 chips
                 deletable-chips
@@ -170,12 +206,12 @@
 
           <!-- Row 4 -->
           <v-row dense justify="start">
-            <v-col class="text-center" cols="12">
-              <v-autocomplete
+            <v-col cols="12">
+              <v-autocomplete outlined dense
                 v-model="variables"
                 :items="variable_list"
                 :search-input.sync="searchVariables"
-                label="Variables"
+                label="Variables (required)"
                 multiple
                 chips
                 deletable-chips
@@ -187,207 +223,259 @@
             </v-col>
           </v-row>
 
-          <!-- Row 5 -->
-          <v-row dense justify="start">
-            <v-col class="text-center" cols="3">
-              <v-menu
-                :close-on-content-click="false"
-                v-model="initial_date_menu"
-                transition="scale-transition"
-                offset-y
-                class="max-50"
-              >
-                <template v-slot:activator="{ on }">
-                  <v-text-field
-                    v-model="initial_date"
-                    label="Initial date"
-                    prepend-icon="event"
-                    v-on="on"
-                    required
-                    persistent-hint
-                  ></v-text-field>
-                </template>
-                <v-date-picker
-                  v-model="initial_date"
-                  @input="initial_date_menu = false"
-                  :type="getDatepickFormat()"
-                  :allowed-dates="allowedDates"
-                ></v-date-picker>
-              </v-menu>
-            </v-col>
-            <v-col class="text-center" cols="3">
-              <v-menu
-                v-if="source.source === 'hourly_summary' || source.source === 'raw_data'"
-                :close-on-content-click="false"
-                v-model="initial_time_menu"
-                transition="scale-transition"
-                offset-y
-                class="max-50"
-              >
-                <template v-slot:activator="{ on }">
-                  <v-text-field
-                    v-model="initial_time"
-                    label="Initial time"
-                    v-on="on"
-                    prepend-icon="access_time"
-                    required
-                    persistent-hint
-                  ></v-text-field>
-                </template>
-                <v-time-picker v-model="initial_time"></v-time-picker>
-              </v-menu>
-            </v-col>
+            </div>
+          </section>
 
-            <v-col class="text-center" cols="3">
-              <v-menu
-                :close-on-content-click="false"
-                v-model="final_date_menu"
-                transition="scale-transition"
-                offset-y
-                class="max-50"
-              >
-                <template v-slot:activator="{ on }">
-                  <v-text-field
-                    v-model="final_date"
-                    label="Final date"
-                    v-on="on"
-                    required
-                    prepend-icon="event"
-                    persistent-hint
-                  ></v-text-field>
-                </template>
-                <v-date-picker
-                  v-model="final_date"
-                  @input="final_date_menu = false"
-                  :type="getDatepickFormat()"
-                  :allowed-dates="allowedDates"
-                ></v-date-picker>
-              </v-menu>
-            </v-col>
+          <!-- Reporting window -->
+          <section class="de-section de-section--period">
+            <div class="de-section-head">
+              <span class="de-section-step"><v-icon size="20">mdi-calendar-range</v-icon></span>
+              <div class="de-section-title">
+                <h2>Reporting period</h2>
+                <p>Both selected dates are included. Timed data can also use an optional start and end time.</p>
+              </div>
+              <i class="material-icons-outlined de-section-symbol" aria-hidden="true">date_range</i>
+            </div>
+            <div class="de-section-body">
+              <div class="de-small-label mb-5">
+                REPORTING RANGE 
+              </div>
+              
+              <div v-if="isTimedSource" class="de-time-choice">
+                <v-switch v-model="useCustomTime" :disabled="dailyOnlyRaw" dense inset hide-details
+                  label="Specify a time range" color="primary"></v-switch>
+                <p>[[ dailyOnlyRaw ? 'Daily manual observations are selected by date only. Their stored midnight is a placeholder, not an observation time.' : (useCustomTime ? 'Start and end times are included, in each station’s local timezone.' : 'Whole reporting days selected; no time setting is needed.') ]]</p>
+              </div>
+              <!-- Row 5 -->
+              <v-row dense justify="start">
+                <v-col cols="12" sm="6" :md="usesCalendarDates ? 6 : 3">
+                  <v-menu
+                    :close-on-content-click="false"
+                    v-model="initial_date_menu"
+                    transition="scale-transition"
+                    offset-y
+                    class="de-date-menu"
+                    min-width="290px" max-width="290px"
+                  >
+                    <template v-slot:activator="{ on }">
+                      <v-text-field outlined dense
+                        v-model="initial_date"
+                        :label="source.source === 'yearly_summary' ? 'Start year (included)' : source.source === 'monthly_summary' ? 'Start month (included)' : 'Start date (included)'"
+                        prepend-icon="event"
+                        v-on="on"
+                        required
+                        persistent-hint
+                      ></v-text-field>
+                    </template>
+                    <v-date-picker
+                      v-model="initial_date"
+                      @input="initial_date_menu = false"
+                      :type="getDatepickFormat()"
+                      :allowed-dates="allowedDates"
+                    ></v-date-picker>
+                  </v-menu>
+                </v-col>
+                <v-col cols="12" sm="6" md="3">
+                  <v-menu
+                    v-if="isTimedSource && useCustomTime && !dailyOnlyRaw"
+                    :close-on-content-click="false"
+                    v-model="initial_time_menu"
+                    transition="scale-transition"
+                    offset-y
+                    class="de-date-menu"
+                    min-width="290px" max-width="290px"
+                  >
+                    <template v-slot:activator="{ on }">
+                      <v-text-field outlined dense
+                        v-model="initial_time"
+                        label="Start time (included)"
+                        v-on="on"
+                        prepend-icon="access_time"
+                        required
+                        persistent-hint
+                      ></v-text-field>
+                    </template>
+                    <v-time-picker v-model="initial_time"></v-time-picker>
+                  </v-menu>
+                </v-col>
 
-            <v-col class="text-center" cols="3">
-              <v-menu
-                v-if="source.source === 'hourly_summary' || source.source === 'raw_data'"
-                :close-on-content-click="false"
-                v-model="final_time_menu"
-                transition="scale-transition"
-                offset-y
-                class="max-50"
-              >
-                <template v-slot:activator="{ on }">
-                  <v-text-field
-                    v-model="final_time"
-                    label="Final time"
-                    prepend-icon="access_time"
-                    v-on="on"
-                    required
-                    persistent-hint
-                  ></v-text-field>
-                </template>
-                <v-time-picker v-model="final_time"></v-time-picker>
-              </v-menu>
-            </v-col>
-          </v-row>
+                <v-col cols="12" sm="6" :md="usesCalendarDates ? 6 : 3">
+                  <v-menu
+                    :close-on-content-click="false"
+                    v-model="final_date_menu"
+                    transition="scale-transition"
+                    offset-y
+                    class="de-date-menu"
+                    min-width="290px" max-width="290px"
+                  >
+                    <template v-slot:activator="{ on }">
+                      <v-text-field outlined dense
+                        v-model="final_date"
+                        :label="source.source === 'yearly_summary' ? 'End year (included)' : source.source === 'monthly_summary' ? 'End month (included)' : 'End date (included)'"
+                        v-on="on"
+                        required
+                        prepend-icon="event"
+                        persistent-hint
+                      ></v-text-field>
+                    </template>
+                    <v-date-picker
+                      v-model="final_date"
+                      @input="final_date_menu = false"
+                      :type="getDatepickFormat()"
+                      :allowed-dates="allowedDates"
+                    ></v-date-picker>
+                  </v-menu>
+                </v-col>
 
+                <v-col cols="12" sm="6" md="3">
+                  <v-menu
+                    v-if="isTimedSource && useCustomTime && !dailyOnlyRaw"
+                    :close-on-content-click="false"
+                    v-model="final_time_menu"
+                    transition="scale-transition"
+                    offset-y
+                    class="de-date-menu"
+                    min-width="290px" max-width="290px"
+                  >
+                    <template v-slot:activator="{ on }">
+                      <v-text-field outlined dense
+                        v-model="final_time"
+                        label="End time (included)"
+                        prepend-icon="access_time"
+                        v-on="on"
+                        required
+                        persistent-hint
+                      ></v-text-field>
+                    </template>
+                    <v-time-picker v-model="final_time"></v-time-picker>
+                  </v-menu>
+                </v-col>
+              </v-row>
+              <p class="de-period-hint"><v-icon small>mdi-information-outline</v-icon>
+                [[ source.source === 'raw_data' ? 'Raw observation dates are interpreted in each station’s configured local offset. Daily observations export as reporting dates.' : (usesCalendarDates ? 'Summary periods use stored station-local calendar dates.' : 'Timed summary selections use the selected station’s local time.') ]]
+              </p>
+            </div>
+          </section>
+
+          <!-- Export quality rules and time display -->
+          <section class="de-section de-section--options">
+            <div class="de-section-head">
+              <span class="de-section-step"><v-icon size="20">mdi-shield-check-outline</v-icon></span>
+              <div class="de-section-title">
+                <h2>Export options</h2>
+                <p>Control which observations qualify and how timestamps are displayed.</p>
+              </div>
+              <i class="material-icons-outlined de-section-symbol" aria-hidden="true">verified_user</i>
+            </div>
+            <div class="de-section-body">
           <!-- Row 6 -->
           <v-row dense justify="start">
+            <!-- Always offer QC selection for raw data, including daily-only manual observations. -->
+            <v-col cols="12" md="6" v-if="source.source === 'raw_data'">
+              <v-select outlined dense
+                v-model="exportMode"
+                :items="exportModes"
+                label="Export data"
+                :hint="exportModeHint"
+                persistent-hint
+              ></v-select>
+            </v-col>
+            <v-col cols="12" v-else>
+              <span class="text-caption">Summary exports use stored summaries calculated under the summary QC rules.</span>
+            </v-col>
+
             <!-- Togglable switch to determine whether the output should be in local time of utc time -->
-            <v-col class="text-center" cols="auto" v-if="source.source === 'hourly_summary' || source.source === 'raw_data'">
+            <v-col cols="12" sm="6" md="3" v-if="isTimedSource && !dailyOnlyRaw">
               <v-switch
                 inset
                 v-model="displayUTC"
-                label="Show in UTC"
+                :label="displayUTC ? 'Timed values in UTC' : 'Timed values in station-local time'"
               ></v-switch>
             </v-col>
-
-            <!-- Export aqc validated -->
-            <v-col class="text-center" cols="auto" v-if="source.source === 'raw_data'">
-              <v-switch
-                inset
-                v-model="export_aqc"
-                label="Export AQC Validated Data"
-              ></v-switch>
-            </v-col>
-
-            <!-- Export manual validated -->
-            <v-col class="text-center" cols="auto" v-if="source.source === 'raw_data'">
-              <v-switch
-                inset
-                v-model="export_mqc"
-                label="Export Manual Validated Data"
-              ></v-switch>
-            </v-col>    
           </v-row>
 
+            </div>
+          </section>
+
+          <section class="de-actions-panel" aria-label="Export actions">
+            <div class="de-actions-intro">
+              <h2>Review & export</h2>
+              <p>[[ exportSummary ]]</p>
+              <div class="de-export-readiness" :class="{ ready: canExport }">
+                <v-icon size="16">[[ canExport ? 'mdi-check-circle-outline' : 'mdi-information-outline' ]]</v-icon>
+                <span>[[ canExport ? 'Ready to generate' : missingSelectionMessage ]]</span>
+              </div>
+            </div>
           <!-- Action Buttons -->
-          <v-row dense justify="start">
+          <v-row dense justify="start" class="de-actions-row">
             <!-- Export to CSV button -->
-            <v-col class="text-center" cols="auto">
+            <v-col cols="auto">
               <v-btn
                 @click="exportCSV()"
-                color="primary"
-                :disabled="variables.length == 0 || station.length == 0"
+                color="primary" class="de-export-btn"
+                :disabled="!canExport || loading" :loading="loading"
               >
-                Export
-                <i class="material-icons right">send</i>
+                Generate CSV
+                <v-icon right small>mdi-file-delimited-outline</v-icon>
               </v-btn>
             </v-col>
 
             <!-- Combine and Dowload .XLSX -->
-            <v-col class="text-center" cols="auto">
+            <v-col cols="auto">
               <v-btn
-                color="success"
+                color="success" class="de-excel-btn"
                 @click="convertCombineXLSX"
-                :disabled="showCombineXLSX()"
+                :disabled="!canCombineXLSX || loading"
               >
                 <template>
-                  Combine and Download .XLSX
-                  <i class="material-icons right">download</i>
+                  Generate combined XLSX
+                  <v-icon right small>mdi-file-excel-outline</v-icon>
                 </template>
               </v-btn>    
             </v-col>    
 
-            <div class="tooltip-container">
-              <!-- Info Button -->
-              <v-col class="text-center" cols="auto">
-                <v-icon
-                  outlined
-                  color="warning"
-                  large
-                >
-                  info
-                </v-icon> 
-              </v-col>
-
-              <!-- Info Message -->
-              <v-col cols="auto">
-                <span class="custom_tooltip">
-                  <span style="color: red;">Note:</span> Exported values are rounded based on each variable's configured precision. 
-                  
-                  <br><br>
-
-                  To change this, update the variable's precision setting.
-                </span>
-              </v-col>
-            </div>
-
           </v-row>
+            <p v-if="source.source === 'raw_data' && station.length === 1" class="de-single-xlsx-note">
+              <v-icon size="16">mdi-information-outline</v-icon>
+              For one station, generate the CSV first, then download its XLSX from the Export files table.
+            </p>
+            <div class="de-precision-note">
+              <i class="material-icons-outlined" aria-hidden="true">info</i>
+              <span>Exported values follow each variable's configured decimal precision. To change rounding, update that variable's precision setting.</span>
+            </div>
+          </section>
         </form>
 
-        <!-- Alert -->
-        <v-alert v-model="request_error" dismissible type="error">
+        <v-alert v-model="request_error" dense dismissible type="error" class="de-request-error">
           [[ request_error_message ]]
         </v-alert>
 
-        <v-divider class="pa-3"></v-divider>
-
+        <section class="de-section de-results-section">
+          <div class="de-section-head">
+            <span class="de-section-step de-results-symbol"><i class="material-icons-outlined" aria-hidden="true">folder_open</i></span>
+            <div class="de-section-title">
+              <h2>Export files</h2>
+              <p>Monitor queued jobs and download completed CSV or Excel files.</p>
+            </div>
+            <div class="de-history-counts">
+              <span class="de-count"><strong>[[ documents.length ]]</strong> CSV exports</span>
+              <span class="de-count de-count-green"><strong>[[ combine_documents.length ]]</strong> Excel workbooks</span>
+              <v-btn text small class="text-none" color="primary" @click="refreshFiles"><v-icon left small>mdi-refresh</v-icon>Refresh</v-btn>
+            </div>
+          </div>
+          <div class="de-section-body de-results-body">
+            <div v-if="documents.length === 0 && combine_documents.length === 0" class="de-empty-history">
+              <i class="material-icons-outlined" aria-hidden="true">inventory_2</i>
+              <strong>No export files yet</strong>
+              <p>Your requested files will appear here when you generate an export.</p>
+            </div>
         <!-- output files -->
         <v-tabs
-          v-if="documents.length > 0"
+          v-if="documents.length > 0 || combine_documents.length > 0"
           v-model="export_files_model"
           centered
-          slider-color="green"
-          class="mb-9"
+          slider-color="primary"
+          class="de-history-tabs"
         >
           <v-tab :key="1" :href="`#tab-1`" >
             Export Files
@@ -398,13 +486,33 @@
           </v-tab>
         </v-tabs>
 
+        <!-- Same compact status overview as Manual Import History. The counts
+             describe the selected tab (CSV exports or combined XLSX files). -->
+        <div v-if="activeExportRecords.length" class="de-history-status-overview" aria-live="polite">
+          <span class="de-history-summary-context">
+            [[ export_files_model === 'tab-2' ? 'Excel workbooks' : 'CSV exports' ]]
+          </span>
+          <span class="de-history-summary-item">
+            <v-icon size="15" color="success">mdi-check-circle-outline</v-icon>
+            [[ activeExportStatusCounts.ready ]] ready
+          </span>
+          <span class="de-history-summary-item">
+            <v-icon size="15" color="primary">mdi-progress-clock</v-icon>
+            [[ activeExportStatusCounts.active ]] pending / processing
+          </span>
+          <span class="de-history-summary-item">
+            <v-icon size="15" color="error">mdi-alert-circle-outline</v-icon>
+            [[ activeExportStatusCounts.error ]] errors
+          </span>
+        </div>
+
         <v-tabs-items v-model="export_files_model">
           <v-tab-item
             :key="1"
             :value="`tab-1`"
           >
 
-            <v-row dense v-if="documents.length > 0" justify="center">
+            <div v-if="documents.length > 0" class="de-history-table-frame">
               <v-overlay :value="loading">
                 <v-progress-circular indeterminate size="64"></v-progress-circular>
               </v-overlay>
@@ -413,93 +521,107 @@
                 :headers="documents_headers"
                 :items="documents"
                 :items-per-page="5"
-                class="elevation-1"
+                :footer-props="{ 'items-per-page-options': [5, 10, 25, 50] }"
+                class="de-history-table elevation-0"
                 sort-by="id"
                 sort-desc
                 dense
                 calculate-widths
+                item-key="id"
                 show-expand
-    
+                mobile-breakpoint="0"
                 :item-class="getRowClass"
               >
-                <!-- handling the actions section of the table -->
+                <!-- Keep the existing export columns and data, styled like Import History. -->
+                <template v-slot:item.station="{ item }">
+                  <span class="de-history-station" :title="item.station">
+                    <v-icon size="17" color="blue-grey">mdi-map-marker-outline</v-icon>
+                    <span>[[ item.station || '—' ]]</span>
+                  </span>
+                </template>
+              <!-- Import History's soft, accessible expand caret instead of the dark default focus. -->
+              <template v-slot:item.data-table-expand="{ item, isExpanded, expand }">
+                <v-btn icon small :ripple="false" class="de-history-expand-btn"
+                  :aria-label="(isExpanded ? 'Collapse' : 'Expand') + ' details for export ' + item.id"
+                  :aria-expanded="isExpanded ? 'true' : 'false'"
+                  @click.stop="expand(!isExpanded)">
+                  <v-icon size="19" class="de-history-chevron"
+                    :class="{ 'de-history-chevron--open': isExpanded }">mdi-chevron-down</v-icon>
+                </v-btn>
+              </template>
+              <!-- Status comes from DataExportFiles as { text, value }.
+                   Accept simple status strings as a defensive fallback for older APIs. -->
+              <template v-slot:item.status="{ item }">
+                <v-chip
+                  small
+                  label
+                  class="de-history-status"
+                  :class="'de-history-status--' + exportStatusKind(item)"
+                >
+                  <v-icon left size="14">[[ exportStatusIcon(item) ]]</v-icon>
+                  [[ exportStatusText(item) ]]
+                </v-chip>
+              </template>
+                <!-- Existing permissions and download behavior are unchanged. -->
                 <template v-slot:item.action="{ item }">
-                  <!-- if the status is ready add a download file option -->
                   <v-tooltip bottom v-if="item.status.value == 1">
                     <template v-slot:activator="{ on }">
-                      <v-icon small class="mr-2" @click="download(item)" v-on="on">
-                        get_app
-                      </v-icon>
+                      <v-btn icon small v-on="on" @click.stop="download(item)" aria-label="Download CSV">
+                        <v-icon size="19">mdi-download</v-icon>
+                      </v-btn>
                     </template>
                     <span>Download CSV</span>
                   </v-tooltip>
-    
-                  <!-- if the status is readdy add the excel download option -->
                   <v-tooltip bottom v-if="item.status.value == 1">
                     <template v-slot:activator="{ on }">
-                      <v-icon small class="mr-2" @click="convert_to_xlsx(item)" v-on="on">
-                        mdi-file-excel
-                      </v-icon>
+                      <v-btn icon small v-on="on" @click.stop="convert_to_xlsx(item)" aria-label="Download XLSX">
+                        <v-icon size="19" color="success">mdi-file-excel</v-icon>
+                      </v-btn>
                     </template>
-                    <span>Download xlsx</span>
+                    <span>Download XLSX</span>
                   </v-tooltip>
-    
-                  <!-- show the delete option based on user privileges -->
                   {% if request|has_any_feature_permission:"data-export:delete" %}
-                    <v-tooltip bottom>
-                      <template v-slot:activator="{ on }">
-                        <v-icon small @click="deleteItem(item)" v-on="on">
-                          delete
-                        </v-icon>
-                      </template>
-                      <span>Delete file</span>
-                    </v-tooltip>
+                  <v-tooltip bottom>
+                    <template v-slot:activator="{ on }">
+                      <v-btn icon small v-on="on" @click.stop="deleteItem(item)" aria-label="Delete export file">
+                        <v-icon size="19" color="error">mdi-delete</v-icon>
+                      </v-btn>
+                    </template>
+                    <span>Delete file</span>
+                  </v-tooltip>
                   {% endif %}
-    
                 </template>
-                <!-- Display each row dropdown -->
+                <!-- Grouped detail sections mirror Import History's expanded cards. -->
                 <template v-slot:expanded-item="{ item, headers }">
-                  <td colspan="5">
-                    <!-- variables -->
-                    <span class="subtitle-1 font-weight-bold">Variables:</span
-                    ><br />
-                    <span class="text-end" v-for="v in item.variables"
-                      >&nbsp;&nbsp;&nbsp;[[ v ]]<br
-                    /></span>
-                    <!-- status -->
-                    <span class="subtitle-1 font-weight-bold">Status:</span><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.status.text ]]<br
-                    /></span>
-                    <!-- aggregation -->
-                    <!-- <span class="subtitle-1 font-weight-bold">Aggregation:</span><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[]]<br
-                    /></span> -->
-                  </td>
-    
-                  <td colspan="2">
-                    <!-- source -->
-                    <span class="subtitle-1 font-weight-bold">Source:</span><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.source.text ]]<br
-                    /></span>
-                    <!-- Initital Date -->
-                    <span class="subtitle-1 font-weight-bold">Initial date:</span
-                    ><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.initial_date ]]<br
-                    /></span>
-                    <!-- Final Date -->
-                    <span class="subtitle-1 font-weight-bold">Final date:</span
-                    ><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.final_date ]]<br
-                    /></span>
+                  <td :colspan="headers.length" class="de-history-expanded-cell">
+                    <div class="de-history-detail-grid">
+                      <div class="de-history-detail-group">
+                        <h3><v-icon size="16">mdi-format-list-bulleted</v-icon> Variables and station</h3>
+                        <div class="de-history-detail-line"><strong>Station:</strong> [[ item.station || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Variables:</strong></div>
+                        <div v-if="item.variables && item.variables.length" class="de-history-tags">
+                          <span v-for="(variable, index) in item.variables" :key="index" class="de-history-tag">[[ variable ]]</span>
+                        </div>
+                        <div v-else class="de-history-detail-line de-history-muted">No variable details recorded.</div>
+                      </div>
+                      <div class="de-history-detail-group">
+                        <h3><v-icon size="16">mdi-cog-outline</v-icon> Export settings</h3>
+                        <div class="de-history-detail-line"><strong>Source:</strong> [[ item.source && item.source.text ? item.source.text : '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Export selection:</strong> [[ item.export_mode_label || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Prepared by:</strong> [[ item.prepared_by || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Rows:</strong> [[ item.lines != null ? item.lines : '—' ]]</div>
+                      </div>
+                      <div class="de-history-detail-group de-history-detail-full">
+                        <h3><v-icon size="16">mdi-calendar-range</v-icon> Reporting period and processing</h3>
+                        <div class="de-history-detail-line"><strong>Start:</strong> [[ item.initial_date || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>End:</strong> [[ item.final_date || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Status:</strong> [[ item.status.text ]]</div>
+                      </div>
+                    </div>
                   </td>
                 </template>
               </v-data-table>
-            </v-row>
+            </div>
 
           </v-tab-item>
 
@@ -508,7 +630,7 @@
             :value="`tab-2`"
           >
 
-            <v-row dense v-if="documents.length > 0" justify="center">
+            <div v-if="combine_documents.length > 0" class="de-history-table-frame">
               <v-overlay :value="loading">
                 <v-progress-circular indeterminate size="64"></v-progress-circular>
               </v-overlay>
@@ -517,95 +639,103 @@
                 :headers="combine_documents_headers"
                 :items="combine_documents"
                 :items-per-page="5"
-                class="elevation-1"
+                :footer-props="{ 'items-per-page-options': [5, 10, 25, 50] }"
+                class="de-history-table elevation-0"
                 sort-by="id"
                 sort-desc
                 dense
                 calculate-widths
+                item-key="id"
                 show-expand
-    
+                mobile-breakpoint="0"
                 :item-class="getRowClass"
               >
-                <!-- handling the actions section of the table -->
+                <!-- Same presentation as the CSV files table. -->
+              <!-- Import History's soft, accessible expand caret instead of the dark default focus. -->
+              <template v-slot:item.data-table-expand="{ item, isExpanded, expand }">
+                <v-btn icon small :ripple="false" class="de-history-expand-btn"
+                  :aria-label="(isExpanded ? 'Collapse' : 'Expand') + ' details for export ' + item.id"
+                  :aria-expanded="isExpanded ? 'true' : 'false'"
+                  @click.stop="expand(!isExpanded)">
+                  <v-icon size="19" class="de-history-chevron"
+                    :class="{ 'de-history-chevron--open': isExpanded }">mdi-chevron-down</v-icon>
+                </v-btn>
+              </template>
+              <!-- Status comes from DataExportFiles as { text, value }.
+                   Accept simple status strings as a defensive fallback for older APIs. -->
+              <template v-slot:item.status="{ item }">
+                <v-chip
+                  small
+                  label
+                  class="de-history-status"
+                  :class="'de-history-status--' + exportStatusKind(item)"
+                >
+                  <v-icon left size="14">[[ exportStatusIcon(item) ]]</v-icon>
+                  [[ exportStatusText(item) ]]
+                </v-chip>
+              </template>
+                <!-- Combined XLSX remains a workbook download, never a CSV action. -->
                 <template v-slot:item.action="{ item }">
-                  <!-- if the status is ready add the excel download option -->
                   <v-tooltip bottom v-if="item.status.value == 1">
                     <template v-slot:activator="{ on }">
-                      <v-icon small class="mr-2" @click="download_combine_xlsx(item)" v-on="on">
-                        mdi-file-excel
-                      </v-icon>
+                      <v-btn icon small v-on="on" @click.stop="download_combine_xlsx(item)" aria-label="Download combined XLSX">
+                        <v-icon size="19" color="success">mdi-file-excel</v-icon>
+                      </v-btn>
                     </template>
-                    <span>Download</span>
+                    <span>Download combined XLSX</span>
                   </v-tooltip>
-    
-                  <!-- show the delete option based on user privileges -->
-                  {% if user.is_superuser %}
-                    <v-tooltip bottom>
-                    <!-- <v-tooltip bottom> -->
-                      <template v-slot:activator="{ on }">
-                        <v-icon small @click="deleteCombineItem(item)" v-on="on">
-                          delete
-                        </v-icon>
-                      </template>
-                      <span>Delete file</span>
-                    </v-tooltip>
+                  {% if request|has_any_feature_permission:"data-export:delete" %}
+                  <v-tooltip bottom>
+                    <template v-slot:activator="{ on }">
+                      <v-btn icon small v-on="on" @click.stop="deleteCombineItem(item)" aria-label="Delete combined XLSX">
+                        <v-icon size="19" color="error">mdi-delete</v-icon>
+                      </v-btn>
+                    </template>
+                    <span>Delete file</span>
+                  </v-tooltip>
                   {% endif %}
-    
                 </template>
-                <!-- Display each row dropdown -->
                 <template v-slot:expanded-item="{ item, headers }">
-                  <td colspan="5">
-                    <!-- variables -->
-                    <span class="subtitle-1 font-weight-bold">Variables:</span
-                    ><br />
-                    <span class="text-end" v-for="v in item.variables"
-                      >&nbsp;&nbsp;&nbsp;[[ v ]]<br
-                    /></span>
-                    <!-- Station names -->
-                    <span class="subtitle-1 font-weight-bold">Station Name(s):</span
-                    ><br />
-                    <span class="text-end" v-for="s in item.station"
-                      >&nbsp;&nbsp;&nbsp;[[ s ]]<br
-                    /></span>
-                    <!-- status -->
-                    <span class="subtitle-1 font-weight-bold">Aggregation(s):</span><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.aggregation ]]<br
-                    /></span>
-                    <!-- aggregation -->
-                    <!-- <span class="subtitle-1 font-weight-bold">Aggregation:</span><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[]]<br
-                    /></span> -->
-                  </td>
-    
-                  <td colspan="2">
-                    <!-- source -->
-                    <span class="subtitle-1 font-weight-bold">Source:</span><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.source.text ]]<br
-                    /></span>
-                    <!-- Initital Date -->
-                    <span class="subtitle-1 font-weight-bold">Initial date:</span
-                    ><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.initial_date ]]<br
-                    /></span>
-                    <!-- Final Date -->
-                    <span class="subtitle-1 font-weight-bold">Final date:</span
-                    ><br />
-                    <span class="text-end"
-                      >&nbsp;&nbsp;&nbsp;[[ item.final_date ]]<br
-                    /></span>
+                  <td :colspan="headers.length" class="de-history-expanded-cell">
+                    <div class="de-history-detail-grid">
+                      <div class="de-history-detail-group">
+                        <h3><v-icon size="16">mdi-map-marker-multiple-outline</v-icon> Stations and variables</h3>
+                        <div class="de-history-detail-line"><strong>Stations:</strong></div>
+                        <div v-if="item.station && item.station.length" class="de-history-tags">
+                          <span v-for="(stationName, index) in item.station" :key="index" class="de-history-tag">[[ stationName ]]</span>
+                        </div>
+                        <div v-else class="de-history-detail-line de-history-muted">Not recorded.</div>
+                        <div class="de-history-detail-line"><strong>Variables:</strong></div>
+                        <div v-if="item.variables && item.variables.length" class="de-history-tags">
+                          <span v-for="(variable, index) in item.variables" :key="index" class="de-history-tag">[[ variable ]]</span>
+                        </div>
+                        <div v-else class="de-history-detail-line de-history-muted">Not recorded.</div>
+                      </div>
+                      <div class="de-history-detail-group">
+                        <h3><v-icon size="16">mdi-cog-outline</v-icon> Export settings</h3>
+                        <div class="de-history-detail-line"><strong>Source:</strong> [[ item.source && item.source.text ? item.source.text : '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Aggregation(s):</strong> [[ item.aggregation || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Export selection:</strong> [[ item.export_mode_label || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Prepared by:</strong> [[ item.prepared_by || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Rows:</strong> [[ item.lines != null ? item.lines : '—' ]]</div>
+                      </div>
+                      <div class="de-history-detail-group de-history-detail-full">
+                        <h3><v-icon size="16">mdi-calendar-range</v-icon> Reporting period and processing</h3>
+                        <div class="de-history-detail-line"><strong>Start:</strong> [[ item.initial_date || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>End:</strong> [[ item.final_date || '—' ]]</div>
+                        <div class="de-history-detail-line"><strong>Status:</strong> [[ item.status.text ]]</div>
+                      </div>
+                    </div>
                   </td>
                 </template>
               </v-data-table>
-            </v-row>
+            </div>
 
           </v-tab-item>
         </v-tabs-items>
-
-      </div>
+          </div>
+        </section>
+      </main>
     </v-app>
   </div>
 </div>
@@ -631,19 +761,23 @@
         loading: false,
         station: [],
         searchStations: '',
-        displayUTC: true,
-        export_aqc: true,
-        export_mqc: false,
+        displayUTC: false,
+        useCustomTime: false,
+        exportMode: "qc_good",
+        exportModes: [
+          { text: "Validated data", value: "validated" },
+          { text: "Good data (Effective QC)", value: "qc_good" },
+          { text: "All data", value: "all" },
+        ],
         stations: [
           {% for station in station_list %}
           { value: {{ station.id }},
-            text: "{{ station.name | safe }} - {{ station.code }}",
-            name: "{{ station.name | safe }}",
-            code: "{{ station.code }}",
-            region: "{{ station.region | safe }}",
-            watershed: "{{ station.watershed | safe }}",
-            profile: "{{ station.profile.id | safe }}",
+            text: "{{ station.name | escapejs }} - {{ station.code }}",
+            name: "{{ station.name | escapejs }}",
+            code: "{{ station.code | escapejs }}",
+            region: "{{ station.region | escapejs }}",
             is_automatic: {{ station.is_automatic | lower }},
+            is_synoptic: {{ station.is_synoptic | yesno:"true,false" }},
             is_active: {{ station.is_active | lower }},
           },
           {% endfor %}
@@ -654,24 +788,24 @@
         documents_headers: [
           { text: "Id", value: "id", align: "left"},
           { text: "Station", value: "station", align: "left"},
+          // Keep status visible even when the wide table needs horizontal scrolling.
+          { text: "Status", value: "status", align: "left", sortable: false },
           { text: "Prepared by", value: "prepared_by", align: "left"},
-          { text: "AQC Checks", value: "aqc_checks", align: "left"},
-          { text: "MQC Checks", value: "mqc_checks", align: "left"},
+          { text: "Export selection", value: "export_mode_label", align: "left"},
           { text: "Requested at (SURFACE Default: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "request_date", align: "left"},
           { text: "Ready at (SURFACE Default: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "ready_date", align: "left"},
-          { text: "Status", value: "status.text", align: "left"},
           { text: "Lines", value: "lines", align: "left"},
           { text: 'Actions', value: 'action', align: "center", sortable: false },
         ],
         combine_documents: [],
         combine_documents_headers: [
           { text: "Id", value: "id", align: "left"},
+          // Same near-leading status placement for combined workbooks.
+          { text: "Status", value: "status", align: "left", sortable: false },
           { text: "Prepared by", value: "prepared_by", align: "left"},
-          { text: "AQC Checks", value: "aqc_checks", align: "left"},
-          { text: "MQC Checks", value: "mqc_checks", align: "left"},
+          { text: "Export selection", value: "export_mode_label", align: "left"},
           { text: "Requested at (SURFACE Default: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "request_date", align: "left"},
           { text: "Ready at (SURFACE Default: {{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }})", value: "ready_date", align: "left"},
-          { text: "Status", value: "status.text", align: "left"},
           { text: "Lines", value: "lines", align: "left"},
           { text: 'Actions', value: 'action', align: "center", sortable: false },
         ],
@@ -686,7 +820,7 @@
           {% for variable in variable_list %}
           {
             value: {{ variable.id }},
-            text: "{{ variable.name }}",
+            text: "{{ variable.name | escapejs }}",
           },
           {% endfor %}
         ],
@@ -706,9 +840,9 @@
           {text: "Average", value: "avg"},
           {text: "Sum", value: "sum"},
         ],
-        initial_date: moment().format('YYYY-MM-DD'),
+        initial_date: moment().tz("{{ TIMEZONE_NAME|escapejs }}").format('YYYY-MM-DD'),
         initial_time: '00:00',
-        final_date: moment().add(1, 'days').format('YYYY-MM-DD'),
+        final_date: moment().tz("{{ TIMEZONE_NAME|escapejs }}").format('YYYY-MM-DD'),
         final_time: '00:00',
         initial_date_menu: false,
         initial_time_menu: false,
@@ -718,22 +852,13 @@
         request_error_message: '',
         filter: {
           isActive: true,
-          isAutomatic: true
+          isAutomatic: true,
+          isSynoptic: false
         },
         dataInterval:300,
         dataIntervals: [
           {% for interval in interval_list %}
           {value: {{ interval.seconds }}, text: "{{ interval.description }}" },
-          {% endfor %}
-        ],
-        stationProfileList: [
-          {% for station_profile in station_profile_list %}
-          {id: {{ station_profile.id }}, name: "{{ station_profile.name }}" },
-          {% endfor %}
-        ],
-        stationWatershedList: [
-          {% for station_watershed in station_watershed_list %}
-          {id: {{ station_watershed.id }}, name: "{{ station_watershed.watershed }}" },
           {% endfor %}
         ],
         stationAdminRegionList: [
@@ -743,50 +868,149 @@
         ],
       },
       watch: {
-        station (newSelectedArray, oldSelectedArray) {
-          this.searchStations = '';
-        },
-        variables (newSelectedArray, oldSelectedArray) {
-          this.searchVariables = '';
-        },
-        aggregation (newSelectedArray, oldSelectedArray) {
-          this.searchAggregations = '';
-        }
+        'filter.isAutomatic'() { this.normalizeAvailableSource(); },
+        'filter.isSynoptic'() { this.normalizeAvailableSource(); },
+        station() { this.searchStations = ''; },
+        variables() { this.searchVariables = ''; },
+        aggregation() { this.searchAggregations = ''; },
       },
       computed: {
+        // Each history tab displays its own ready/active/error totals.
+        activeExportRecords() {
+          return this.export_files_model === 'tab-2'
+            ? this.combine_documents
+            : this.documents;
+        },
+        activeExportStatusCounts() {
+          return this.activeExportRecords.reduce((counts, record) => {
+            const kind = this.exportStatusKind(record);
+            if (kind === 'success') counts.ready += 1;
+            else if (kind === 'error') counts.error += 1;
+            else counts.active += 1; // Includes both pending and processing.
+            return counts;
+          }, { ready: 0, active: 0, error: 0 });
+        },
+        dailyOnlyRaw() {
+          return this.source.source === 'raw_data' && !this.filter.isAutomatic && !this.filter.isSynoptic;
+        },
+        isTimedSource() {
+          return ['raw_data', 'hourly_summary'].includes(this.source.source);
+        },
+        availableSources() {
+          return this.filter.isAutomatic || this.filter.isSynoptic
+            ? this.sources
+            : this.sources.filter(item => item.source !== 'hourly_summary');
+        },
+        usesCalendarDates() {
+          return ['daily_summary', 'monthly_summary', 'yearly_summary'].includes(this.source.source);
+        },
+        validDateRange() {
+          const start = this.formatDatetimeForRequest(this.initial_date, this.initial_time);
+          const end = this.formatDatetimeForRequest(this.final_date, this.final_time);
+          if (!start || !end) return false;
+          if (this.isTimedSource && this.useCustomTime && !this.dailyOnlyRaw) return start <= end;
+          return start.slice(0, 10) <= end.slice(0, 10);
+        },
+        validAggregation() {
+          return this.source.source === 'raw_data' || this.aggregation.length > 0;
+        },
+        canExport() {
+          return this.station.length > 0 && this.variables.length > 0 &&
+                 this.validAggregation && this.validDateRange &&
+                 this.availableSources.some(x => x.source === this.source.source) &&
+                 this.station.every(x => this.stationList.some(s => s.value === x.value));
+        },
+        canCombineXLSX() {
+          return this.canExport && (this.source.source !== 'raw_data' || this.station.length > 1);
+        },
+        exportSummary() {
+          const kind = this.filter.isAutomatic ? 'Automatic' :
+            `Manual · ${this.filter.isSynoptic ? 'Synoptic' : 'Non-synoptic'}`;
+          const aggs = this.source.source === 'raw_data' ? 'original readings' :
+                       this.aggregation.map(a => a.text).join(', ') || 'aggregation needed';
+          return `${this.station.length} station(s) · ${this.variables.length} variable(s) · ${kind} · ${this.source.text} · ${aggs}`;
+        },
+        missingSelectionMessage() {
+          if (!this.station.length) return 'Select at least one station.';
+          if (!this.variables.length) return 'Select at least one variable.';
+          if (!this.validAggregation) return 'Choose one or more aggregations.';
+          if (!this.validDateRange) return 'Check your start and end dates.';
+          return 'Check that the selected stations match the current filters.';
+        },
+        exportModeHint() {
+          // Date-only raw exports include real daily observations, not gap-filled timestamps.
+          if (this.dailyOnlyRaw) {
+            if (this.exportMode === 'validated') {
+              return 'Only validated daily observations are exported. No artificial timestamps or gap rows are generated.';
+            }
+            if (this.exportMode === 'qc_good') {
+              return 'Only daily observations with effective QC Good (flag 4) are exported. No gap rows are generated.';
+            }
+            return 'All actual daily observations are exported, regardless of QC flag. No gap rows are generated.';
+          }
+          if (this.exportMode === "validated") {
+            return "All validated records, including confirmed Missing. Actual timestamps; unvalidated cells stay blank. Numeric values use consisted when present, otherwise measured.";
+          }
+          if (this.exportMode === "qc_good") {
+            return "QC Good (flag 4) only. Numeric values use consisted when validated and present, otherwise measured. Gaps use -99.9.";
+          }
+          return "All QC statuses. Numeric values use consisted when validated and present, otherwise measured. Gaps use -99.9.";
+        },
         stationList () {
           let filteredStations = this.stations;
 
           if(this.filter.stationAdminRegion)
             filteredStations = filteredStations.filter(station => station.region == this.filter.stationAdminRegion);
 
-          if(this.filter.stationWatershed)
-            filteredStations = filteredStations.filter(station => station.watershed == this.filter.stationWatershed);
-
-          if(this.filter.stationProfile)
-            filteredStations = filteredStations.filter(station => station.profile == this.filter.stationProfile);
-
-          filteredStations = filteredStations.filter(station => this.filter.isAutomatic == station.is_automatic);
-
-          filteredStations = filteredStations.filter(station => this.filter.isActive == station.is_active);
+          filteredStations = filteredStations.filter(station => this.filter.isAutomatic === station.is_automatic);
+          if (!this.filter.isAutomatic) {
+            filteredStations = filteredStations.filter(station => this.filter.isSynoptic === station.is_synoptic);
+          }
+          filteredStations = filteredStations.filter(station => this.filter.isActive === station.is_active);
 
           return filteredStations;
         },
       },
       methods: {
-        // Function to control button state
-        showCombineXLSX() {
-          // based on other conditions
-          if (this.station.length > 1 && this.variables.length > 0 && this.source.source == "raw_data") {
-            return false;
+        // The standard Export Files APIs return status objects like
+        // { text: 'Ready', value: 1 }. These helpers also tolerate plain text
+        // so the visual badge does not disappear with a differing response shape.
+        exportStatusText(item) {
+          const raw = item ? item.status : null;
+          if (raw && typeof raw === 'object') {
+            return String(raw.text || raw.label || 'Unknown');
           }
-          if (this.station.length >= 1 && this.variables.length > 0) {
-            if (this.aggregation.length >= 1 && this.source.source != "raw_data") {
-              return false;
-            }
-          }
-          return true;
+          if (typeof raw === 'string' && raw.trim()) return raw;
+          if (raw === 1) return 'Ready';
+          if (raw === 2) return 'Error';
+          if (raw === 0) return 'Processing';
+          return 'Unknown';
         },
+        exportStatusKind(item) {
+          const raw = item ? item.status : null;
+          const value = raw && typeof raw === 'object' ? Number(raw.value) : Number(raw);
+          const label = this.exportStatusText(item).toLowerCase();
+
+          if (value === 1 || ['ready', 'completed', 'complete', 'success'].includes(label)) return 'success';
+          if (value === 2 || label.includes('error') || label.includes('fail')) return 'error';
+          if (label.includes('pending') || label.includes('queued') || label.includes('waiting')) return 'pending';
+          return 'processing';
+        },
+        exportStatusIcon(item) {
+          const kind = this.exportStatusKind(item);
+          if (kind === 'success') return 'mdi-check-circle-outline';
+          if (kind === 'error') return 'mdi-alert-circle-outline';
+          if (kind === 'pending') return 'mdi-clock-outline';
+          return 'mdi-progress-clock';
+        },
+        normalizeAvailableSource() {
+          if (!this.availableSources.some(item => item.source === this.source.source)) {
+            this.source = this.availableSources.find(item => item.source === 'daily_summary') || this.availableSources[0];
+            this.onChangeTimescale();
+          }
+          if (this.dailyOnlyRaw) this.useCustomTime = false;
+        },
+        showCombineXLSX() { return !this.canCombineXLSX; },
         getDatepickFormat(){
             return this.source.source === "monthly_summary" || this.source.source === "yearly_summary" ? 'month': 'date';
         },
@@ -799,56 +1023,104 @@
           return this.stations.find(s => s.name == name).code;
         },
 
-        // format the date time in YYYY-MM-DD HH:mm:ss (when it reaches the backend it will be assumed to be in UTC)
-        formatDatetimeForRequest(datetime){
-            return datetime.clone().format('YYYY-MM-DD HH:mm:ss');
+        // Serialize calendar labels without timezone conversion. A month picker
+        // supplies YYYY-MM; expand it to the first day for the existing API.
+        formatDatetimeForRequest(date, time) {
+          const dateString = String(date || '');
+          const expanded = dateString.length === 7 ? `${dateString}-01` : dateString;
+          const clock = (this.usesCalendarDates || !this.useCustomTime || this.dailyOnlyRaw)
+            ? '00:00' : String(time || '');
+          const parsed = moment.utc(`${expanded} ${clock}`, 'YYYY-MM-DD HH:mm', true);
+          return parsed.isValid() ? parsed.format('YYYY-MM-DD HH:mm:ss') : null;
         },
 
         handleServerDatetime(datetime){
           return datetime ? moment.utc(datetime).tz(this.timezone).format('YYYY-MM-DD HH:mm:ss'): null;
         },
+
+        // Summary DateTimeFields store UTC-midnight calendar *markers*, not instants.
+        formatExportBoundary(datetime, source) {
+          if (!datetime) return null;
+          const name = String((source && source.text) || '').toLowerCase();
+          if (name === 'daily summary') return moment.utc(datetime).format('YYYY-MM-DD');
+          if (name === 'monthly summary') return moment.utc(datetime).format('YYYY-MM');
+          if (name === 'yearly summary') return moment.utc(datetime).format('YYYY');
+          return this.handleServerDatetime(datetime);
+        },
+        
         selectAllStations(){
-          this.station = this.stationList;
+          this.station = this.stationList.slice();
         },
         onChangeTimescale(){
-          if(this.source.source === 'monthly_summary') {
-            this.initial_date = moment().format('YYYY-MM')
-            this.final_date = moment().add(1, 'month').format('YYYY-MM')
-            this.initial_time = '00:00'
-            this.final_time = '00:00'
-          } else if(this.source.source === 'yearly_summary') {
-            this.initial_date = moment().format('YYYY-01')
-            this.final_date = moment().add(1, 'year').format('YYYY-01')
-            this.initial_time = '00:00'
-            this.final_time = '00:00'
-          } else if(this.source.source === 'daily_summary') {
-            this.initial_time = '00:00'
-            this.final_time = '00:00'
+          // Do not silently reuse an aggregation or an incompatible time grid.
+          this.aggregation = [];
+          this.useCustomTime = false;
+          const now = moment().tz(this.timezone);
+          if (this.source.source === 'monthly_summary') {
+            this.initial_date = now.format('YYYY-MM');
+            this.final_date = now.format('YYYY-MM');
+          } else if (this.source.source === 'yearly_summary') {
+            this.initial_date = now.format('YYYY-01');
+            this.final_date = now.format('YYYY-01');
+          } else if (String(this.initial_date).length === 7 || String(this.final_date).length === 7) {
+            this.initial_date = now.format('YYYY-MM-DD');
+            this.final_date = now.format('YYYY-MM-DD');
           }
+          this.initial_time = '00:00';
+          this.final_time = '00:00';
         },
+        // Changing station status clears selected stations, matching the old v-switch.
+        setStationStatus(isActive) {
+          if (this.filter.isActive === isActive) return;
+          this.filter.isActive = isActive;
+          this.station = [];
+        },
+
+        // Preserve the original station-reset behavior when switching modes.
+        // The existing watcher continues to adjust the available export sources.
+        setStationMode(isAutomatic) {
+          if (this.filter.isAutomatic === isAutomatic) return;
+          this.filter.isAutomatic = isAutomatic;
+          this.station = [];
+          if (!isAutomatic && !this.filter.isSynoptic) this.exportMode = 'all';
+          this.normalizeAvailableSource();
+        },
+        setSynopticMode(isSynoptic) {
+          if (this.filter.isSynoptic === isSynoptic) return;
+          this.filter.isSynoptic = isSynoptic;
+          this.station = [];
+          // QC Good can legitimately exclude daily manual observations that
+          // have not been QC-checked. Default to All for non-synoptic manuals.
+          if (!isSynoptic) this.exportMode = 'all';
+          this.normalizeAvailableSource();
+        },
+
         invertValue(bool){
+          this.station = [];
           bool = !bool;
         },
         exportCSV() {
+          if (!this.canExport || this.loading) return;
+          this.request_error = false;
           // switch to the combined .xlsx files tab
           this.export_files_model = 'tab-1';
 
           this.loading = true;
 
-          let start_datetime = moment(`${this.initial_date} ${this.initial_time}`)
-          let end_datetime = moment(`${this.final_date} ${this.final_time}`)
+          const start_datetime = this.formatDatetimeForRequest(this.initial_date, this.initial_time);
+          const end_datetime = this.formatDatetimeForRequest(this.final_date, this.final_time);
 
           axios.post("schedule/", {
             multiple: true,
             stations: this.station.map(s => s.value),
             source: this.source.source,
-            start_datetime: this.formatDatetimeForRequest(start_datetime),
-            end_datetime: this.formatDatetimeForRequest(end_datetime),
+            start_datetime: start_datetime,
+            end_datetime: end_datetime,
             variables: this.variables.map(v => v.value),
             data_interval: this.dataInterval,
-            aggregation: this.aggregation.map(a => a.value),
-            aqc_checks: this.export_aqc,
-            mqc_checks: this.export_mqc,
+            date_only: this.usesCalendarDates || !this.useCustomTime || this.dailyOnlyRaw,
+            aggregation: this.source.source === 'raw_data' ? [] : this.aggregation.map(a => a.value),
+            export_mode: this.source.source === "raw_data" ? this.exportMode : "summary",
             displayUTC: this.displayUTC // determine whether or not the timestamps in the final output will be in UTC.
           }).then(response => {
             // update the table
@@ -858,7 +1130,7 @@
           }).catch(err => {
             this.loading = false;
             this.request_error = true;
-            this.request_error_message = err.message;
+            this.request_error_message = (err.response && err.response.data && err.response.data.message) || err.message;
           })
         },
         updateTable() {
@@ -866,8 +1138,8 @@
               res.data.forEach(record => {
                 record.request_date =  this.handleServerDatetime(record.request_date);
                 record.ready_date =  this.handleServerDatetime(record.ready_date);
-                record.initial_date =  this.handleServerDatetime(record.initial_date);
-                record.final_date =  this.handleServerDatetime(record.final_date);
+                record.initial_date = this.formatExportBoundary(record.initial_date, record.source);
+                record.final_date = this.formatExportBoundary(record.final_date, record.source);
               });
               this.documents = res.data
             }).finally(async () => {
@@ -891,27 +1163,30 @@
           this.export_files_model = 'tab-2';
 
           // set loading to true
+          if (!this.canCombineXLSX || this.loading) return;
           this.loading = true;
 
           // call the exportXLSX method
           this.exportXLSX();
         },
         exportXLSX() {
-          let start_datetime = moment(`${this.initial_date} ${this.initial_time}`)
-          let end_datetime = moment(`${this.final_date} ${this.final_time}`)
+          if (!this.canCombineXLSX) { this.loading = false; return; }
+          this.request_error = false;
+          const start_datetime = this.formatDatetimeForRequest(this.initial_date, this.initial_time);
+          const end_datetime = this.formatDatetimeForRequest(this.final_date, this.final_time);
 
 
           axios.post("combine_xlsx/", {
             multiple: true,
             stations: this.station.map(s => s.value),
             source: this.source.source,
-            start_datetime: this.formatDatetimeForRequest(start_datetime),
-            end_datetime: this.formatDatetimeForRequest(end_datetime),
+            start_datetime: start_datetime,
+            end_datetime: end_datetime,
             variables: this.variables.map(v => v.value),
             data_interval: this.dataInterval,
-            aggregation: this.aggregation.map(a => a.value),
-            aqc_checks: this.export_aqc,
-            mqc_checks: this.export_mqc,
+            date_only: this.usesCalendarDates || !this.useCustomTime || this.dailyOnlyRaw,
+            aggregation: this.source.source === 'raw_data' ? [] : this.aggregation.map(a => a.value),
+            export_mode: this.source.source === "raw_data" ? this.exportMode : "summary",
             displayUTC: this.displayUTC // determine whether or not the timestamps in the final output will be in UTC.
           }).then(response => {
             // update the table combine xlsx table
@@ -920,7 +1195,7 @@
           }).catch(err => {
             this.loading = false;
             this.request_error = true;
-            this.request_error_message = err.message;
+            this.request_error_message = (err.response && err.response.data && err.response.data.message) || err.message;
           })
         },
         updateCombineTable() {
@@ -928,8 +1203,8 @@
               res.data.forEach(record => {
                 record.request_date =  this.handleServerDatetime(record.request_date);
                 record.ready_date =  this.handleServerDatetime(record.ready_date);
-                record.initial_date =  this.handleServerDatetime(record.initial_date);
-                record.final_date =  this.handleServerDatetime(record.final_date);
+                record.initial_date = this.formatExportBoundary(record.initial_date, record.source);
+                record.final_date = this.formatExportBoundary(record.final_date, record.source);
               });
               this.combine_documents = res.data
             }).finally(async () => {
@@ -940,20 +1215,27 @@
         },
         deleteItem(item) {
           this.loading = true;
-          axios.get('delete/?id='+item.id).then(data => {
-            // this.updateTable();
-            // this.loading = false; // note: this is redundant as loading is already set to false in updateTable
-          }).finally(() => {
-            this.updateTable();
-          });
-        },
-        // to delete the combine xlsx file
-        deleteCombineItem(item) {
-          this.loading = true;
-          axios.get('delete/?id=combine-'+item.id).then(data => {
-            this.updateCombineTable();
+          axios.post('delete/', `id=${encodeURIComponent(item.id)}`, {
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'}
+          }).then(() => this.updateTable()).catch(err => {
+            this.request_error = true;
+            this.request_error_message = (err.response && err.response.data && err.response.data.message) || err.message;
             this.loading = false;
           });
+        },
+        deleteCombineItem(item) {
+          this.loading = true;
+          axios.post('delete/', `id=${encodeURIComponent('combine-' + item.id)}`, {
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'}
+          }).then(() => this.updateCombineTable()).catch(err => {
+            this.request_error = true;
+            this.request_error_message = (err.response && err.response.data && err.response.data.message) || err.message;
+            this.loading = false;
+          });
+        },
+        refreshFiles() {
+          this.updateTable();
+          this.updateCombineTable();
         },
         // Helper function to parse the date string
         parseDate(dateString) {
@@ -971,16 +1253,20 @@
         },
       },
       mounted() {
-
-        this.updateTable();
-
-        // update the table combine xlsx table
-        this.updateCombineTable();
-
-        setInterval(this.updateTable, 10000)
-
-        setInterval(this.updateCombineTable, 10000)
-      }
+        // CSRF is required for creating and deleting exports.
+        axios.defaults.xsrfCookieName = 'csrftoken';
+        axios.defaults.xsrfHeaderName = 'X-CSRFToken';
+        this.refreshFiles();
+        this._exportRefreshInterval = setInterval(() => {
+          if (document.hidden || this.loading) return;
+          const active = this.documents.some(x => x.status.value === 0) ||
+                         this.combine_documents.some(x => x.status.value === 0);
+          if (active) this.refreshFiles();
+        }, 15000);
+      },
+      beforeDestroy() {
+        if (this._exportRefreshInterval) clearInterval(this._exportRefreshInterval);
+      },
     })
   })();
 </script>
@@ -1018,6 +1304,275 @@
 
   .tooltip-container:hover .custom_tooltip {
     display: block;
+  }
+</style>
+
+<!-- Data Export styling: white page, neutral text, purposeful accents. -->
+<style>
+  /* Page and Vuetify host: no blue-gray background. */
+  .de-page { background: #fff; width: 100%; padding-bottom: 34px; color: #252525; }
+  .de-page .v-application, .de-page .v-application--wrap { background: #fff !important; }
+  .de-page .v-application--wrap { min-height: auto !important; }
+  .de-page .de-workspace { width: 100%; padding: 0 20px 28px; margin: 0 auto; }
+  .de-page .de-page-heading { padding: 20px 20px 12px; }
+  .de-page .de-page-heading .srf-display-1 { display: inline-block; color: #232323; }
+  .de-page .de-page-heading p { margin: 5px 0 0; font-size: 13px; color: #737373; }
+
+  .de-page .de-utc-tag { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5fa; border-radius: 6px; font-weight: 750; padding: 3px 9px; letter-spacing: .06em; font-size: 9px; }
+
+  .de-page .de-section { border: 1px solid #e5e5e5; border-radius: 11px; background: #fff; margin-bottom: 17px; box-shadow: 0 2px 8px rgba(0,0,0,.025); overflow: hidden; }
+  .de-page .de-section-head { display: flex; align-items: center; gap: 13px; padding: 17px 20px; border-bottom: 1px solid #eee; min-height: 74px; }
+  .de-page .de-section-step { width: 35px; height: 35px; flex: none; display: flex; align-items: center; justify-content: center; background: #f2f2f2; border: 1px solid #e7e7e7; color: #555; border-radius: 9px; font-size: 12px; font-weight: 750; letter-spacing: .025em; }
+  .de-page .de-section-title { flex: 1; min-width: 0; }
+  .de-page .de-section-title h2 { color: #242424; margin: 0; font-size: 16px; line-height: 1.4; font-weight: 700; }
+  .de-page .de-section-title p { margin: 3px 0 0; color: #777; font-size: 12px; line-height: 1.5; }
+  .de-page .de-section-symbol { color: #9a9a9a; font-size: 23px; }
+  .de-page .de-section-body { padding: 19px 21px 17px; }
+  .de-page .de-small-label { color: #777; text-transform: uppercase; letter-spacing: .065em; font-weight: 700; font-size: 10px; margin-bottom: 8px; }
+  .de-page .de-subsection-divider { border-top: 1px solid #eee; margin: 10px 0 17px; }
+  .de-page .de-section-body .v-input { font-size: 13px; }
+  .de-page .de-section-body .v-text-field__details { min-height: 18px; }
+  .de-page .de-section-body .v-label { color: #626262; }
+  .de-page .de-section-body .v-input--switch { margin-top: 0; padding-top: 4px; }
+  .de-page .de-section-body .v-input--switch .v-label { font-size: 13px; }
+
+  /* Station type and station status share the Maintenance Report segmented control. */
+  .de-page .de-mode-field { display: inline-flex; flex-direction: column; gap: 8px; }
+  .de-page .de-mode-label { color: #485564; font-size: 12px; font-weight: 600; }
+  .de-page .de-mode-switch { display: inline-flex; align-items: center; gap: 0; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .de-page .de-mode-switch button { appearance: none; padding: 7px 17px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: #687585; cursor: pointer; transition: background .12s, color .12s; }
+  .de-page .de-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .de-page .de-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
+  .de-page .de-mode-switch button:disabled { cursor: not-allowed; opacity: .78; }
+  .de-page .de-section-body .v-chip { background-color: #f3f3f3; color: #444; font-size: 12px; }
+  .de-page .de-select-all { margin-top: 3px; width: 100%; min-height: 40px; letter-spacing: 0; text-transform: none; }
+  .de-page .de-filter-row { margin-bottom: 0 !important; }
+  .de-page .de-station-row { padding-top: 2px !important; }
+  .de-page .de-fields-row { padding-top: 0 !important; }
+
+  .de-page .de-actions-panel { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; padding: 21px; border: 1px solid #dfdfdf; border-radius: 11px; background: #fff; margin: 2px 0 18px; }
+  .de-page .de-actions-intro { flex: 1 1 260px; }
+  .de-page .de-actions-intro h2 { font-size: 16px; font-weight: 700; margin: 0 0 3px; color: #222; }
+  .de-page .de-actions-intro p { color: #777; font-size: 12px; margin: 0; }
+  .de-page .de-actions-row { flex: 0 1 auto; margin: 0 !important; padding: 0 !important; gap: 5px; }
+  .de-page .de-actions-row .v-btn { text-transform: none; font-size: 12px; font-weight: 650; letter-spacing: 0; border-radius: 7px; min-height: 39px; box-shadow: none; }
+  .de-page .de-actions-row .material-icons { font-size: 18px; }
+  .de-page .de-excel-btn { background: #198754 !important; border-color: #198754 !important; }
+  .de-page .de-precision-note { width: 100%; display: flex; align-items: flex-start; gap: 9px; color: #7c6638; border-top: 1px solid #efefef; padding-top: 13px; margin-top: 1px; font-size: 12px; }
+  .de-page .de-precision-note i { font-size: 17px; color: #b68c31; flex: none; }
+  .de-page .de-request-error { margin: 8px 0 20px; }
+
+  .de-page .de-results-symbol { background: #eaf7ee; border-color: #d3ebda; color: #237a46; }
+  .de-page .de-results-symbol i { font-size: 19px; }
+  .de-page .de-history-counts { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .de-page .de-count { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #525252; background: #f5f5f5; border: 1px solid #e8e8e8; border-radius: 20px; padding: 5px 10px; }
+  .de-page .de-count strong { color: #282828; }
+  .de-page .de-count-green { color: #31744c; background: #f1faf4; border-color: #dcefe2; }
+  .de-page .de-count-green strong { color: #24653b; }
+  .de-page .de-results-body { padding: 13px 19px 19px; min-width: 0; }
+  .de-page .de-history-tabs { margin-bottom: 16px !important; }
+  .de-page .de-history-tabs .v-tab { font-size: 12px; font-weight: 650; letter-spacing: 0; text-transform: none; }
+  .de-page .de-results-body .v-data-table { width: 100%; }
+  .de-page .de-results-body .v-data-table.elevation-1 { box-shadow: none !important; border: 1px solid #e7e7e7; border-radius: 8px; overflow: hidden; }
+  .de-page .de-results-body .v-data-table th { background: #fafafa; font-size: 11px; color: #666; font-weight: 750; }
+  .de-page .de-results-body .v-data-table td { font-size: 12px; color: #343434; }
+  .de-page .de-results-body .v-data-table .v-icon { color: #646464; }
+  .de-page .de-results-body .v-data-table .v-icon:hover { color: #2373b9; }
+  .de-page .de-empty-history { text-align: center; padding: 39px 20px 43px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .de-page .de-empty-history > i { font-size: 34px; color: #b4b4b4; }
+  .de-page .de-empty-history strong { font-size: 13px; color: #4a4a4a; }
+  .de-page .de-empty-history p { color: #888; font-size: 12px; margin: 0; }
+
+  @media (max-width: 760px) {
+    .de-page .de-workspace { padding: 0 11px 20px; }
+    .de-page .de-page-heading { padding: 14px 11px 10px; }
+    .de-page .de-section-head { padding: 14px; gap: 10px; }
+    .de-page .de-section-body { padding: 15px 13px; }
+    .de-page .de-section-symbol { display: none; }
+    .de-page .de-actions-panel { padding: 16px; }
+    .de-page .de-history-counts { display: none; }
+    .de-page .de-utc-tag { display: none; }
+  }
+</style>
+
+
+<style>
+  /* Refinements aligned with the modern SURFACE Monitoring/System Management pages. */
+  .de-page .de-page-heading { padding-bottom: 17px; }
+  .de-page .de-section { border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.022); }
+  .de-page .de-section-head { padding: 14px 19px; min-height: 68px; }
+  .de-page .de-section-step { background: #f6f7f8; border-color: #edf0f1; color: #555; }
+  .de-page .de-section-step .v-icon { color: #52616b; }
+  .de-page .de-section-body { padding-top: 17px; padding-bottom: 12px; }
+  .de-page .de-section-symbol { opacity: .65; }
+  /* Restrained SURFACE accents: white cards, color only on icons and controls. */
+  .de-page .de-section--stations .de-section-step { background:#eaf2ff; border-color:#d8e7fc; }
+  .de-page .de-section--stations .de-section-step .v-icon { color:#1976d2; }
+  .de-page .de-section--data .de-section-step { background:#e9f7f5; border-color:#cee9e4; }
+  .de-page .de-section--data .de-section-step .v-icon { color:#168479; }
+  .de-page .de-section--period .de-section-step { background:#fff5e7; border-color:#f2e3c8; }
+  .de-page .de-section--period .de-section-step .v-icon { color:#ae792e; }
+  .de-page .de-section--options .de-section-step { background:#f3edfb; border-color:#e8ddf8; }
+  .de-page .de-section--options .de-section-step .v-icon { color:#8055ad; }
+  .de-page .de-results-section .de-section-step { background:#eaf7ef; border-color:#d3ebdc; }
+  .de-page .de-results-section .de-section-step i { color:#2c824f; }
+  .de-page .de-actions-panel { }
+  .de-page .de-history-tabs .v-tab--active { color:#1976d2!important; }
+  .de-page .de-selection-bar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+  .de-page .de-selection-count { font-size:12px; color:#235d99; background:#f2f7fd; border:1px solid #e0ebfa; border-radius:20px; padding:4px 10px; }
+  .de-page .de-time-choice { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px; margin: 0 0 13px; }
+  .de-page .de-time-choice p { margin:0; font-size:12px; color:#6e7379; flex:1 1 260px; }
+  .de-page .de-period-hint { display:flex; align-items:center; gap:7px; font-size:12px; color:#70757a; margin:2px 0 0; }
+  .de-page .de-period-hint .v-icon { color:#868b90; }
+  .de-page .de-single-xlsx-note { display:flex; align-items:center; gap:7px; flex-basis:100%; color:#70757a; font-size:12px; margin:0; }
+  .de-page .de-single-xlsx-note .v-icon { color:#868b90; }
+  .de-page .de-export-readiness { display:inline-flex; align-items:center; gap:6px; margin-top:10px; padding:6px 10px; border-radius:7px; background:#f5f6f6; color:#58636c; font-size:12px; }
+  .de-page .de-export-readiness .v-icon { color:inherit; }
+  .de-page .de-export-readiness.ready { background:#eff7f1; color:#28764a; }
+  .de-page .de-actions-panel { background:#fcfcfc; padding:19px 21px; }
+  .de-page .de-actions-intro p { max-width:580px; line-height:1.5; }
+  .de-page .de-precision-note { color:#737373; }
+  .de-page .de-precision-note i { color:#737373; }
+  .de-page .de-results-body .v-data-table td { vertical-align:middle; }
+  .de-page .de-status-pill { text-transform:none; font-weight:650; font-size:11px; }
+  .de-page .de-status-ready { background:#eaf6ed !important; color:#277344 !important; }
+  .de-page .de-status-error { background:#fff0ee !important; color:#a93d37 !important; }
+  .de-page .de-status-working { background:#fff6e7 !important; color:#896021 !important; }
+  .de-page .de-status-pill .v-icon { color:inherit !important; }
+  .de-page .de-history-tabs .v-tabs-bar { background:transparent; }
+  @media(max-width:760px){
+    .de-page .de-selection-bar { align-items:flex-start; }
+    .de-page .de-actions-row { width:100%; }
+    .de-page .de-actions-row .col { flex:1 1 auto; }
+  }
+</style>
+
+
+<style>
+  /* Export History tables deliberately share the visual language of the finished
+     Manual Import History table. Scope all rules so form controls stay untouched. */
+  /* Match the at-a-glance overview above Import History. */
+  .de-page .de-history-status-overview {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    border-bottom: 1px solid #edf0f2;
+    padding: 7px 0 15px;
+    margin-bottom: 14px;
+  }
+  .de-page .de-history-summary-context {
+    color: #7a8794;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .025em;
+  }
+  .de-page .de-history-summary-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #5f6b77;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* The frame, not the table, draws the top and rounded outer borders.
+     This avoids the clipped top edge caused by the old negative-margin rows. */
+  .de-page .de-history-table-frame {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid #dbe3eb;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #fff;
+    position: relative;
+  }
+  .de-page .de-history-table-frame .de-history-table.v-data-table {
+    width: 100%;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #354152;
+  }
+  .de-page .de-history-table .v-data-table__wrapper { overflow-x: auto; }
+  .de-page .de-results-body .de-history-table th {
+    white-space: nowrap;
+    padding: 11px 13px !important;
+    background: #f6f8fa !important;
+    color: #52606c !important;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+  }
+  .de-page .de-results-body .de-history-table td {
+    padding: 10px 13px !important;
+    color: #3d4754;
+    font-size: 12px;
+    vertical-align: middle;
+  }
+  .de-page .de-history-table tbody tr:not(.v-data-table__expanded__content):nth-child(even) { background: #fbfcfd; }
+  .de-page .de-history-table tbody tr:not(.v-data-table__expanded__content):hover { background: #f4f7fa; }
+  .de-page .de-history-station { display: inline-flex; align-items: center; gap: 8px; min-width: 130px; font-weight: 600; }
+  .de-page .de-history-station span { overflow-wrap: anywhere; }
+  .de-page .de-history-station .v-icon { color: #6d7d8f !important; }
+
+  /* Match the soft chevron from Import History, including keyboard focus. */
+  .de-page .de-history-expand-btn.v-btn { color: #7a8794 !important; box-shadow: none !important; border-radius: 7px; }
+  .de-page .de-history-expand-btn.v-btn::before { opacity: 0 !important; }
+  .de-page .de-history-expand-btn.v-btn .v-icon { color: #7a8794 !important; }
+  .de-page .de-history-expand-btn.v-btn:hover { background: #f1f5f9 !important; }
+  .de-page .de-history-expand-btn.v-btn:focus:not(:focus-visible) { outline: none; }
+  .de-page .de-history-expand-btn.v-btn:focus-visible { outline: 2px solid #acc8e9; outline-offset: 1px; background: #f5f9ff !important; }
+  .de-page .de-history-chevron { transition: transform .16s ease; }
+  .de-page .de-history-chevron--open { transform: rotate(180deg); }
+
+  /* Identical success/error/processing/pending status badge palette. */
+  /* Explicitly override SURFACE's generic v-chip colors inside the section body. */
+  .de-page .de-results-body .de-history-table .de-history-status.v-chip {
+    height: 25px;
+    font-size: 11px;
+    font-weight: 650;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    letter-spacing: 0;
+  }
+  .de-page .de-results-body .de-history-table .de-history-status--success.v-chip {
+    background-color: #eaf7ee !important; color: #1d7944 !important; border-color: #d1edd9 !important;
+  }
+  .de-page .de-results-body .de-history-table .de-history-status--error.v-chip {
+    background-color: #fff0f0 !important; color: #b63a3a !important; border-color: #f4d3d3 !important;
+  }
+  .de-page .de-results-body .de-history-table .de-history-status--processing.v-chip {
+    background-color: #eaf2ff !important; color: #1f60a7 !important; border-color: #d4e4fb !important;
+  }
+  .de-page .de-results-body .de-history-table .de-history-status--pending.v-chip {
+    background-color: #fff6e5 !important; color: #956a21 !important; border-color: #f1e2bd !important;
+  }
+  .de-page .de-results-body .de-history-table .de-history-status .v-icon {
+    color: inherit !important;
+  }
+  .de-page .de-history-table .v-btn--icon { box-shadow: none !important; }
+
+  /* Import History's grouped expanded details and variable/station tags. */
+  .de-page .de-results-body .de-history-table td.de-history-expanded-cell { background: #fbfcfd; padding: 0 !important; }
+  .de-page .de-history-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
+    padding: 19px 23px;
+  }
+  .de-page .de-history-detail-group { min-width: 0; }
+  .de-page .de-history-detail-group h3 { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; margin: 0 0 11px; color: #354252; }
+  .de-page .de-history-detail-group h3 .v-icon { color: #697783; }
+  .de-page .de-history-detail-line { margin-top: 7px; font-size: 12px; line-height: 1.5; color: #596574; overflow-wrap: anywhere; }
+  .de-page .de-history-detail-line strong { color: #455360; font-weight: 650; }
+  .de-page .de-history-detail-full { grid-column: 1 / -1; }
+  .de-page .de-history-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .de-page .de-history-tag { padding: 4px 8px; border-radius: 5px; border: 1px solid #dfe5eb; background: #fff; font-size: 11.5px; color: #526171; }
+  .de-page .de-history-muted { color: #87919b; }
+
+  @media (max-width: 700px) {
+    .de-page .de-history-detail-grid { grid-template-columns: 1fr; padding: 13px 12px; }
+    .de-page .de-history-detail-full { grid-column: auto; }
   }
 </style>
 

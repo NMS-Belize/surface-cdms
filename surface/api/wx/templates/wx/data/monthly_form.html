@@ -1,194 +1,213 @@
 {% extends "base.html" %} {% block content %} {% load static %} {% load material_form %} {% load wx_filters%}
 
-<div class="srf-container">
-    <!-- Heading -->
-    <div class="srf-flex flex-row align-items-center justify-content-between srf-padding">
-        <span class="srf-display-1 text-uppercase">Data Capture</span><br /><br />
-        <span class="srf-display-2 text-uppercase">Monthly Capture</span>
-    </div>
+<div class="srf-container mc-page">
+    <div id="app" v-cloak>
+        <v-app class="mc-app">
+            <main class="mc-shell">
 
-    <div class="srf-flex justify-content-between srf-padding" id="app" v-cloak>
-        <v-app>
-            <!-- Notifying user that the data displayed and all dates shown are in THE STATIONS LOCAL TIME -->
-            <div style="width: 50%;" class="mb-5">
-                <v-alert
-                    type="info"
-                    dense
-                    outlined
-                    text
-                    color="purple"
-                >
-                    Note: All dates and times shown are in the selected <b>station's local time.</b>
-                </v-alert>
-            </div>
+                <!-- Page heading, consistent with SURFACE Data Inventory. -->
+                <header class="mc-heading">
+                    <div class="mc-eyebrow">Data Capture</div>
+                    <span class="srf-display-1 text-uppercase">Daily Capture</span>
+                    <p>View, enter, and maintain daily observations from manual weather stations.</p>
+                </header>
 
-            <!-- station and date picker -->
-            <form enctype="multipart/form-data" method="POST" class="mb-10">
-                {% csrf_token %}
-                <div class="fieldWrapper">
-                    <v-row>
-                        <!-- station selector -->
-                        <v-flex sm1 md3  lg3 class="d-flex justify-between mr-5">
-                            <v-autocomplete
-                                label="Manual Station"
-                                :items="stationList"
-                                item-value="id"
-                                item-text="name"
-                                v-model="requestData.stationId"
-                                :disabled="draft"
-                                required
-                                hint="*Required"
-                                persistent-hint
-                            >
-                            </v-autocomplete> 
-                        </v-flex>    
+                <!-- Station and reporting month selection. -->
+                <section class="mc-query-panel" aria-label="Daily capture search options">
+                    <div class="mc-query-heading">
+                        <h2>Load Daily observations</h2>
+                        <p>Choose an active manual, non-synoptic station. Use SYNOP Capture for synoptic stations.</p>
+                    </div>
 
-                        <!-- date picker -->
-                        <v-flex sm1 md3 lg3 class="d-flex justify-between">                
-                            <v-menu
-                                :close-on-content-click="false"
-                                :disabled="draft"
-                                v-model="datepicker_menu"
-                                :nudge-right="40"
-                                transition="scale-transition"
-                                offset-y
-                                class="max-50"
-                            >
-                                <template v-slot:activator="{ on }">
-                                    <v-text-field
-                                        :disabled="draft"
-                                        v-model="requestData.date"
-                                        label="Date"
-                                        prepend-icon="event"
-                                        v-on="on"
-                                        required
-                                        hint="*Required"
-                                        persistent-hint
-                                        :rules="textFieldsRules"
-                                    >
-                                    </v-text-field>
-                                </template>
+                    <form enctype="multipart/form-data" method="POST">
+                        {% csrf_token %}
+                        <div class="mc-query-fields">
+                            <div class="mc-station-field">
+                                <v-autocomplete
+                                    label="Manual station"
+                                    dense
+                                    outlined
+                                    :items="stationList"
+                                    item-value="id"
+                                    item-text="name"
+                                    v-model="requestData.stationId"
+                                    :disabled="draft || loading"
+                                    required
+                                    hint="*Required"
+                                    persistent-hint
+                                ></v-autocomplete>
+                            </div>
 
-                                <v-date-picker
-                                    name="date"
-                                    v-model="requestData.date"
-                                    @input="datepicker_menu = false"
-                                    :allowed-dates="allowedDates"
-                                    type="month"
+                            <div class="mc-month-field">
+                                <v-menu
+                                    :close-on-content-click="false"
+                                    :disabled="draft || loading"
+                                    v-model="datepicker_menu"
+                                    :nudge-right="40"
+                                    transition="scale-transition"
+                                    offset-y
                                 >
-                                </v-date-picker>
-                            </v-menu>
-                        </v-flex>
-                    </v-row>
+                                    <template v-slot:activator="{ on }">
+                                        <v-text-field
+                                            dense
+                                            outlined
+                                            :disabled="draft || loading"
+                                            v-model="requestData.date" readonly
+                                            label="Reporting month"
+                                            prepend-inner-icon="mdi-calendar-month-outline"
+                                            v-on="on"
+                                            required
+                                            hint="*Required"
+                                            persistent-hint
+                                            :rules="textFieldsRules"
+                                        ></v-text-field>
+                                    </template>
+                                    <v-date-picker
+                                        name="date"
+                                        v-model="requestData.date"
+                                        @input="datepicker_menu = false"
+                                        :allowed-dates="allowedDates"
+                                        type="month"
+                                    ></v-date-picker>
+                                </v-menu>
+                            </div>
 
-                    <v-row class="mt-5">
-                        <v-btn class="ml-2" :disabled="draft" outlined @click="fetchData()" class="btn-outline-default" color="blue"> Load </v-btn>
-                        <v-btn class="ml-2" :disabled="!draft" outlined @click="fetchData()" class="btn-outline-default" color="red"> Cancel </v-btn>
-                    </v-row>
+                            <div class="mc-load-actions">
+                                <v-btn
+                                    color="primary"
+                                    depressed
+                                    height="40"
+                                    class="mc-action-btn"
+                                    :disabled="draft || loading"
+                                    :loading="loading"
+                                    @click="fetchData()"
+                                >
+                                    <v-icon left small>mdi-table-arrow-down</v-icon>
+                                    Load observations
+                                </v-btn>
+                                <v-btn
+                                    v-if="draft"
+                                    outlined
+                                    color="error"
+                                    height="40"
+                                    class="mc-action-btn"
+                                    :disabled="loading"
+                                    @click="fetchData()"
+                                >
+                                    <v-icon left small>mdi-close</v-icon>
+                                    Discard changes
+                                </v-btn>
+                            </div>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Information and draft-state guidance. -->
+                <div class="mc-caption">
+                    <v-icon color="primary" size="16">mdi-information-outline</v-icon>
+                    <span>All dates and observations are displayed in the selected station's local time.</span>
                 </div>
-            </form>
+                <div v-if="draft" class="mc-draft-note">
+                    <v-icon color="warning" size="17">mdi-alert-circle-outline</v-icon>
+                    <span>There are unsaved changes. Save your updates or discard them before changing the station or month.</span>
+                </div>
 
-            <!-- The buttons -->
-            <div class="mt-5">
-                <!-- save button -->
-                {% if request|has_any_feature_permission:"monthly-form:write" %}
-                <v-btn 
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    :disabled="!(draft && valid)" 
-                    outlined @click="updateData()" 
-                    class="btn-outline-default" 
-                    color="green"
-                    style="margin-bottom: 10px;"
-                > 
-                    Save 
-                    <v-icon right dark>save</v-icon>
-                </v-btn>
-                {% endif %}
+                <!-- Actions remain connected to the existing AG Grid methods. -->
+                <div v-show="!hideTable" class="mc-table-toolbar">
+                    <div class="mc-toolbar-primary">
+                        {% if request|has_any_feature_permission:"monthly-form:write" %}
+                        <v-btn
+                            color="success"
+                            depressed
+                            class="mc-action-btn"
+                            :disabled="!(draft && valid) || loading"
+                            @click="updateData()"
+                        >
+                            <v-icon left small>mdi-content-save-outline</v-icon>
+                            Save changes
+                        </v-btn>
+                        {% endif %}
 
-                <!-- delete rows btn -->
-                {% if request|has_any_feature_permission:"monthly-form:delete" %}
-                <v-btn
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    :disabled="!hasSelection || loading"
-                    outlined 
-                    @click="deleteSelectedRows" 
-                    class="btn-outline-default"
-                    color="red"
-                    style="margin-bottom: 10px;"
-                >
-                    Delete Selected
-                    <v-icon right dark>mdi-delete</v-icon>
-                </v-btn>
-                {% endif %}
-
-                <!-- theme switch button -->
-                <v-btn
-                    v-show="!hideTable"
-                    class="ml-2"
-                    outlined
-                    @click="toggleTheme"
-                    color="purple"
-                    style="margin-bottom: 10px;"
-                >
-                    Table Style
-                    <v-icon right dark>sync</v-icon>
-                </v-btn>
-
-                <!-- export csv button -->
-                {% if request|has_any_feature_permission:"monthly-form:write" %}
-                <v-btn 
-                    v-show="!hideTable"
-                    class="ml-2" 
-                    outlined 
-                    @click="exportToCSV()"
-                    class="btn-outline-default" 
-                    color="black"
-                    style="margin-bottom: 10px;"
-                > 
-                    Export CSV
-
-                    <v-icon
-                        right
-                        dark
-                    >
-                        mdi-download
-                    </v-icon>
-                </v-btn>
-                {% endif %}
-
-            </div>
-
-            <!-- deletion confirmation dialog -->
-            <v-dialog
-                v-model="confirmDeleteDialog"
-                max-width="400"
-            >
-                <v-card>
-                    <v-card-title class="headline"> Confirm Deletion </v-card-title>
-                    
-                    <v-card-text>
-                        Are you sure you want to delete data?
-                        <!-- <strong>[[ pendingDeleteDays.join(', ') ]]</strong>? -->
-                    </v-card-text>
-
-                    <v-card-actions>
-                        <v-spacer></v-spacer>
-
-                        <v-btn text color="grey" @click="confirmDeleteDialog = false">
-                            Cancel
+                        {% if request|has_any_feature_permission:"monthly-form:delete" %}
+                        <v-btn
+                            outlined
+                            color="error"
+                            class="mc-action-btn"
+                            :disabled="!hasSelection || loading || draft"
+                            @click="deleteSelectedRows"
+                        >
+                            <v-icon left small>mdi-delete-outline</v-icon>
+                            Delete selected
+                            <span v-if="selectedCount" class="ml-1">([[ selectedCount ]])</span>
+                        </v-btn>
+                        {% endif %}
+                    </div>
+                    <div class="mc-toolbar-secondary">
+                        <v-btn
+                            outlined
+                            color="purple"
+                            class="mc-action-btn"
+                            @click="toggleTheme"
+                        >
+                            <v-icon left small>mdi-palette-outline</v-icon>
+                            Table style
                         </v-btn>
 
-                        <v-btn text color="red" @click="confirmDelete">
-                            Delete
+                        {% if request|has_any_feature_permission:"monthly-form:write" %}
+                        <v-btn
+                            outlined
+                            color="primary"
+                            class="mc-action-btn"
+                            @click="exportToCSV()"
+                        >
+                            <v-icon left small>mdi-download</v-icon>
+                            Export CSV
                         </v-btn>
-                    </v-card-actions>
-                </v-card>
-            </v-dialog>
+                        {% endif %}
+                    </div>
+                </div>
 
+                <div v-if="!hideTable && protectedCount" class="mc-lock-note" role="status">
+                    <v-icon small color="#6A1B9A">mdi-lock</v-icon>
+                    <span><strong>[[ protectedCount ]] [[ protectedCount === 1 ? 'cell' : 'cells' ]] locked by climatologist validation.</strong>
+                        Locked readings cannot be changed or cleared. Days containing them cannot be deleted.
+                        A validated reading at another time on the same day also locks its cell.</span>
+                </div>
+                <div v-if="captureNotice" role="alert" class="mc-draft-note">
+                    <v-icon color="warning" size="17">mdi-alert-circle-outline</v-icon>
+                    <span>[[ captureNotice ]]</span>
+                </div>
 
-            <!-- Monthly table grid container -->
+                <!-- A whole-day deletion is checked again in the database. -->
+                <v-dialog v-model="confirmDeleteDialog" max-width="440">
+                    <v-card>
+                        <v-card-title class="mc-dialog-title">
+                            Delete selected observations?
+                        </v-card-title>
+                        <v-divider></v-divider>
+                        <v-card-text class="pt-5">
+                            You are about to delete the Daily capture data for
+                            <strong>[[ pendingDeleteDays.length ]] selected day(s)</strong>.
+                            If a selected day has been validated since you loaded the form, no days will be deleted. This action cannot be undone.
+                        </v-card-text>
+                        <v-card-actions class="px-5 pb-4">
+                            <v-spacer></v-spacer>
+                            <v-btn color="info" class="mc-action-btn"
+                                   @click="confirmDeleteDialog = false">Cancel</v-btn>
+                            <v-btn depressed color="error" class="mc-action-btn"
+                                   @click="confirmDelete">Delete</v-btn>
+                        </v-card-actions>
+                    </v-card>
+                </v-dialog>
+
+                <!-- Before loading, explain what belongs in this workspace. -->
+                <div v-if="hideTable" class="mc-empty-state">
+                    <v-icon size="36" color="blue-grey lighten-2">mdi-table-large</v-icon>
+                    <h3>No Daily capture sheet loaded</h3>
+                    <p>Choose a manual station and reporting month, then load its observations.</p>
+                </div>
+
+            <!-- Daily table grid container -->
             <!-- Non Sticky header -->
             <ag-grid-vue
                 v-show="!hideTable"
@@ -220,6 +239,7 @@
             >
             </ag-grid-vue> -->
 
+            </main>
         </v-app>
 
 
@@ -273,6 +293,24 @@
     .ag-header-group-cell-with-group {padding: 3px !important;}
     .ag-header-group-cell {padding: 3px !important;}
 
+    .mc-lock-note {
+        display:flex; align-items:center; gap:8px; padding:9px 12px;
+        margin:8px 0; color:#542077; background:#F7F1FC; font-size:13px;
+        border-left:3px solid #8E44B5; border-radius:4px;
+    }
+    .mc-page .ag-cell.mc-protected {
+        background-color:#F0E5FA !important; color:#49186A !important;
+        cursor:not-allowed; padding-left:18px !important;
+    }
+    .mc-page .ag-cell.mc-protected::before {
+        content:""; position:absolute; left:3px; top:50%; transform:translateY(-50%);
+        width:12px; height:14px;
+        background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 18'%3E%3Cpath d='M4 8V6a4 4 0 0 1 8 0v2' fill='none' stroke='%236A1B9A' stroke-width='2'/%3E%3Crect x='1' y='7' width='14' height='10' rx='2' fill='%236A1B9A'/%3E%3C/svg%3E");
+    }
+    .mc-page .ag-cell.mc-locked-day { background-color:#F7F1FC !important; }
+    .mc-page .mc-day-icon { color:#6A1B9A; font-size:14px; }
+
+
 </style>
 
 <script>
@@ -302,6 +340,26 @@
 
         return String(parseInt(day));
     }
+    const canCapture = {% if request|has_any_feature_permission:"monthly-form:write" %}true{% else %}false{% endif %};
+    const canDeleteDay = {% if request|has_any_feature_permission:"monthly-form:delete" %}true{% else %}false{% endif %};
+    const protectedText = "Validated by a climatologist. This observation is read-only.";
+    const lockedDayText = "This day contains validated observations. Whole-day deletion and shared remarks are locked.";
+    const dayOf = row => Number(row.day);
+    const hasLocks = row => !!(row && row.__locked && Object.keys(row.__locked).length);
+    function protectedField(row, field) {
+        if (!row || !row.__locked) return false;
+        if (field === 'remarks' || field === 'observer') return hasLocks(row);
+        return row.__locked[String(field)] === true;
+    }
+    function lockReason(params) {
+        const field = params.colDef.field;
+        if (!hasLocks(params.data)) return '';
+        if (['remarks', 'observer'].includes(field) || params.colDef.colId === 'select') return lockedDayText;
+        if (params.data.__intraday && params.data.__intraday[String(field)]) {
+            return 'Locked by a validated non-daily reading for this variable on this local day. Only daily values are shown.';
+        }
+        return protectedField(params.data, field) ? protectedText : '';
+    }
 
     // AG Grid Contants
     // holds column definition
@@ -314,7 +372,11 @@
             width: 50,
             pinned: 'left',
             // show a checkbox in each row
-            checkboxSelection: params => params.node.rowPinned !== 'bottom',
+            checkboxSelection: p => canDeleteDay && !p.node.rowPinned && !hasLocks(p.data),
+            editable: false,
+            cellRenderer: p => hasLocks(p.data)
+                ? '<span class="mdi mdi-lock mc-day-icon" role="img" aria-label="Day protected from deletion"></span>'
+                : '',
             headerCheckboxSelection: false,
             lockPosition: true,
             sortable: false,
@@ -341,11 +403,12 @@
         
             {% if item.synoptic_code %}
                 {
-                    headerName: "{{item.name | safe}}",
+                    headerName: "{{item.name|escapejs}}",
+                    groupId: "monthly-group-{{ forloop.counter }}",
                     headerClass: "{{item.col_class | safe}}",
                     children: [
                         {
-                            headerName: "{{item.synoptic_code | safe}}", 
+                            headerName: "{{item.synoptic_code|escapejs}}",
                             wrapHeaderText: true, // Wrap Text
                             autoHeaderHeight: true, // Adjust Cell Height to Fit Wrapped Text
                             resizable: true,
@@ -356,7 +419,7 @@
                             {% if item.var_type == "code" %}
                                 cellEditor: 'agSelectCellEditor',
                                 cellEditorParams: {
-                                    values: {{ item.dropdown_codes | safe}},
+                                    values: [{% for code in item.dropdown_codes %}"{{ code|escapejs }}",{% endfor %}],
                                     valueListMaxHeight: 240,
                                 }
                             {% endif %}
@@ -384,7 +447,7 @@
 
                     // if no synoptic code is found use the following
                     {
-                        headerName: "{{item.name | safe}}",
+                        headerName: "{{item.name|escapejs}}",
                         wrapHeaderText: true, // Wrap Text
                         resizable: true,
                         headerClass: "{{item.col_class | safe}}",
@@ -395,7 +458,7 @@
                         {% if item.var_type == "code" %}
                             cellEditor: 'agSelectCellEditor',
                             cellEditorParams: {
-                                values: {{ item.dropdown_codes | safe}},
+                                values: [{% for code in item.dropdown_codes %}"{{ code|escapejs }}",{% endfor %}],
                                 valueListMaxHeight: 240,
                             }
                         {% endif %}
@@ -413,7 +476,7 @@
     // holds all station information (active & manual stations only)
     const stationArr = [
         {% for station in station_list %}
-            {id: {{station.id}}, name: "{{station.name | safe }} - {{station.code}}"},
+            {id: {{station.id}}, name: "{{station.name|escapejs}} - {{station.code|escapejs}}"},
         {% endfor %}
     ]; 
 
@@ -447,6 +510,7 @@
 
             // Build the actual text to display
             message() {
+                if (lockReason(this.params)) return lockReason(this.params);
                 const errs = this.params.data.__errors || {};
                 if (this.isError) {
                     return errs[this.params.colDef.colId];
@@ -489,11 +553,14 @@
                     activeTab: 0,
                     snackbar: { show: false, message: '', color: '' },
                     hideTable: true,
+                    protectedCount: 0,
+                    captureNotice: "{{ capture_station_notice|escapejs }}",
+                    loadVersion: 0,
                     colDefs: columnDefinitions,
                     stationList: stationArr, 
                     requestData: {
                         date: "{{date|safe}}",
-                        stationId: {{ station_id }},
+                        stationId: /^\d+$/.test("{{ station_id|escapejs }}") ? Number("{{ station_id|escapejs }}") : null,
                     },
                     draft: false,
                     valid: false,
@@ -530,6 +597,9 @@
                         // wire up the editing hook:
                         onCellEditingStopped: this.onCellEditingStopped,
                         rowSelection:"multiple",
+                        isRowSelectable: node => canDeleteDay && !node.rowPinned && !!node.data && !hasLocks(node.data),
+                        suppressRowClickSelection: true,
+                        stopEditingWhenCellsLoseFocus: true,
                         // tell us whenever selection changes
                         onSelectionChanged: this.onSelectionChanged,
 
@@ -574,11 +644,14 @@
                     },                
                     // default cell settings
                     defaultColDef: {
+                        cellDataType: false,
                         sortable: true,
                         filter: true,
                         resizable: false,
                         suppressSizeToFit: true, // Allows overflow
                         cellClassRules: {
+                            'mc-protected': p => protectedField(p.data, p.colDef.field),
+                            'mc-locked-day': p => p.colDef.colId === 'select' && hasLocks(p.data),
                             'invalid-cell': (params) => {
                             const errs = params.data.__errors || {};
                             return !!errs[params.colDef.colId];
@@ -590,6 +663,7 @@
 
                         // pick up error/info text
                         tooltipValueGetter: params => {
+                            if (lockReason(params)) return lockReason(params);
                             const errs = params.data.__errors || {};
 
                             if (errs[params.colDef.colId]) {
@@ -600,7 +674,16 @@
                         },
 
                         // only allow edits on non-pinned rows (non statistic rows):
-	                    editable: params => params.node.rowPinned !== 'bottom',
+                        editable: p => canCapture && !this.loading && !this.hideTable && !p.node.rowPinned &&
+                            !!p.data && !!p.colDef.field && !protectedField(p.data, p.colDef.field),
+                        valueSetter: p => {
+                            const field = p.colDef.field;
+                            if (!canCapture || this.hideTable || !field || ['day','observer'].includes(field) ||
+                                p.node.rowPinned || this.loading || protectedField(p.data, field) ||
+                                p.data[field] === p.newValue) return false;
+                            this.$set(p.data, field, p.newValue);
+                            return true;
+                        },
 
                         // tell AG-Grid to use custom component
                         tooltipComponent: 'custom-tooltip',
@@ -651,15 +734,6 @@
                     return `${rowIndex}-${colId}`;
                 },
  
-                // helper to build the days of the month
-                buildMonthlyGridData(daysInMonth) {
-                    this.daysInMonth = daysInMonth;
-
-                    this.gridData = Array.from({ length: daysInMonth }, (_, index) => ({
-                        day: index + 1
-                    }));
-                },
-
 
                 /**
                 * Called when a cell enters editing mode.
@@ -774,7 +848,7 @@
                                     });
                                 } 
                                 catch (_) {
-                                    isEditable = true; // fail-open
+                                    isEditable = false;
                                 }
                             }
 
@@ -865,8 +939,8 @@
                         : params.value.toString().trim();
 
                     // Only mark as draft if the value actually changed
-                    if (oldValue !== newValue) {
-                        this.updatedDays.add(params.node.rowIndex);
+                    if (params.valueChanged !== false && oldValue !== newValue && !protectedField(params.data, params.colDef.field)) {
+                        this.updatedDays.add(dayOf(params.data));
                         this.markAsDraft();
                     }
                 },
@@ -920,21 +994,8 @@
                 },
 
 
-                resetData(daysInMonth = 31) {
-                    this.buildMonthlyGridData(daysInMonth);
-
-                    this.rowData = this.gridData;
-
-                    if (this.gridApi) {
-                        this.gridApi.setGridOption('rowData', this.rowData);
-                        this.gridApi.setGridOption('pinnedBottomRowData', []);
-                    }
-                },
-
-
-                // load the data onto the table
                 loadGridData() {
-                    this.rowData = this.gridData;
+                    this.rowData = this.gridData.map(row => ({...row}));
 
                     if (this.gridApi) {
                         this.gridApi.setGridOption('rowData', this.rowData);
@@ -952,93 +1013,87 @@
 
 
                 // load the data unto the table
-                fetchData() {
-                    this.loading = true;
-
-                    const { stationId, date } = this.requestData;
-
-                    if (stationId === null || !date) {
+                async fetchData() {
+                    const version = ++this.loadVersion;
+                    const snapshot = { ...this.requestData };
+                    const { stationId, date } = snapshot;
+                    if (stationId == null || !date) {
+                        this.hideTable = true;
                         this.loading = false;
-                        return;
+                        return false;
                     }
-
-                    const url = `/wx/data/capture/monthly/load/?station_id=${stationId}&date=${date}`;
-
-                    axios.get(url).then(response => {
-                        this.requestedData = Object.assign({}, this.requestData);
-
-                        const response_data = response.data[0];
-                        this.timezoneDetails.offsetMinutes = response.data[1];
-                        this.timezoneDetails.offsetStr = response.data[2];
-
-                        const daysInMonth = response.data[3];
-
-                        // Build the correct number of rows for the selected month
-                        this.resetData(daysInMonth);
-
-                        // Fill the monthly rows
-                        for (let i = 0; i < response_data.length; i++) {
-                            const day = parseInt(response_data[i][0]);
-                            const variableId = response_data[i][1];
-                            const measured = response_data[i][2];
-                            const remarks = response_data[i][3];
-                            const observer = response_data[i][4];
-
-                            const rowIndex = day - 1;
-
-                            if (rowIndex >= 0 && rowIndex < this.gridData.length) {
-                                this.gridData[rowIndex][variableId] = measured;
-
-                                // Same idea as Synop:
-                                // remarks and observer are row-level fields.
-                                if (remarks !== null && remarks !== undefined) {
-                                    this.gridData[rowIndex]['remarks'] = remarks;
-                                }
-
-                                if (observer !== null && observer !== undefined) {
-                                    this.gridData[rowIndex]['observer'] = observer;
-                                }
+                    this.loading = true;
+                    this.captureNotice = '';
+                    try {
+                        const { data } = await axios.get('/wx/data/capture/monthly/load/', {
+                            params: {station_id: stationId, date}
+                        });
+                        if (version !== this.loadVersion) return false;
+                        const [rows, offset, offsetText, daysInMonth, protection] = data;
+                        if (!protection || !Array.isArray(protection.validated)) {
+                            throw new Error('Missing validation status');
+                        }
+                        if (!Number.isInteger(daysInMonth) || daysInMonth < 28 || daysInMonth > 31) {
+                            throw new Error('Invalid month length');
+                        }
+                        const grid = Array.from({length:daysInMonth}, (_, i) => ({
+                            day:i+1, __locked:{}, __remarks:{}, __intraday:{}
+                        }));
+                        protection.validated.forEach(([day, id]) => {
+                            grid[day - 1].__locked[String(id)] = true;
+                        });
+                        (protection.intraday_only || []).forEach(([day, id]) => {
+                            grid[day - 1].__intraday[String(id)] = true;
+                        });
+                        // Shared fields on a mixed day display the protected record first.
+                        const metadata = new Map();
+                        for (const [localDay, id, value, remarks, observer] of rows) {
+                            const day = Number(localDay);
+                            const row = grid[day - 1];
+                            row[id] = value;
+                            row.__remarks[id] = remarks;
+                            const priority = (protectedField(row, id) && !row.__intraday[id] ? 0 : 1);
+                            const previous = metadata.get(day);
+                            if (!previous || priority < previous.priority ||
+                                (priority === previous.priority && Number(id) < previous.id)) {
+                                metadata.set(day, {priority, id:Number(id)});
+                                row.remarks = remarks;
+                                row.observer = observer;
                             }
                         }
-
-                        this.loadGridData();
-
-                        this.gridOptions.context.selectedStationData = this.requestData;
-
-                        if (this.gridApi) {
-                            this.gridApi.refreshCells({ force: true });
-                        }
-
+                        this.protectedCount = protection.validated.length;
+                        this.requestedData = snapshot;
+                        this.gridData = grid;
+                        this.timezoneDetails.offsetMinutes = offset;
+                        this.timezoneDetails.offsetStr = offsetText;
+                        this.daysInMonth = daysInMonth;
+                        this.gridOptions.context.selectedStationData = snapshot;
+                        this.updatedDays.clear();
+                        this.selectedCount = 0;
+                        this.gridApi.deselectAll();
                         this.hideTable = false;
+                        this.loadGridData();
+                        this.gridApi.refreshCells({force:true});
                         this.draft = false;
                         this.valid = false;
-                        this.updatedDays.clear();
-                        this.loading = false;
-
-                    }).catch(error => {
-                        console.error(error);
-
-                        if (this.gridApi) {
-                            this.gridApi.showNoRowsOverlay();
+                        axios.get('/api/range_threshold/').then(res => {
+                            if (version === this.loadVersion) this.columnRanges = res.data;
+                        }).catch(() => this.setSnackbar('Could not refresh QC thresholds.', true));
+                        return true;
+                    } catch (err) {
+                        if (version === this.loadVersion) {
+                            this.hideTable = true;
+                            this.captureNotice = err.response?.status === 422
+                                ? err.response.data.message
+                                : 'Could not load observations and validation status. Reload before editing.';
+                            this.draft = false;
+                            this.valid = false;
                         }
-
-                        this.snackbar = {
-                            show: true,
-                            message: 'Error fetching monthly table data',
-                            color: 'red'
-                        };
-
-                        this.draft = false;
-                        this.loading = false;
-                    });
-
-                    // Load global QC range thresholds
-                    axios.get(`/api/range_threshold/`).then(response => {
-                        this.columnRanges = response.data;
-                    });
-
+                        return false;
+                    } finally {
+                        if (version === this.loadVersion) this.loading = false;
+                    }
                 },
-
 
                 // validation for each cell
                 validateCell(params) {
@@ -1055,7 +1110,7 @@
                         const num = Number(val);
 
                         // is numeric check
-                        if(isNaN(num)) {
+                        if(!Number.isFinite(num)) {
                             return 'Must be a number';
                         }
 
@@ -1101,8 +1156,8 @@
                         }
                     }
 
-                    // Future-date check for monthly rows
-                    const selectedMonth = this.requestData.date; // YYYY-MM
+                    // Future-date check for Daily rows
+                    const selectedMonth = this.requestedData.date; // YYYY-MM
                     const day = data.day;
 
                     const rowMoment = moment(
@@ -1124,7 +1179,9 @@
                 // hide / show errors based on cell validataion
                 onCellValueChanged(params) {
                     // Record that this day row was changed
-                    this.updatedDays.add(params.node.rowIndex);
+                    if (!canCapture || protectedField(params.data, params.colDef.field)) return;
+                    // The displayed row index changes when an operator sorts the grid.
+                    this.updatedDays.add(dayOf(params.data));
 
                     const { colDef, newValue, data } = params;
 
@@ -1191,7 +1248,7 @@
                                 raw !== undefined &&
                                 raw !== null &&
                                 raw !== '' &&
-                                raw !== -99.9
+                                Number(raw) !== -99.9
                             )
                             .map(Number)                    // now safe to coerce
                             .filter(v => Number.isFinite(v));
@@ -1244,230 +1301,207 @@
 
                 // save the form
                 async updateData() {
-                    if (!this.valid) return;
+                    if (!canCapture || this.loading || this.hideTable) return;
+                    this.gridApi.stopEditing();
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    if (this.loading || this.hideTable || !this.valid || !this.draft) return;
+                    const {stationId, date} = this.requestedData;
+                    const params = {station_id:stationId, date};
+                    const table = {};
+                    const clears = {};
+                    const expected = [];
+                    const observer = "{{ request.user.username|escapejs }} - {{ request.user.first_name|escapejs }} {{ request.user.last_name|escapejs }}";
+
+                    for (const day of this.updatedDays) {
+                        const row = this.rowData[day - 1];
+                        const before = this.gridData[day - 1];
+                        const values = {};
+                        const removed = [];
+                        for (const id of new Set(this.variableIds)) {
+                            if (protectedField(row, id)) continue;
+                            const raw = row[id];
+                            const numeric = this.colIdsNumType.includes(id);
+                            const blank = raw == null || raw === '';
+                            // On a mixed day only send fields actually edited.
+                            const sharedNoteChanged = !hasLocks(row) && before.remarks !== row.remarks;
+                            if (raw === before[id] && (!sharedNoteChanged || blank)) continue;
+                            if (blank && numeric) {
+                                if (Object.prototype.hasOwnProperty.call(before, id)) {
+                                    removed.push(id);
+                                    expected.push({day,id,clear:true});
+                                }
+                                continue;
+                            }
+                            values[id] = blank ? '/' : (numeric ? Number(raw) : raw);
+                            expected.push({day,id,numeric,value:values[id]});
+                        }
+                        if (removed.length) clears[day] = removed;
+                        if (Object.keys(values).length) {
+                            table[day] = {...values, day, remarks:row.remarks, observer};
+                            if (hasLocks(row) || before.remarks === row.remarks) {
+                                // Do not copy a protected reading's note to a different variable.
+                                table[day].remarks = null;
+                                table[day].remarks_by_variable = {};
+                                for (const id of Object.keys(values)) {
+                                    table[day].remarks_by_variable[id] = before.__remarks[id] ?? null;
+                                }
+                            }
+                        }
+                    }
+                    if (!expected.length) {
+                        this.setSnackbar('No changed readings to save. Remarks require an observation.', true);
+                        return;
+                    }
 
                     this.loading = true;
-
-                    const formattedData = {};
-                    const formattedEmptyCols = {};
-
-                    this.updatedDays.forEach(rowIndex => {
-                        const original = this.rowData[rowIndex];
-                        const cleanRow = {};
-                        const emptyCols = [];
-
-                        this.variableIds.forEach(colId => {
-                            const isNumeric = this.colIdsNumType.includes(colId);
-                            const rawVal = original[colId];
-
-                            if (rawVal == null || rawVal === "") {
-                                if (!isNumeric) {
-                                    cleanRow[colId] = "/";
-                                } else {
-                                    emptyCols.push(colId);
-                                }
-                            } else {
-                                let val = rawVal;
-
-                                if (isNumeric && typeof val === "string") {
-                                    const n = Number(val);
-                                    val = Number.isFinite(n) ? n : this.MISSING_VALUE;
-                                }
-
-                                cleanRow[colId] = val;
-                            }
-                        });
-
-                        // Important for monthly save
-                        cleanRow.day = original.day;
-
-                        cleanRow.remarks = original.remarks;
-
-                        cleanRow.observer = "{{ request.user.username|escapejs }} - {{ request.user.first_name|escapejs }} {{ request.user.last_name|escapejs }}";
-
-                        // Store under actual day number, not row index
-                        formattedData[original.day] = cleanRow;
-
-                        formattedEmptyCols[original.day] = emptyCols;
-                    });
-
-                    const { stationId, date } = this.requestedData;
-
-                    // You should create a monthly update endpoint for this
-                    const url = `/wx/data/capture/monthly/update/?station_id=${stationId}&date=${date}`;
-
+                    this.captureNotice = '';
+                    this.snackbar.show = false;
+                    let submitted = false;
+                    let report = null;
+                    let cleared = 0;
+                    const summary = () => report
+                        ? report.saved + ' saved · ' + report.skipped_validated + ' skipped due to validation. '
+                        : '';
                     try {
-                        const response = await axios.post(url, {
-                            date: date,
-                            table: formattedData
+                        if (Object.keys(table).length) {
+                            const {data} = await axios.post('/wx/data/capture/monthly/update/', {date,table}, {params});
+                            submitted = true;
+                            if (!data.taskId) {
+                                this.captureNotice = data.message || 'No observations were submitted.';
+                                return;
+                            }
+                            report = await this.pollUpdateData(data.taskId);
+                            const requested = expected.filter(item => !item.clear).length;
+                            if (!report || !Number.isInteger(report.saved) ||
+                                !Number.isInteger(report.skipped_validated) ||
+                                report.saved + report.skipped_validated !== requested) {
+                                report = null;
+                                throw new Error('Incomplete save result');
+                            }
+                        }
+                        if (Object.keys(clears).length) {
+                            const response = await axios.post('/wx/data/capture/monthly/update/empty_cols',
+                                {empty_cols_data:clears}, {params});
+                            cleared = response.data.deleted_rows || 0;
+                        }
+                        if (!await this.fetchData()) return;
+                        // Task completion alone does not prove that each write succeeded.
+                        const changed = expected.filter(item => {
+                            const row = this.gridData[item.day - 1];
+                            if (protectedField(row, item.id)) return true;
+                            if (item.clear) return Object.prototype.hasOwnProperty.call(row, item.id);
+                            const actual = row[item.id];
+                            if (actual == null || actual === '') return true;
+                            return item.numeric ? Number(actual) !== item.value : String(actual) !== String(item.value);
                         });
-
-                        const taskId = response.data.taskId;
-
-                        if (!taskId) {
-                            this.snackbar = {
-                                show: true,
-                                message: response.data.message || 'No measurement records to save.',
-                                color: 'orange'
-                            };
-
-                            this.draft = false;
-                            this.updatedDays.clear();
-                            this.loading = false;
-
-                            await this.fetchData();
-
+                        if (report && report.skipped_validated) {
+                            this.captureNotice = summary() + 'Review the reloaded daily cells. Protected readings were kept.' +
+                                (changed.some(item => !protectedField(this.gridData[item.day - 1],item.id))
+                                    ? ' Some other changes could not be confirmed.' : '');
                             return;
                         }
-
-                        this.pollUpdateData(taskId, stationId, date, formattedEmptyCols);
-
+                        if (changed.length) {
+                            const locked = changed.some(item => protectedField(this.gridData[item.day - 1], item.id));
+                            this.captureNotice = locked
+                                ? 'Validation changed during saving. Protected readings were kept. Review the reloaded values.'
+                                : 'Some requested values could not be confirmed. Review the reloaded observations.';
+                            return;
+                        }
+                        this.snackbar = {show:true, message: (report ? report.saved + ' saved' : '') +
+                            (report && Object.keys(clears).length ? ' · ' : '') +
+                            (Object.keys(clears).length ? cleared + ' cleared' : ''), color:'green'};
                     } catch (err) {
-                        console.error("Save operation failed:", err);
-
-                        this.snackbar = {
-                            show: true,
-                            message: 'Save operation failed',
-                            color: 'red'
-                        };
-
+                        if (err.response?.status === 422) {
+                            this.captureNotice = err.response.data.message + ' Reload the station list.';
+                        } else if (err.response && err.response.status === 409) {
+                            // Keep unrelated draft edits when the server rejected the request before queueing.
+                            const edits = [];
+                            for (const day of this.updatedDays) {
+                                for (const id of [...this.variableIds, 'remarks']) {
+                                    const value = this.rowData[day - 1][id];
+                                    if (value !== this.gridData[day - 1][id]) edits.push({day,id,value});
+                                }
+                            }
+                            if (!await this.fetchData()) return;
+                            for (const {day,id,value} of edits) {
+                                const row = this.rowData[day - 1];
+                                const sameValue = row[id] === value || (this.colIdsNumType.includes(id) &&
+                                    row[id] != null && value != null && Number(row[id]) === Number(value));
+                                if (!protectedField(row,id) && !sameValue) {
+                                    if (value === undefined) this.$delete(row,id);
+                                    else this.$set(row,id,value);
+                                    this.updatedDays.add(day);
+                                }
+                            }
+                            if (this.updatedDays.size) {
+                                this.markAsDraft();
+                                this.gridApi.refreshCells({force:true});
+                                const stats = this.calculateStatistics();
+                                this.gridApi.setGridOption('pinnedBottomRowData',
+                                    ['sum','avg','min','max','count','stddev'].map(key => ({...stats[key]})));
+                            }
+                            this.captureNotice = summary() + 'Validation changed. Locked readings were reloaded. Review any remaining edits before saving again.';
+                        } else {
+                            this.captureNotice = report ? summary() + 'The separate clear request could not be confirmed. Reload before retrying.'
+                                : submitted
+                                ? 'The save could not be confirmed. Some changes may have been saved. Reload before retrying.'
+                                : 'Could not save changes. Review your entries and try again.';
+                        }
+                    } finally {
                         this.loading = false;
                     }
                 },
 
-
-                // poll update task
-                pollUpdateData(taskId, stationId, date, formattedEmptyCols) {
-                    const interval = setInterval(async () => {
-                        try {
-                            const res = await axios.get(`/api/task/${taskId}/`);
-
-                            if (res.data.status === "completed") {
-                                clearInterval(interval);
-
-                                const url_empty_col = `/wx/data/capture/monthly/update/empty_cols` + `?station_id=${stationId}` + `&date=${date}`;
-
-                                const hasEmptyCols = Object.values(formattedEmptyCols).some(cols => cols.length > 0);
-
-                                if (hasEmptyCols) {
-                                    await axios.post(url_empty_col, {
-                                        empty_cols_data: formattedEmptyCols
-                                    });
-                                }
-
-                                this.draft = false;
-                                this.updatedDays.clear();
-
-                                await this.fetchData();
-
-                                this.snackbar = {
-                                    show: true,
-                                    message: 'Save operation successful',
-                                    color: 'green'
-                                };
-
-                                this.loading = false;
-                            } else if (res.data.status === "failed") {
-                                clearInterval(interval);
-
-                                this.snackbar = {
-                                    show: true,
-                                    message: 'Save operation failed',
-                                    color: 'red'
-                                };
-
-                                this.loading = false;
-                            }
-
-                        } catch (err) {
-                            clearInterval(interval);
-                            console.error(err);
-
-                            this.snackbar = {
-                                show: true,
-                                message: 'Polling failed',
-                                color: 'red'
-                            };
-
-                            this.loading = false;
-                        }
-                    }, 500);
+                async pollUpdateData(taskId) {
+                    // Wait for each response before starting the next poll.
+                    while (true) {
+                        await new Promise(resolve => setTimeout(resolve, 500));
+                        const {data} = await axios.get('/api/task/' + taskId + '/');
+                        if (data.status === 'completed') return data.data;
+                        if (data.status === 'failed') throw new Error('Daily task failed');
+                    }
                 },
 
-                // execute on selection change
                 onSelectionChanged() {
-                    // pull the count into a reactive var
-                    this.selectedCount = this.gridApi.getSelectedNodes().length;
+                    this.selectedCount = this.gridApi ? this.gridApi.getSelectedNodes().length : 0;
                 },
 
-
-                // for row deletion
                 deleteSelectedRows() {
+                    if (!canDeleteDay || this.loading || this.draft || this.hideTable) return;
                     const nodes = this.gridApi.getSelectedNodes();
-
-                    if (!nodes.length) return;
-
-                    this.pendingDeleteDays = nodes.map(n => Number(n.data.day));
-
+                    if (!nodes.length || nodes.some(n => hasLocks(n.data))) return;
+                    this.pendingDeleteDays = nodes.map(n => dayOf(n.data));
                     this.confirmDeleteDialog = true;
                 },
 
-                
                 async confirmDelete() {
                     this.confirmDeleteDialog = false;
+                    if (!canDeleteDay || this.loading || this.draft || this.hideTable) return;
+                    const days = this.pendingDeleteDays.slice();
+                    if (!days.length || days.some(day => hasLocks(this.rowData[day - 1]))) return;
                     this.loading = true;
-
-                    const { stationId, date } = this.requestedData;
-
+                    this.snackbar.show = false;
+                    const {stationId, date} = this.requestedData;
                     try {
-                        const calls = this.pendingDeleteDays.map(day => {
-                            const url = `/wx/data/capture/monthly/delete/`
-                                + `?station_id=${stationId}`
-                                + `&date=${date}`
-                                + `&day=${day}`;
-
-                            return axios.post(url, {
-                                variable_ids: this.variableIds
-                            });
-                        });
-
-                        const results = await Promise.all(calls);
-
-                        console.log("Monthly delete results:", results.map(r => r.data));
-
-                        const totalDeletedRows = results.reduce((total, result) => {
-                            return total + (result.data.deleted_rows || 0);
-                        }, 0);
-
-                        if (totalDeletedRows > 0) {
-                            this.snackbar = {
-                                show: true,
-                                message: `Deleted ${totalDeletedRows} database row(s).`,
-                                color: 'green'
-                            };
-                        } else {
-                            this.snackbar = {
-                                show: true,
-                                message: 'No matching data was deleted.',
-                                color: 'orange'
-                            };
-                        }
-
-                        if (this.gridApi) {
-                            this.gridApi.deselectAll();
-                        }
-
-                        await this.fetchData();
-
-                    } catch (err) {
-                        console.error("Bulk delete error:", err);
-
+                        const {data} = await axios.post('/wx/data/capture/monthly/delete/', {
+                            days, variable_ids:this.variableIds
+                        }, {params:{station_id:stationId, date}});
+                        if (!Number.isInteger(data.deleted_rows)) throw new Error('Unknown delete result');
+                        if (!await this.fetchData()) return;
                         this.snackbar = {
-                            show: true,
-                            message: "Error deleting rows. Check console",
-                            color: 'red'
+                            show:true,
+                            message:data.deleted_rows ? 'Deleted ' + data.deleted_rows + ' observation(s).' : 'No observations were deleted.',
+                            color:data.deleted_rows ? 'green' : 'info'
                         };
-
+                    } catch (err) {
+                        if (err.response?.status === 422) {
+                            this.captureNotice = err.response.data.message + ' Reload the station list.';
+                        } else if (err.response && err.response.status === 409) {
+                            if (!await this.fetchData()) return;
+                            this.captureNotice = 'Validation changed. No selected days were deleted. Review the locked readings and select again.';
+                        } else {
+                            this.captureNotice = 'Could not confirm deletion. Reload the month before retrying.';
+                        }
                     } finally {
                         this.loading = false;
                     }
@@ -1484,7 +1518,10 @@
 
                 exportToCSV() {
                     this.gridApi.exportDataAsCsv({
-                        fileName: `monthly-capture-file-${this.requestData.date}.csv`,
+                        columnKeys: this.gridApi.getAllDisplayedColumns()
+                            .filter(column => column.getColDef().field)
+                            .map(column => column.getColId()),
+                        fileName: `daily-capture-file-${this.requestData.date}.csv`,
                         allColumns: false,
                         onlySelected: false,
                         suppressQuotes: false,
@@ -1501,7 +1538,12 @@
                 }
             },
             watch: {
-                // watch the station selector and if it changes immediately call fetch data
+                'requestData.date': function () {
+                    this.hideTable = true;
+                    this.loadVersion++;
+                    this.loading = false;
+                    this.captureNotice = '';
+                },
                 'requestData.stationId': function (newValue, oldValue) {
 
                     this.hideTable = newValue==null
@@ -1509,8 +1551,11 @@
                 },
 
             },
+            mounted() {
+                if (this.requestData.stationId != null) this.$nextTick(() => this.fetchData());
+            },
             beforeDestroy () {
-                this.gridApi.destroy() // release event listeners if stored
+                if (this.gridApi && (!this.gridApi.isDestroyed || !this.gridApi.isDestroyed())) this.gridApi.destroy();
             },
         });
     })();
@@ -1680,5 +1725,50 @@
 </style>
 
 
+
+
+<!-- Page-only redesign styles. No AG Grid CSS selectors or grid behavior changes. -->
+<style>
+    .mc-page { width: 100%; background: #fff; }
+    .mc-page .mc-app { background: #fff !important; }
+    .mc-shell { min-width: 0; padding: 10px 18px 42px; color: #303030; }
+
+    .mc-heading { margin: 0 0 20px; }
+    .mc-eyebrow { color: #1976d2; font-size: 12px; font-weight: 600; margin: 0 0 7px; }
+    .mc-heading .srf-display-1 { display: block; margin: 0 0 10px; }
+    .mc-heading p { margin: 0; color: #757575; font-size: 13px; }
+
+    .mc-query-panel { padding: 17px 18px 8px; border: 1px solid #e5e7eb; border-radius: 5px; background: #fff; }
+    .mc-query-heading { margin-bottom: 17px; }
+    .mc-query-heading h2 { margin: 0 0 3px; font-size: 16px; font-weight: 500; color: #333; }
+    .mc-query-heading p { margin: 0; font-size: 12px; color: #757575; }
+    .mc-query-fields { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 18px; }
+    .mc-station-field { flex: 0 1 390px; min-width: 240px; }
+    .mc-month-field { flex: 0 0 210px; max-width: 100%; }
+    .mc-load-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-end; gap: 8px; margin-left: auto; }
+    .mc-action-btn.v-btn { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px; }
+
+    .mc-caption { display: flex; align-items: flex-start; gap: 7px; margin: 10px 0 17px; color: #757575; font-size: 12px; line-height: 1.5; }
+    .mc-caption .v-icon, .mc-draft-note .v-icon { flex-shrink: 0; }
+    .mc-draft-note { display: flex; align-items: flex-start; gap: 8px; margin: -4px 0 16px; color: #80621d; font-size: 12px; line-height: 1.5; }
+
+    .mc-table-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 11px 12px; margin: 0 0 14px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 5px; }
+    .mc-toolbar-primary, .mc-toolbar-secondary { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .mc-dialog-title { font-size: 18px !important; font-weight: 500; }
+    .mc-empty-state { padding: 42px 15px; text-align: center; border: 1px solid #e5e7eb; border-radius: 4px; color: #757575; }
+    .mc-empty-state h3 { font-size: 15px; font-weight: 500; color: #4b5563; margin: 12px 0 5px; }
+    .mc-empty-state p { font-size: 12px; margin: 0; }
+
+    @media (max-width: 800px) {
+        .mc-load-actions { margin-left: 0; }
+        .mc-toolbar-secondary { margin-left: 0; }
+    }
+    @media (max-width: 650px) {
+        .mc-shell { padding: 10px 10px 32px; }
+        .mc-station-field, .mc-month-field { flex: 1 1 100%; width: 100%; }
+        .mc-load-actions { width: 100%; justify-content: flex-start; }
+        .mc-table-toolbar { align-items: flex-start; }
+    }
+</style>
 
 {% endblock %}

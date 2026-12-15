@@ -1,1222 +1,2772 @@
-{% extends "base.html" %} {% block content %}
-<div class="srf-container">
+{% extends "base.html" %}
+{% load wx_filters %}
+{% block content %}
+<div class="srf-container dv-page">
   <div id="app" v-cloak>
-    <v-app>
-      <v-main fluid fill-height style="background: white">
-        <v-layout column>
-          
-          <!-- main heading -->
-          <div
-            class="
-              srf-flex
-              flex-row
-              align-items-center
-              justify-content-between
-              srf-padding
-            "
-          >
-            <span class="srf-display-1 text-uppercase">Data Validation</span
-            ><br /><br />
-          </div>
+    <v-app class="dv-app">
+      <v-main class="dv-main">
+        <main class="dv-shell">
+          <!-- Keep the heading consistent with the Data Inventory page. -->
+          <header class="dv-heading">
+            <span class="srf-display-1 text-uppercase">Data Validation</span>
+            <p class="grey--text text--darken-1">
+              Review automatic quality control results and validate station observations.
+            </p>
+          </header>
 
-          <!-- Notifying user that the time values entered must be in THE STATIONS LOCAL TIME -->
-          <div style="width: 50%;">
-              <v-alert
-                  type="info"
-                  dense
-                  outlined
-                  text
-                  color="purple"
-              >
-                Note: All dates and times entered must be in the selected <b>station's local time.</b>
-              </v-alert>
-          </div>
+          <!-- Station and observation search. -->
+          <section class="dv-query-panel" aria-label="Observation search options">
+            <div class="dv-query-heading">
+              <div>
+                <h2>Find observations</h2>
+                <p>Choose a station, variable, and reporting period.</p>
+              </div>
+              <v-btn text small color="primary" class="text-none"
+                     @click="showAdvancedStationFilters = !showAdvancedStationFilters">
+                <v-icon left small>mdi-tune-variant</v-icon>
+                [[ showAdvancedStationFilters ? 'Hide station filters' : 'Show station filters' ]]
+                <v-icon right small>[[ showAdvancedStationFilters ? 'mdi-chevron-up' : 'mdi-chevron-down' ]]</v-icon>
+              </v-btn>
+            </div>
 
-          <!-- main body -->
-          <v-layout column fluid>
 
-            <v-layout column fluid>
+            <fieldset :disabled="loading || dirty.length>0" class="dv-search-fields">
+            <div v-if="showAdvancedStationFilters" class="dv-advanced-filters">
+              <v-autocomplete v-model="filter.stationAdminRegion"
+                :items="stationAdminRegionList" item-text="name" item-value="name"
+                label="Administrative region" autocomplete="off" clearable outlined dense hide-details>
+              </v-autocomplete>
+              <v-autocomplete v-model="filter.stationWatershed"
+                :items="stationWatershedList" item-text="name" item-value="name"
+                label="Watershed" autocomplete="off" clearable outlined dense hide-details>
+              </v-autocomplete>
 
-              <h6>Station Filters</h6>
+            <div class="sr-station-type-field">
+              <label class="sr-station-type-label" id="sr-station-type-label">Station type</label>
+              <div class="sr-mode-switch" role="group" aria-labelledby="sr-station-type-label">
+                <button
+                  type="button"
+                  :class="{ active: filter.isAutomatic }"
+                  :aria-pressed="filter.isAutomatic ? 'true' : 'false'"
+                  :disabled="loading || dirty.length > 0"
+                  @click="filter.isAutomatic = true"
+                >Automatic</button>
+                <button
+                  type="button"
+                  :class="{ active: !filter.isAutomatic }"
+                  :aria-pressed="!filter.isAutomatic ? 'true' : 'false'"
+                  :disabled="loading || dirty.length > 0"
+                  @click="filter.isAutomatic = false"
+                >Manual</button>
+              </div>
+            </div>
+            <div class="sr-station-type-field">
+              <label class="sr-station-type-label" id="sr-station-status-label">Station status</label>
+              <div class="sr-mode-switch" role="group" aria-labelledby="sr-station-status-label">
+                <button
+                  type="button"
+                  :class="{ active: filter.isActive }"
+                  :aria-pressed="filter.isActive ? 'true' : 'false'"
+                  :disabled="loading || dirty.length > 0"
+                  @click="filter.isActive = true"
+                >Active</button>
+                <button
+                  type="button"
+                  :class="{ active: !filter.isActive }"
+                  :aria-pressed="!filter.isActive ? 'true' : 'false'"
+                  :disabled="loading || dirty.length > 0"
+                  @click="filter.isActive = false"
+                >Inactive</button>
+              </div>
+            </div>
+            </div>
+            <div class="dv-station-fields">
+              <v-autocomplete
+                :items="stationList" item-text="label" item-value="id"
+                v-model="currentSelection.stationId" label="Station" autocomplete="off"
+                outlined dense clearable hide-details="auto" :rules="simpleTextFieldsRules"
+                @change="changeStation"
+              ></v-autocomplete>
+              <v-autocomplete
+                :items="variables" item-text="variable_name" item-value="variable"
+                v-model="currentSelection.variableId" label="Station variable" autocomplete="off"
+                outlined dense clearable hide-details="auto" :rules="simpleTextFieldsRules"
+                :disabled="!currentSelection.stationId" 
+              ></v-autocomplete>
+            </div>
 
-              <!-- Station filters -->
-              <v-layout dense justify="start" class="mb-3">
-                <!-- Admin Region -->
-                <v-flex lg3 class="text-center">
-                  <v-autocomplete
-                    item-text="name"
-                    item-value="name"
-                    v-model="filter.stationAdminRegion"
-                    :items="stationAdminRegionList"
-                    label="Administrative Region"
-                    autocomplete="off"
-                    clearable
-                  ></v-autocomplete>
-                </v-flex>
-
-                <!-- watershed -->
-                <v-flex lg3 ml-3>
-                  <v-autocomplete
-                    item-text="name"
-                    item-value="name"
-                    v-model="filter.stationWatershed"
-                    :items="stationWatershedList"
-                    label="Watershed"
-                    autocomplete="off"
-                    clearable
-                  ></v-autocomplete>
-                </v-flex>
-
-                <!-- profile -->
-                <v-flex lg3 ml-3 mr-5>
-                  <v-autocomplete
-                    item-text="name"
-                    item-value="id"
-                    v-model="filter.stationProfile"
-                    :items="stationProfileList"
-                    label="Profile"
-                    autocomplete="off"
-                    clearable
-                  ></v-autocomplete>
-                </v-flex>
-
-                <!-- active toggle -->
-                <v-flex lg1 ml-5>
-                  <v-switch
-                    v-model="filter.isActive"
-                    inset
-                    @change="invertValue(filter.isActive)"
-                    label="Active"
-                  ></v-switch>
-                </v-flex>
-
-                <!-- automatic toggle -->
-                <!-- <v-flex lg1 ml-5>
-                  <v-switch
-                    v-model="filter.isAutomatic"
-                    inset
-                    @change="invertValue(filter.isAutomatic)"
-                    label="Automatic"
-                  ></v-switch>
-                </v-flex> -->
-
-              </v-layout>
-
-              <!-- Loading overlay -->
-              <v-overlay :value="loading">
-                <v-progress-circular
-                  indeterminate
-                  size="64"
-                ></v-progress-circular>
-              </v-overlay>
-
-            </v-layout>
-
-            <!-- Main filters -->
-            <v-layout mt-3>
-              <!-- station select -->
-              <v-flex lg5>
-                <v-autocomplete
-                  :items="stationList"
-                  item-text="label"
-                  item-value="id"
-                  v-model="currentSelection.stationId"
-                  label="Station"
-                  required
-                  hint="*Required"
-                  persistent-hint
-                  @change="getStationVariables(currentSelection.stationId); clear_output_table();"
-                  :rules="simpleTextFieldsRules"
-                  autocomplete="off"
-                ></v-autocomplete>
-              </v-flex>
-
-              <!-- variable select-->
-              <v-flex pl-5 lg5>
-                <v-autocomplete
-                  :items="variables"
-                  item-text="variable_name"
-                  item-value="variable"
-                  v-model="currentSelection.variableId"
-                  label="Select variable"
-                  required
-                  hint="*Required"
-                  persistent-hint
-                  :disabled="!currentSelection.stationId"
-                  @change="clear_output_table();"
-                  :rules="simpleTextFieldsRules"
-                  autocomplete="off"
-                ></v-autocomplete>
-              </v-flex>
-            </v-layout>
-
-            <v-layout mt-3>
-              <!-- start date -->
-              <v-flex lg5 class="d-flex justify-between">
-                <v-menu
-                  :close-on-content-click="false"
-                  v-model="menu1"
-                  :nudge-right="40"
-                  transition="scale-transition"
-                  offset-y
-                  class="max-50"
-                >
+            <div class="dv-period-row">
+              <div class="dv-period-group">
+                <span class="dv-period-heading">From</span>
+                <v-menu v-model="menu1" :close-on-content-click="false"
+                        transition="scale-transition" offset-y min-width="290px" max-width="290px">
                   <template v-slot:activator="{ on }">
-                    <v-text-field
-                      v-model="currentSelection.startDate"
-                      label="Start date"
-                      prepend-icon="event"
-                      v-on="on"
-                      required
-                      hint="*Required"
-                      persistent-hint
-                      :rules="simpleTextFieldsRules"
-                    ></v-text-field>
+                    <v-text-field v-model="currentSelection.startDate" label="Start date"
+                      prepend-inner-icon="mdi-calendar-outline" v-on="on" outlined dense
+                      hide-details="auto" :rules="simpleTextFieldsRules"></v-text-field>
                   </template>
-                  <v-date-picker
-                    name="startDate"
-                    v-model="currentSelection.startDate"
-                    @input="menu1 = false"
-                  ></v-date-picker>
+                  <v-date-picker v-model="currentSelection.startDate" @input="menu1 = false"></v-date-picker>
                 </v-menu>
-
-                <v-menu
-                  :close-on-content-click="false"
-                  v-model="menu3"
-                  :nudge-right="40"
-                  transition="scale-transition"
-                  offset-y
-                  class="max-50"
-                >
+                <v-menu v-model="menu3" :close-on-content-click="false"
+                        transition="scale-transition" offset-y min-width="290px" max-width="290px">
                   <template v-slot:activator="{ on }">
-                    <v-text-field
-                      v-model="currentSelection.startTime"
-                      label="Start time"
-                      prepend-icon="access_time"
-                      v-on="on"
-                    ></v-text-field>
+                    <v-text-field v-model="currentSelection.startTime" label="Start time"
+                      prepend-inner-icon="mdi-clock-outline" v-on="on" outlined dense
+                      hide-details="auto" :rules="simpleTextFieldsRules"></v-text-field>
                   </template>
-                  <v-time-picker
-                    v-if="menu3"
-                    v-model="currentSelection.startTime"
-                    class="max-50"
-                    @click:minute="$refs.menu.save(currentSelection.startTime)"
-                  ></v-time-picker>
+                  <v-time-picker v-if="menu3" v-model="currentSelection.startTime"
+                                 format="24hr" @click:minute="menu3 = false"></v-time-picker>
                 </v-menu>
-              </v-flex>
-
-              <!-- end date -->
-              <v-flex pl-5 lg5 class="d-flex justify-between">
-                <v-menu
-                  :close-on-content-click="false"
-                  v-model="menu2"
-                  :nudge-right="40"
-                  transition="scale-transition"
-                  offset-y
-                  class="max-50"
-                >
+              </div>
+              <div class="dv-period-group">
+                <span class="dv-period-heading">To</span>
+                <v-menu v-model="menu2" :close-on-content-click="false"
+                        transition="scale-transition" offset-y min-width="290px" max-width="290px">
                   <template v-slot:activator="{ on }">
-                    <v-text-field
-                      v-model="currentSelection.endDate"
-                      label="End date"
-                      prepend-icon="event"
-                      v-on="on"
-                      required
-                      hint="*Required"
-                      persistent-hint
-                      :rules="simpleTextFieldsRules"
-                    ></v-text-field>
+                    <v-text-field v-model="currentSelection.endDate" label="End date"
+                      prepend-inner-icon="mdi-calendar-outline" v-on="on" outlined dense
+                      hide-details="auto" :rules="simpleTextFieldsRules"></v-text-field>
                   </template>
-                  <v-date-picker
-                    name="endDate"
-                    v-model="currentSelection.endDate"
-                    @input="menu2 = false"
-                  ></v-date-picker>
+                  <v-date-picker v-model="currentSelection.endDate" @input="menu2 = false"></v-date-picker>
                 </v-menu>
-
-                <v-menu
-                  :close-on-content-click="false"
-                  v-model="menu4"
-                  :nudge-right="40"
-                  transition="scale-transition"
-                  offset-y
-                  class="max-50"
-                >
+                <v-menu v-model="menu4" :close-on-content-click="false"
+                        transition="scale-transition" offset-y min-width="290px" max-width="290px">
                   <template v-slot:activator="{ on }">
-                    <v-text-field
-                      v-model="currentSelection.endTime"
-                      label="End time"
-                      prepend-icon="access_time"
-                      v-on="on"
-                    ></v-text-field>
+                    <v-text-field v-model="currentSelection.endTime" label="End time"
+                      prepend-inner-icon="mdi-clock-outline" v-on="on" outlined dense
+                      hide-details="auto" :rules="simpleTextFieldsRules"></v-text-field>
                   </template>
-                  <v-time-picker
-                    v-if="menu4"
-                    v-model="currentSelection.endTime"
-                    class="max-50"
-                    @click:minute="$refs.menu.save(currentSelection.endTime)"
-                  ></v-time-picker>
+                  <v-time-picker v-if="menu4" v-model="currentSelection.endTime"
+                                 format="24hr" @click:minute="menu4 = false"></v-time-picker>
                 </v-menu>
-              </v-flex>
+              </div>
+              <v-btn class="dv-search-action" color="primary" depressed height="40"
+                     :disabled="currentSelection.stationId==null || currentSelection.variableId==null || !validRange" :loading="loading" @click="doSearch">
+                <v-icon left small>mdi-magnify</v-icon> Search Observations
+              </v-btn>
+            </div>
 
-              <!-- search button -->
-              <v-flex pl-5 mt-5 lg2 class="d-flex justify-between">
-                <v-btn
-                  outlined
-                  justify-end
-                  color="primary"
-                  @click="doSearch"
-                  :disabled="$v.currentSelection.$invalid"
-                  >
-                    SEARCH
-                  </v-btn
+            <div class="dv-time-label" :class="{'error--text':!validRange}">
+              <span style="color: red;">All times on this page are shown in the selected station's local time.</span> Up to [[ filter.isAutomatic?9:33 ]] days for [[ filter.isAutomatic?'automatic':'manual' ]] stations.
+              <span v-if="!validRange">Check the dates, times and range.</span>
+            </div>
+            </fieldset>
+          </section>
+
+          <v-alert v-model="request_error" type="error" dismissible dense class="dv-alert">
+            [[ request_error_message ]]
+          </v-alert>
+          <v-snackbar bottom style="z-index:500" v-model="snackbar.show" :style="{marginBottom:dirty.length?'80px':'0'}" :color="snackbar.color" :timeout="5000">
+            [[ snackbar.text ]]
+          </v-snackbar>
+          <section v-if="hasPerformedSearch" :inert="loading ? '' : null" class="dv-results">
+            <section class="dv-overview" aria-labelledby="dv-overview-label">
+              <div class="dv-table-toolbar">
+                <div class="dv-overview-title">
+                  <h2 id="dv-overview-label">[[ selectedStationName ]] · [[ selectedVariableName ]]</h2>
+                  <div class="dv-overview-counts">
+                    <span>[[ rawDataList.length ]] observations</span>
+                    <span class="dv-complete">[[ lockedCount ]] validated</span>
+                    <span>[[ rawDataList.length - lockedCount ]] awaiting validation</span>
+                  </div>
+                </div>
+                <div class="dv-table-actions">
+                  <v-btn small outlined class="dv-density"
+                         :aria-pressed="compactRows ? 'true' : 'false'"
+                         :title="compactRows ? 'Switch to standard rows' : 'Switch to compact rows'"
+                         @click="compactRows = !compactRows">
+                    <v-icon left small>[[ compactRows ? 'mdi-view-headline' : 'mdi-view-agenda-outline' ]]</v-icon>
+                    [[ compactRows ? 'Standard rows' : 'Compact rows' ]]
+                  </v-btn>
+                  
+                  <v-btn 
+                    small outlined :aria-expanded="String(chartOpen)" 
+                    @click="chartOpen=!chartOpen" :disabled="!rawDataList.length"
+                  >[[ chartOpen?'Hide chart':'Show chart' ]]</v-btn>
+                  
+                  <template v-if="canReview">
+                    <v-btn small color="blue-grey" :dark="dirty.length==0" depressed :disabled="dirty.length>0" @click="insertMissingDialog=true">Fill Missing</v-btn>
+
+                    <v-btn small depressed color="primary" :disabled="!targets.length" @click="openBulk(false)">Bulk Review</v-btn>
+                    
+                  </template>
+                  <v-btn v-if="canValidate" small depressed color="purple" class="white--text" :disabled="!targets.length" @click="openBulk(true)">Bulk Validation</v-btn>
+                </div>
+              </div>
+
+              <section v-if="chartOpen" class="dv-graph" aria-label="Observation history">
+                <header class="dv-graph-head">
+                  <div>
+                    <h3>[[ selectedVariableName ]]</h3>
+                    <span>Full period · Station local time<span v-if="dirty.length"> · Includes unsaved edits</span></span>
+                  </div>
+                  <div class="dv-legend" role="group" aria-label="Displayed series">
+                    <button v-for="line in series" :key="line.field" type="button"
+                            :class="{ muted: !line.show }" :aria-pressed="String(line.show)"
+                            :style="{ '--series': line.color }"
+                            :title="(line.show ? 'Hide ' : 'Show ') + line.name"
+                            @click="line.show = !line.show">
+                      <i :class="'dv-key ' + line.field" aria-hidden="true"></i>
+                      [[ line.name ]]
+                      <span v-if="!chartCounts[line.field]" class="dv-empty-line">No data</span>
+                    </button>
+                  </div>
+                </header>
+                <div class="dv-plot">
+                  <div ref="graph" class="dv-highchart"></div>
+                  <div class="dv-chart-message" v-if="chartError || !hasVisibleValues" role="status">
+                    [[ chartError || (series.some(line => line.show) ? 'No values for the visible series' : 'Select a series above to show its values') ]]
+                  </div>
+                </div>
+                <div class="dv-graph-foot" v-if="!chartError">
+                  Select a point to find its row. Drag across the chart to zoom. <span style="color: red">Missing values appear as gaps.</span>
+                </div>
+              </section>
+            </section>
+
+            <div class="dv-observation-filters" role="group" aria-label="Filter observations">
+              <v-select v-for="f in flagFilters" :key="f.key"
+                        :label="f.title" :aria-label="f.title"
+                        :items="flagOptions(f.key, 'All')"
+                        :value="filters[f.key] == null ? 'any' : filters[f.key]"
+                        @change="filters[f.key] = $event === 'any' ? null : $event"
+                        outlined dense hide-details>
+              </v-select>
+
+              <v-select label="Validation status" aria-label="Validation status"
+                        :value="filters.status || 'All'"
+                        :items="canValidate ? ['All', 'Validated', 'Not validated', 'Pending save'] : ['All', 'Validated', 'Not validated']"
+                        @change="filters.status = $event === 'All' ? '' : $event"
+                        outlined dense hide-details>
+              </v-select>
+
+              <div class="dv-filter-tools">
+                <v-switch 
+                  v-if="canEdit" v-model="filters.modified" label="Modified only"
+                  class="ma-0 pa-0" dense hide-details inset color="primary"
+                ></v-switch>
+
+                <v-btn 
+                  small color="primary"
+                  outlined 
+                  @click="resetFilters"
                 >
-              </v-flex>
-            </v-layout>
-
-
-            <!-- Error messages section -->
-            <v-layout column fluid mt-5>
-              <v-alert v-model="request_error" dismissible type="error">
-                [[ request_error_message ]]
-              </v-alert>
-            </v-layout>
-
-            <!-- bluk save btn -->
-            <v-layout>
-              <v-flex>
-                <v-btn
-                  :disabled="selectedRows.length <= 1"
-                  class="mt-5"
-                  outlined
-                  raised
-                  color="success"
-                  @click="openBulkSave"
-                >
-                  Bulk Update
-                  <v-icon right dark>mdi-square-edit-outline</v-icon>
+                  Reset filters
                 </v-btn>
-              </v-flex>
-            </v-layout>
+                
+                <span role="status" style="font-weight: bolder;">[[ filtered.length ]] of [[ rawDataList.length ]] matching</span>
+              </div>
+            </div>
+            <div class="dv-strip" v-if="canEdit && rawDataList.length">
+              <span style="font-weight: bolder;">[[ targets.length ]] selected</span>
+              
+              <v-btn 
+                small color="primary" 
+                :disabled="!eligible.length" 
+                outlined
+                @click="selected=eligible.map(r=>r.datetime)"
+              >
+                Select all [[ eligible.length ]] matching across pages
+              </v-btn>
+              
+              <v-btn 
+                small
+                depressed 
+                @click="selected=[]" 
+                :disabled="!selected.length"
+              >Clear selection</v-btn>
+              
+              <span v-if="skips.length"><v-btn small text color="warning" @click="report=true">View skipped ([[ skips.length ]])</v-btn></span>
+            </div>
+            <div class="dv-jump-info" v-if="chartRow" role="status">
+              <v-icon small color="primary">mdi-chart-line</v-icon>
+              <span>[[ chartRow.formated_datetime ]] · [[ outsideFilters
+                ? 'Shown temporarily outside your filters. Excluded from bulk selection.'
+                : 'Highlighted from the chart' ]]</span>
+              <v-spacer></v-spacer>
+              <v-btn small text color="primary" @click="clearChartRow">
+                [[ outsideFilters ? 'Return to matches' : 'Clear highlight' ]]
+              </v-btn>
+            </div>
+            <div v-if="tableRows.length" ref="observationTable" class="dv-table-scroll">
+              <v-data-table
+                class="validation-table"
+                :dense="compactRows"
+                :headers="headers"
+                :items="tableRows"
+                :sort-by.sync="sortFields"
+                :sort-desc.sync="sortDescending"
+                :custom-sort="sortObservations"
+                item-key="datetime"
+                :mobile-breakpoint="0"
+                :page.sync="page"
+                :items-per-page.sync="size"
+                :footer-props="{ 'items-per-page-options': [10, 25, 50, 100] }"
+                :show-select="canEdit"
+                :value="targets"
+                @input="selectRows"
+                :item-class="getRowClass"
+              >
+                    <!-- header grouping design -->
+                    <template v-slot:header="{ props, isMobile }">
+                      <thead v-if="!isMobile" class="qc-header-groups">
+                        <tr>
+                          <th
+                            v-for="group in getHeaderGroups(props.headers)"
+                            :key="group.key"
+                            :colspan="group.colspan"
+                            :class="[{ 'qc-group-start': group.separator }, 'dv-group-' + group.id]"
+                            :scope="group.label ? 'colgroup' : null"
+                            :aria-hidden="group.label ? null : 'true'"
+                          >
+                            [[ group.label ]]
+                          </th>
+                        </tr>
+                      </thead>
+                    </template>
 
-            <!-- Dialog for bulk save -->
-            <v-dialog v-model="bulkDialog" max-width="520" persistent>
-              <v-card class="rounded-lg">
+                <template v-slot:item.datetime="{ item }">
+                  <span :tabindex="item.datetime === chartKey ? -1 : null" class="dv-observation-date">
+                    [[ item.formated_datetime ]]
+                  </span>
+                </template>
 
-                <v-card-title class="headline">
-                  Bulk Update Selected Rows
-                </v-card-title>
+                <template v-slot:item.automatic_flag="{ item }">
+                  <v-chip class="qc-flag-pill" :color="paintFlag(item.automatic_flag) || '#697685'"
+                          title="View automatic QC findings" @click="openAqcDetails(item)">
+                    [[ qcFlagName(item.automatic_flag) ]]
+                  </v-chip>
+                </template>
 
-                <v-card-text class="px-6 py-5">
-                  <v-alert
-                    v-if="selectedRows.length === 0"
-                    type="warning"
-                    dense
-                    text
-                    class="mb-4"
-                  >
-                    Select at least one row to enable bulk update.
-                  </v-alert>
+                <template v-slot:item.manual_flag="{ item }">
+                  <v-chip class="qc-flag-pill" :class="{ 'qc-flag-pill--editable': editable(item, groups[0]) }"
+                          :color="paintFlag(item.manual_flag || 1) || '#697685'">
+                    <v-autocomplete v-if="editable(item, groups[0])" class="qc-flag"
+                        :items="manualFlagOptions(item)" item-text="name" item-value="id"
+                        :value="item.manual_flag || 1" aria-label="Manual flag"
+                        @change="setFlag(item, groups[0], $event)"
+                        autocomplete="off" dense hide-details>
+                    </v-autocomplete>
+                    <span v-else>[[ qcFlagName(item.manual_flag || 1) ]]</span>
+                  </v-chip>
+                </template>
 
-                  <v-select
-                    v-model="bulkForm.manual_flag"
-                    :items="qualityFlags"
-                    item-text="name"
-                    item-value="id"
-                    label="Manual flag"
-                    outlined
-                    clearable
-                    class="mb-4"
-                    :disabled="selectedRows.length === 0 || savingBulk"
-                  ></v-select>
+                <template v-slot:item.proposed_value="{ item }">
+                  <div v-if="editable(item, groups[0])" class="d-flex align-center justify-center">
+                    <v-text-field class="qc-number-input" aria-label="Manual value"
+                        :value="item.proposed_value" inputmode="decimal" single-line dense hide-details
+                        :disabled="disabledValue(item, groups[0])"
+                        @input="inputNumber(item, groups[0], $event)"
+                        @change="finishNumber(item, groups[0])">
+                    </v-text-field>
+                      <v-btn icon x-small title="Propose Missing" aria-label="Propose Missing"
+                             :disabled="disabledValue(item, groups[0])" @click="item.proposed_value = missing">
+                        <v-icon small color="primary">mdi-minus-circle-outline</v-icon>
+                      </v-btn>
+                  </div>
+                  <span v-else>[[ show(item.proposed_value) ]]</span>
+                </template>
 
-                  <v-textarea
-                    v-model="bulkForm.remarks"
-                    label="Remarks"
-                    outlined
-                    auto-grow
-                    no-resize
-                    rows="4"
-                  ></v-textarea>
-
-                  <div class="d-flex justify-end mt-5">
-                    <v-btn  
-                      @click="closeBulkSave" 
-                      :disabled="savingBulk"
-                      class="ml-2"
-                      color="error"
-                      depressed  
-                    >
-                      Cancel
+                <template v-slot:item.remarks="{ item }">
+                  <div class="d-flex align-center qc-remarks">
+                    <v-text-field v-if="editable(item, groups[0])" v-model="item.remarks"
+                        aria-label="Manual remarks" maxlength="120" single-line dense hide-details>
+                    </v-text-field>
+                    <span v-else class="text-truncate flex-grow-1" :title="item.remarks">[[ item.remarks || '—' ]]</span>
+                    <v-btn icon x-small class="ml-1" :disabled="!item.remarks"
+                           title="Read full remarks" aria-label="Read full manual remarks"
+                           @click="openRemarksPreview(item, 'remarks')">
+                      <v-icon small color="primary">mdi-eye-outline</v-icon>
                     </v-btn>
+                  </div>
+                </template>
+
+                <template v-slot:item.validated_flag="{ item }">
+                  <v-chip class="qc-flag-pill" :class="{ 'qc-flag-pill--editable': editable(item, groups[1]) }"
+                          :color="paintFlag(item.validated_flag || 1) || '#697685'">
+                    <v-autocomplete v-if="editable(item, groups[1])" class="qc-flag"
+                        :items="flags('validated_flag')" item-text="name" item-value="id"
+                        :value="item.validated_flag || 1" aria-label="Validated flag"
+                        @change="setFlag(item, groups[1], $event)"
+                        autocomplete="off" dense hide-details>
+                    </v-autocomplete>
+                    <span v-else>[[ qcFlagName(item.validated_flag || 1) ]]</span>
+                  </v-chip>
+                </template>
+
+                <template v-slot:item.consisted="{ item }">
+                  <div v-if="editable(item, groups[1])" class="d-flex align-center justify-center">
+                    <v-text-field class="qc-number-input" aria-label="Validated value"
+                        :value="item.consisted" inputmode="decimal" single-line dense hide-details
+                        :disabled="disabledValue(item, groups[1])"
+                        @input="inputNumber(item, groups[1], $event)"
+                        @change="finishNumber(item, groups[1])">
+                    </v-text-field>
+                      <v-btn icon x-small title="Use measured value" aria-label="Use measured value"
+                             :disabled="item.validated_flag === 5 || blank(item.measured)"
+                             @click="copy(item, item.measured)">
+                        <v-icon small color="primary">mdi-arrow-right-circle-outline</v-icon>
+                      </v-btn>
+                      <v-btn icon x-small title="Copy proposed value" aria-label="Copy proposed value"
+                             :disabled="item.validated_flag === 5 || blank(item.proposed_value)"
+                             @click="copyProposal(item)">
+                        <v-icon small color="primary">mdi-content-copy</v-icon>
+                      </v-btn>
+                  </div>
+                  <span v-else>[[ show(item.consisted) ]]</span>
+                </template>
+
+                <template v-slot:item.validated_remarks="{ item }">
+                  <div class="d-flex align-center qc-remarks">
+                    <v-text-field v-if="editable(item, groups[1])" v-model="item.validated_remarks"
+                        aria-label="Validated remarks" maxlength="120" single-line dense hide-details>
+                    </v-text-field>
+                    <span v-else class="text-truncate flex-grow-1" :title="item.validated_remarks">[[ item.validated_remarks || '—' ]]</span>
+                    <v-btn icon x-small class="ml-1" :disabled="!item.validated_remarks"
+                           title="Read full remarks" aria-label="Read full validated remarks"
+                           @click="openRemarksPreview(item, 'validated_remarks')">
+                      <v-icon small color="primary">mdi-eye-outline</v-icon>
+                    </v-btn>
+                  </div>
+                </template>
+
+                <template v-slot:item.is_validated="{ item }">
+                  <v-btn v-if="canValidate" icon small :title="statusText(item)" :aria-label="statusText(item)"
+                         :color="item.old.is_validated ? 'purple' : item.is_validated ? 'amber darken-3' : 'grey'"
+                         @click="item.old.is_validated ? unlock = item : toggleValidation(item)">
+                    <v-icon>[[ item.is_validated ? 'mdi-check-decagram' : 'mdi-check-decagram-outline' ]]</v-icon>
+                  </v-btn>
+                  <v-icon v-else :color="item.old.is_validated ? 'purple' : 'grey'"
+                          :title="item.old.is_validated ? 'Validated' : 'Not validated'">
+                    [[ item.old.is_validated ? 'mdi-check-decagram' : 'mdi-check-decagram-outline' ]]
+                  </v-icon>
+                </template>
+
+                <template v-slot:item.action="{ item }">
+                  <v-btn v-if="modified(item)" icon small color="primary" title="Undo row"
+                         aria-label="Undo row" @click="undo(item)">
+                    <v-icon small>mdi-undo</v-icon>
+                  </v-btn>
+                </template>
+              </v-data-table>
+            </div>
+            <div v-else class="dv-empty-state">[[ rawDataList.length?'No observations match the filters.':'No observations in this period.' ]]</div>
+            <div v-if="dirty.length" class="dv-strip dv-save">
+              <strong>[[ dirty.length ]] modified · [[ pending ]] to validate</strong>
+              <span>Saving includes hidden edits. Save or discard to change search or fill gaps.</span>
+              <v-spacer></v-spacer>
+              <v-btn small outlined color="error" @click="discard=true">Discard changes</v-btn>
+              <v-btn depressed small color="primary" :disabled="loading" @click="save()">Save changes ([[ dirty.length ]])</v-btn>
+            </div>
+          </section>
+
+          <v-dialog v-model="bulkDialog" max-width="520" scrollable content-class="dv-operation-window">
+            <v-card class="dv-operation" :class="bulk.final ? 'dv-approval' : 'dv-review'">
+              <v-card-title>
+                <div class="dv-operation-symbol"><v-icon size="21">[[ bulk.final ? 'mdi-check-decagram-outline' : 'mdi-clipboard-edit-outline' ]]</v-icon></div>
+                <div class="dv-title-text">
+                  <h3>[[ bulk.final ? 'Bulk validation' : 'Bulk manual review' ]]</h3>
+                  <div class="dv-context">[[ targets.length ]] [[ targets.length === 1 ? 'observation' : 'observations' ]] selected</div>
+                </div>
+                <v-btn icon small aria-label="Close" @click="bulkDialog = false">
+                  <v-icon>mdi-close</v-icon>
+                </v-btn>
+              </v-card-title>
+              <v-divider></v-divider>
+              <v-card-text class="dv-operation-body">
+                <div class="dv-detail-pair">
+                  <div><span>Station</span><strong>[[ selectedStationName ]]</strong></div>
+                  <div><span>Variable</span><strong>[[ selectedVariableName ]]</strong></div>
+                </div>
+                <v-select prepend-inner-icon="mdi-flag-outline" class="dv-bulk-flag" :label="group.title + ' flag'"
+                          :items="flagOptions(group.flag, 'Keep existing flags')"
+                          :value="bulk.flag == null ? 'any' : bulk.flag"
+                          @change="bulk.flag = $event === 'any' ? null : $event; bulk.source = 'Keep'"
+                          dense outlined hide-details></v-select>
+                <v-alert v-if="!bulk.final && bulk.flag === 4" type="info" dense text class="mb-0">
+                  Good copies each measured value into Proposed, replacing any previous proposal.
+                  Rows without a usable measurement will be skipped.
+                </v-alert>
+                <v-alert v-else-if="proposalControlledByFlag && clearing" type="warning" dense text class="mb-0">
+                  This flag will clear [[ clearing ]] proposed values. You can undo the changes before saving.
+                </v-alert>
+                <div v-else-if="bulk.final && bulk.flag === 5">Consisted values will be set to Missing.</div>
+                <div v-else-if="!proposalControlledByFlag" class="dv-source-row">
+                  <v-select v-model="bulk.source" prepend-inner-icon="mdi-numeric" :items="sourceOptions" class="dv-source"
+                            :label="bulk.final ? 'Consisted value' : 'Proposed value'"
+                            dense outlined hide-details></v-select>
+                  <v-text-field v-if="bulk.source === 'Specific'" v-model="bulk.value"
+                                label="Value" inputmode="decimal" class="dv-specific"
+                                dense outlined hide-details></v-text-field>
+                </div>
+                <v-select v-model="bulk.notes" prepend-inner-icon="mdi-comment-text-outline" label="Remarks"
+                          :items="[{text:'Keep existing remarks',value:'Keep'}, {text:'Replace remarks',value:'Replace'}, {text:'Clear remarks',value:'Clear'}]"
+                          dense outlined hide-details></v-select>
+                <v-textarea v-if="bulk.notes === 'Replace'" v-model="bulk.text"
+                            label="New remarks" rows="2" maxlength="120" counter="120"
+                            outlined dense no-resize></v-textarea>
+                <div v-if="bulk.final" class="dv-approval-box" :class="{ 'is-checked':bulk.validate }">
+                  <v-checkbox v-model="bulk.validate" class="dv-finalize ma-0 pa-0"
+                              label="Mark as validated on save" dense hide-details color="purple"></v-checkbox>
+                  <p v-if="bulk.validate">Saving locks these observations. Each must be unvalidated individually to edit it again.</p>
+                  <p v-else>Leave unchecked to prepare values for review.</p>
+                </div>
+                <div class="dv-guidance">
+                  <v-icon size="17">mdi-information-outline</v-icon>
+                  <div>
+                    <div v-if="bulk.final && bulk.flag !== 5 && bulk.validate">Good uses the measured value when the consisted value is blank.</div>
+                    <div v-if="['Proposed','Measured','Existing consisted'].includes(bulk.source)">Rows without the selected value will be skipped.</div>
+                    Review your edits in the table before selecting <strong>Save changes</strong>.
+                  </div>
+                </div>
+              </v-card-text>
+              <v-divider></v-divider>
+              <v-card-actions>
+                <v-spacer></v-spacer>
+                <v-btn color="error" depressed @click="bulkDialog = false">Cancel</v-btn>
+                <v-btn  :color="bulk.final ? '#7540a7' : 'primary'" class="dv-apply" depressed :disabled="!targets.length || loading || (bulk.source === 'Specific' && blank(bulk.value)) || (bulk.notes === 'Replace' && blank(bulk.text))" @click="applyBulk">Apply to table</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
+
+          <v-dialog v-model="insertMissingDialog" max-width="520" scrollable content-class="dv-operation-window">
+            <v-card class="dv-operation" data-operation="fill">
+              <v-card-title>
+                <div class="dv-operation-symbol"><v-icon size="21">mdi-calendar-plus</v-icon></div>
+                <div class="dv-title-text">
+                  <h3>Fill missing observations</h3>
+                  <div class="dv-context">Station local time</div>
+                </div>
+                <v-btn icon small aria-label="Close" @click="insertMissingDialog = false">
+                  <v-icon>mdi-close</v-icon>
+                </v-btn>
+              </v-card-title>
+              <v-divider></v-divider>
+              <v-card-text class="dv-operation-body">
+                <div class="dv-detail-pair">
+                  <div><span>Station</span><strong>[[ selectedStationName ]]</strong></div>
+                  <div><span>Variable</span><strong>[[ selectedVariableName ]]</strong></div>
+                </div>
+                <div class="dv-period-summary">
+                  <div><span>From</span><strong>[[ currentSelection.startDate ]] · [[ currentSelection.startTime ]]</strong></div>
+                  <v-icon small>mdi-arrow-right</v-icon>
+                  <div><span>To</span><strong>[[ currentSelection.endDate ]] · [[ currentSelection.endTime ]]</strong></div>
+                </div>
+                <v-select v-model="selectedInterval" color="#607D8B" item-color="blue-grey" :items="intervalOptions" prepend-inner-icon="mdi-clock-outline"
+                          label="Observation interval" outlined dense hide-details></v-select>
+                <div class="dv-guidance">
+                  <v-icon size="17">mdi-information-outline</v-icon>
+                  <div>Choose an interval covering up to <strong>1,000 timestamps</strong>, including existing observations.</div>
+                </div>
+                <div class="dv-immediate">
+                  <v-icon size="20">mdi-database-plus-outline</v-icon>
+                  <div><strong>Applies immediately</strong>Only gaps are filled. Existing observations stay unchanged.</div>
+                </div>
+              </v-card-text>
+              <v-divider></v-divider>
+              <v-card-actions>
+                <v-spacer></v-spacer>
+                <v-btn color="error" depressed @click="insertMissingDialog = false">Cancel</v-btn>
+                <v-btn color="#607D8B" class="dv-apply" depressed :disabled="selectedInterval == null || loading || dirty.length > 0" @click="fillMissing">Fill missing</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
+
+          <v-dialog v-model="discard" max-width="440">
+            <v-card>
+              <v-card-title>Discard all unsaved edits?</v-card-title>
+              <v-card-text>This will restore [[ dirty.length ]] observations, including any hidden by filters.</v-card-text>
+              <v-card-actions>
+                <v-spacer></v-spacer>
+                
+                <v-btn color="success" depressed @click="discard=false">Cancel</v-btn>
+                
+                <v-btn color="error" depressed @click="discardAll">Discard changes</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
+          <v-dialog :value="!!unlock" @input="unlock=null" max-width="460">
+            <v-card v-if="unlock">
+              <v-card-title>Unvalidate observation?</v-card-title>
+              <v-card-text>[[ selectedStationName ]] · [[ selectedVariableName ]]<br>[[ unlock.formated_datetime ]] · [[ qcFlagName(unlock.validated_flag) ]] · [[ show(unlock.consisted==null?unlock.measured:unlock.consisted) ]]
+                <p class="mt-3">This takes effect immediately. Existing findings will be kept and the observation will become editable.</p>
+              </v-card-text>
+              <v-card-actions>
+                <v-spacer></v-spacer>
+                <v-btn color="success" depressed @click="unlock=null">Cancel</v-btn>
+                <v-btn color="error" depressed @click="save(unlock)">Unvalidate</v-btn>
+              </v-card-actions>
+            </v-card>
+          </v-dialog>
+          <v-dialog v-model="report" max-width="580" scrollable>
+            <v-card>
+              <v-card-title>[[ outcome ]] · [[ skips.length ]] skipped</v-card-title>
+              <v-card-text><p v-if="dirty.length">Skipped saves remain editable locally. Review before discarding or reloading.</p>
+                <div v-for="(s,i) in skips" :key="i">[[ s.label ]] — [[ s.reason ]]</div>
+              </v-card-text>
+              <v-card-actions><v-spacer></v-spacer><v-btn text @click="report=false">Close</v-btn></v-card-actions>
+            </v-card>
+          </v-dialog>
+              <!--
+                AQC diagnostic details.
+                Keep the primary table compact: the selected observation's
+                Range, Step, and Persistence results appear as expandable panels.
+                All descriptions remain plain text (Vue interpolation, never v-html).
+              -->
+              <v-dialog v-model="aqcDetails" max-width="920" scrollable>
+                <v-card class="dv-aqc-dialog">
+                  <v-card-title class="dv-aqc-dialog-header">
+                    <div class="dv-aqc-title-wrap">
+                      <div class="dv-aqc-eyebrow">AUTOMATED QUALITY CONTROL</div>
+                      <div class="dv-aqc-title">Observation diagnostics</div>
+                      <div class="dv-aqc-subtitle">Review the checks and threshold values behind this observation's QC flag.</div>
+                    </div>
+
+                    <v-spacer></v-spacer>
 
                     <v-btn
-                      class="ml-2"
-                      color="success"
-                      depressed
-                      :loading="savingBulk"
-                      :disabled="selectedRows.length === 0 || savingBulk"
-                      @click="saveBulk"
+                      icon
+                      small
+                      :ripple="false"
+                      class="dv-aqc-close-btn"
+                      aria-label="Close AQC details"
+                      @click="aqcDetails = false"
                     >
-                      Save changes
+                      <v-icon>mdi-close</v-icon>
                     </v-btn>
-                  </div>
-                </v-card-text>
+                  </v-card-title>
 
-              </v-card>
-            </v-dialog>
+                  <v-divider></v-divider>
 
-            <!-- Dialog for AQC details -->
-            <v-dialog v-model="aqcDetails" width="800" persistent>
-              <v-card class="rounded-lg">
-                <v-card-title class="headline">
-                  AQC Details
-                </v-card-title>
+                  <v-card-text class="dv-aqc-dialog-content">
+                    <!-- Observation context and overall QC flag are always visible. -->
+                    <section class="dv-aqc-overview" aria-label="Observation details">
+                      <div class="dv-aqc-overview-top">
+                        <div>
+                          <div class="dv-aqc-overline">OVERALL AQC RESULT</div>
+                          <div class="dv-aqc-overall-status">
+                            <v-chip small label class="dv-aqc-flag"
+                              :color="paintFlag(aqcDetailsMetadata.final_flag) || 'grey'" dark>
+                              [[ qcFlagName(aqcDetailsMetadata.final_flag) ]]
+                            </v-chip>
+                          </div>
+                        </div>
+                        <div class="dv-aqc-overview-note">
+                          The overall flag follows the existing SURFACE priority:
+                          Bad, Suspicious, Missing, Good, then Not Checked.
+                        </div>
+                      </div>
 
-                <v-card-text> 
+                      <div class="dv-aqc-observation-grid">
+                        <div class="dv-aqc-observation-field">
+                          <span>Station</span>
+                          <strong>[[ selectedStationName ]]</strong>
+                        </div>
+                        <div class="dv-aqc-observation-field">
+                          <span>Variable</span>
+                          <strong>[[ selectedVariableName ]]</strong>
+                        </div>
+                        <div class="dv-aqc-observation-field">
+                          <span>Observation time (station local)</span>
+                          <strong>[[ aqcDetailsMetadata.datetime || '—' ]]</strong>
+                        </div>
+                        <div class="dv-aqc-observation-field">
+                          <span>Measured value</span>
+                          <strong>[[ aqcDetailsMetadata.measured == null ? '—' : aqcDetailsMetadata.measured ]]</strong>
+                        </div>
+                      </div>
+                    </section>
 
-                  <!-- Metadata container -->
-                  <div class="metadata-container mb-5">
-                    <div>
-                      <span class="label-text">Date/Hour:</span>
-                      [[ aqcDetailsMetadata.datetime ]]
+                    <div class="dv-aqc-checks-heading">
+                      <div>
+                        <h3>Individual QC checks</h3>
+                        <p>Select a check to inspect its configured thresholds, calculations, and final assessment.</p>
+                      </div>
+                      <span class="dv-aqc-check-count">[[ aqcDetailsItems.length ]] checks</span>
                     </div>
 
-                    <div>
-                      <span class="label-text">Measured:</span>
-                      [[ aqcDetailsMetadata.measured ]]
-                    </div>
-
-                    <div>
-                      <span class="label-text">Overall AQC Quality Flag:</span>
-                      <v-chip 
-                        :color="paintFlag(aqcDetailsMetadata.final_flag)" 
-                        style="color: white;"
-                      >
-                        [[ qualityFlagsDict[aqcDetailsMetadata.final_flag]?.name ]]
-                      </v-chip>
-                    </div>
-                    
-                    <div class="mt-2">
-                      [[ aqcDetailsMetadata.description ]]
-                    </div>
-                  </div>
-
-                  <!-- Threshold table -->
-                  <v-data-table
-                    :headers="aqcDetailsHeaders"
-                    :items="aqcDetailsItems"
-                    hide-default-footer
-                  >
-                    <!-- flag -->
-                    <template v-slot:item.quality_flag="{ item }">
-                      <v-chip 
-                        :color="paintFlag(item.quality_flag)" 
-                        style="color: white;"
-                      >
-                        [[ qualityFlagsDict[item.quality_flag]?.name ]]
-                      </v-chip>
-                    </template>
-                  </v-data-table>
-
-                  <!-- close btn -->
-                  <div class="d-flex justify-end mt-5">
-                    <v-btn  
-                      @click="aqcDetails = false" 
-                      class="ml-2"
-                      color="error"
-                      depressed  
+                    <!--
+                      Each expansion panel holds a parsed, structured presentation
+                      of the *existing* description string. The original text is
+                      retained (and accessible in every entry); no QC data is
+                      calculated or reclassified by the browser.
+                    -->
+                    <v-expansion-panels
+                      v-model="aqcExpandedPanels"
+                      multiple
+                      class="dv-aqc-panels"
                     >
+                      <v-expansion-panel
+                        v-for="(check, index) in aqcDetailsItems"
+                        :key="check.threshold"
+                        class="dv-aqc-panel"
+                      >
+                        <v-expansion-panel-header class="dv-aqc-panel-header" :ripple="false">
+                          <div class="dv-aqc-panel-heading">
+                            <div class="dv-aqc-method-icon" :class="'dv-aqc-method--' + check.kind">
+                              <v-icon size="20">[[ qcMethodIcon(check.kind) ]]</v-icon>
+                            </div>
+                            <div class="dv-aqc-panel-summary">
+                              <div class="dv-aqc-panel-name">[[ check.threshold ]]</div>
+                              <div class="dv-aqc-panel-excerpt">[[ check.preview ]]</div>
+                            </div>
+                            <v-chip small label dark class="dv-aqc-flag dv-aqc-panel-flag"
+                              :color="paintFlag(check.quality_flag) || 'grey'">
+                              [[ qcFlagName(check.quality_flag) ]]
+                            </v-chip>
+                          </div>
+                        </v-expansion-panel-header>
+                        <v-expansion-panel-content class="dv-aqc-panel-content">
+                          <div v-if="!check.sections.length" class="dv-aqc-no-description">
+                            No detailed description is available for this check.
+                          </div>
+
+                          <div v-for="(section, sectionIndex) in check.sections"
+                            :key="check.kind + '-section-' + sectionIndex"
+                            class="dv-aqc-description-section">
+                            <h4 class="dv-aqc-section-heading">
+                              <v-icon size="16" color="blue-grey">[[ qcSectionIcon(section.title) ]]</v-icon>
+                              [[ section.title ]]
+                            </h4>
+
+                            <div v-for="(entry, entryIndex) in section.entries"
+                              :key="entryIndex"
+                              class="dv-aqc-description-entry"
+                              :class="{
+                                'dv-aqc-entry-subheading': entry.kind === 'subheading',
+                                'dv-aqc-entry-status': entry.tone !== 'neutral'
+                              }">
+                              <template v-if="entry.kind === 'subheading'">
+                                <strong>[[ entry.text ]]</strong>
+                              </template>
+                              <template v-else>
+                                <div v-if="entry.label" class="dv-aqc-entry-label">[[ entry.label ]]</div>
+                                <div class="dv-aqc-entry-value">
+                                  <v-icon v-if="entry.tone !== 'neutral'" size="16"
+                                    :color="qcToneColor(entry.tone)">[[ qcToneIcon(entry.tone) ]]</v-icon>
+                                  <span>[[ entry.text ]]</span>
+                                </div>
+                              </template>
+                            </div>
+                          </div>
+                        </v-expansion-panel-content>
+                      </v-expansion-panel>
+                    </v-expansion-panels>
+                  </v-card-text>
+
+                  <v-divider></v-divider>
+                  <v-card-actions class="dv-aqc-dialog-actions">
+                    <span style="color: rgb(245, 104, 104);">Descriptions reflect the stored QC evaluation at the time it was performed.</span>
+                    <v-spacer></v-spacer>
+                    <v-btn depressed dark color="error" @click="aqcDetails = false">Close</v-btn>
+                  </v-card-actions>
+                </v-card>
+              </v-dialog>
+
+              <!-- Dialog to view QC Description -->
+              <v-dialog v-model="remarksPreviewDialog" max-width="550">
+                <v-card>
+                  <v-card-title class="text-h6">
+                    [[ remarksPreviewTitle ]]
+                  </v-card-title>
+
+                  <v-divider></v-divider>
+
+                  <v-card-text>
+                    <div
+                      class="body-1"
+                      style="white-space: pre-wrap; overflow-wrap: anywhere;"
+                    >[[ remarksPreviewText ]]</div>
+                  </v-card-text>
+
+                  <v-card-actions>
+                    <v-spacer></v-spacer>
+                    <v-btn color="error" depressed @click="remarksPreviewDialog = false">
                       Close
                     </v-btn>
-                  </div>
-                </v-card-text> 
-
-              </v-card>
-            </v-dialog>
+                  </v-card-actions>
+                </v-card>
+              </v-dialog>
 
 
-            <!-- OUTPUT TABLE -->
-            <v-layout column fluid fill-height>
-              <v-flex sm12 md12 lg12 mt-5>
-
-                <v-data-table
-                  mt-5
-                  :headers="headers"
-                  :items="rawDataList"
-                  :items-per-page="rowsPerPage"
-                  v-model="selectedRows"
-                  item-key="formated_datetime"
-                  show-select
-                >
-                  <!-- automatic flag -->
-                  <template v-slot:item.automatic_flag="{ item }">
-                    <v-chip 
-                      :color="paintFlag(item.automatic_flag)" 
-                      style="color: white;"
-                      @click="openAqcDetails(item)"
-                      clickable
-                    >
-                      [[ qualityFlagsDict[item.automatic_flag]?.name ]]
-                    </v-chip>
-                  </template>
-
-                  <!-- manual flag -->
-                  <template v-slot:item.manual_flag="{ item }">
-                    <v-chip :color="paintFlag(item.manual_flag)">
-                      <v-autocomplete
-                        class="qc-manual-flag"
-                        item-text="name"
-                        item-value="id"
-                        :items="qualityFlags"
-                        v-model="item.manual_flag"
-                        autocomplete="off"
-                      ></v-autocomplete>
-                    </v-chip>
-                  </template>
-
-                  <!-- consisted value -->
-                  <template v-slot:item.consisted="{ item }">
-                    <v-text-field
-                      class="qc-consisted"
-                      single-line
-                      v-model="item.consisted"
-                    ></v-text-field>
-                  </template>
-
-                  <!-- remarks -->
-                  <template v-slot:item.remarks="{ item }">
-                    <v-text-field
-                      class="qc-remarks"
-                      single-line
-                      maxlength="120"
-                      v-model="item.remarks"
-                    ></v-text-field>
-                  </template>
-
-                  <!-- action btns (currently only save) -->
-                  <template v-slot:item.action="{ item }">
-                    <v-tooltip bottom>
-                      <template v-slot:activator="{ on }">
-                        <v-icon
-                          v-on="on"
-                          @click="handleUpdate(item)"
-                          :hidden="!isUpdated(item)"
-                          >save</v-icon
-                        >
-                      </template>
-                      <span>Update record</span>
-                    </v-tooltip>
-                  </template>
-
-                </v-data-table>
-
-              </v-flex>
-            </v-layout>
-
-          </v-layout>
-
-        </v-layout>
+              
+          <v-overlay :value="loading" z-index="300">
+            <div class="dv-loading">
+              <v-progress-circular indeterminate size="46" width="4" color="white"></v-progress-circular>
+              <span>loading observations...</span>
+            </div>
+          </v-overlay>
+        </main>
       </v-main>
     </v-app>
   </div>
+</div>
+{% endblock %}
+{% block localjavascript %}
+<script>
+(function () {
+  const fields = [
+    'manual_flag',
+    'proposed_value',
+    'remarks',
+    'validated_flag',
+    'consisted',
+    'validated_remarks',
+    'is_validated',
+  ];
+  const emptyFilters = () => ({
+    manual_flag: null,
+    validated_flag: null,
+    automatic_flag: null,
+    status: '',
+    modified: false,
+  });
+  new Vue({
+    el: '#app',
+    vuetify: new Vuetify(),
+    delimiters: ['[[', ']]'],
+    data: {
+      surface_default_timezone: '{{ TIMEZONE_NAME|escapejs }}',
 
-  {% endblock %} {% block localjavascript %}
+      variables: [],
 
-  <script>
-    Vue.use(window.vuelidate.default);
-
-    const { required, minLength } = window.validators;
-    new Vue({
-      el: "#app",
-      vuetify: new Vuetify(),
-      delimiters: ["[[", "]]"],
-      validations: {
-        currentSelection: {
-          stationId: { required },
-          variableId: { required },
-          startDate: { required },
-          startTime: { required },
-          endDate: { required },
-          endTime: { required },
-        },
+      aqcDetails: false,
+      // snackbar control
+      snackbar: {
+        show: false,
+        text: '',
+        color: 'success',
       },
-      data: {
-        surface_default_timezone: "{{ TIMEZONE_NAME|escapejs }}",
-        
-        selected_station_offset: null, // holds the selected stations utc offset in minutes
 
-        variables: [],
+      // Opened QC panels (one or more indices; Vuetify v-expansion-panels).
+      aqcExpandedPanels: [],
 
-        // Rows selected in v-data-table
-        selectedRows: [],
+      // insert missing vars
+      insertMissingDialog: false,
+      selectedInterval: null,
+      intervalOptions: [
+        { text: '1 min', value: 60 },
+        { text: '5 min', value: 300 },
+        { text: '10 min', value: 600 },
+        { text: '15 min', value: 900 },
+        { text: '30 min', value: 1800 },
+        { text: '1 hour', value: 3600 },
+      ],
+      fillMissingLoading: false,
 
-        // Controls bluk dialog visibility
-        bulkDialog: false,
+      // item qc details for the table
+      aqcDetailsItems: [],
 
-        // Controls aqc dialog visibility
-        aqcDetails: false,
+      // item qc metadata details for the table
+      aqcDetailsMetadata: {},
 
-        // True while bulk save is running
-        savingBulk: false,
+      // remarks preview vars
+      remarksPreviewDialog: false,
+      remarksPreviewTitle: '',
+      remarksPreviewText: '',
 
-        // Form fields inside bulk dialog
-        bulkForm: {
-          manual_flag: null,  // good / bad / suspicious (IDs)
-          remarks: "",
-        },
+      validatedQualityFlags: [],
+      qualityFlags: [],
+      qualityFlagsDict: {},
 
-        // Individual AQC details information
-        // item qc headers for the table
-        aqcDetailsHeaders: [
-          {
-            text: "Checks",
-            align: "left",
-            sortable: false,
-            value: "threshold",
+      menu1: false,
+      menu2: false,
+      menu3: false,
+      menu4: false,
+      request_error: false,
+      request_error_message: '',
+      simpleTextFieldsRules: [(v) => (v !== undefined && v !== '') || 'This field is required'],
+      currentSelection: {
+        stationId: null,
+        variableId: null,
+        startDate: new Date(new Date().setDate(new Date().getDate() - 1)).toISOString().substr(0, 10),
+        startTime: '00:00',
+        endDate: new Date().toISOString().substr(0, 10),
+        endTime: '00:00',
+      },
+
+      showAdvancedStationFilters: true,
+      compactRows: true,
+      hasPerformedSearch: false,
+      loading: false,
+      rawDataList: [],
+
+      MISSING_VALUE: '{{ MISSING_VALUE|escapejs }}',
+      
+        stations: [
+          {% for station in station_list %}
+          { id: {{ station.id }},
+            label: "{{ station.name |escapejs }} - {{ station.code  |escapejs }}",
+            region: "{{ station.region |escapejs }}",
+            watershed: "{{ station.watershed |escapejs }}",
+            is_automatic: {{ station.is_automatic|yesno:"true,false,false" }},
+            is_active: {{ station.is_active|yesno:"true,false,false" }},
+            
           },
-          {
-            text: "Quality Flag",
-            align: "left",
-            sortable: false,
-            value: "quality_flag",
-          },
-          {
-            text: "Remarks / Description",
-            align: "left",
-            sortable: false,
-            value: "description",
-          }
+          {% endfor %}
+        ],
+        stationWatershedList: [
+          {% for station_watershed in station_watershed_list %}
+          {id: {{ station_watershed.id }}, name: "{{ station_watershed.watershed|escapejs }}" },
+          {% endfor %}
+        ],
+        stationAdminRegionList: [
+          {% for station_admin_region in station_admin_region_list %}
+          {id: {{ station_admin_region.id }}, name: "{{ station_admin_region.name|escapejs }}" },
+          {% endfor %}
         ],
 
-        // item qc details for the table
-        aqcDetailsItems: [],
+        canReview: {% if request|has_any_feature_permission:"quality-control:write" %}true{% else %}false{% endif %},
+        climatologistWrite: {% if request|has_any_feature_permission:"quality-control-climatologist:write" %}true{% else %}false{% endif %},
+        canViewValidation: {% if request|has_any_feature_permission:"quality-control-climatologist:read" %}true{% else %}false{% endif %},
 
-        // item qc metadata details for the table
-        aqcDetailsMetadata: {},
-
-        updatingItem: null, // the item which is currently being updated
-
-        qualityFlags: [],
-        qualityFlagsDict: {},
-        menu1: false,
-        menu2: false,
-        menu3: false,
-        menu4: false,
-        request_error: false,
-        request_error_message: "",
-        simpleTextFieldsRules: [
-          (v) => (v !== undefined && v !== "") || "This field is required",
-        ],
-        currentSelection: {
-          stationId: null,
-          variableId: null,
-          startDate: new Date(new Date().setDate(new Date().getDate() - 1))
-            .toISOString()
-            .substr(0, 10),
-          startTime: "00:00",
-          endDate: new Date().toISOString().substr(0, 10),
-          endTime: "00:00",
-        },
-        rowsPerPage: 10,
-        loading: false,
-        rawDataList: [],
+ filters: emptyFilters(),
+      selected: [],
+      page: 1,
+      size: 25,
         headers: [
           {
             text: "Date/Hour",
-            align: "left",
+            align: "center",
             sortable: true,
-            value: "formated_datetime",
+            value: "datetime",
+            width: "1%",
+            class: "qc-datetime",
+            cellClass: "qc-datetime",
           },
           {
             text: "Measured",
-            align: "left",
+            align: "center",
             sortable: true,
             value: "measured",
           },
           {
             text: "AQC Flag",
-            align: "left",
+            align: "center",
             sortable: true,
             value: "automatic_flag",
           },
+          // Start of the Manual Review group.
           {
             text: "Manual Flag",
-            align: "left",
-            sortable: false,
+            align: "center",
+            sortable: true,
             value: "manual_flag",
+            class: "qc-group-start",
+            cellClass: "qc-group-start",
           },
           {
-            text: "Consisted",
-            align: "left",
+            text: "Proposed Value",
+            align: "center",
             sortable: false,
-            value: "consisted",
+            value: "proposed_value",
+            width: "100px",
+            class: "qc-number-header",
           },
           {
             text: "Remarks",
-            align: "left",
+            align: "center",
             sortable: false,
             value: "remarks",
           },
+
           {
-            text: "Action",
-            align: "left",
+            text: "Validated Value (Consisted)",
+            align: "center",
+            sortable: false,
+            value: "consisted",
+            width: "130px",
+            class: "qc-group-start qc-number-header",
+            cellClass: "qc-group-start",
+          },
+          {
+            text: "Validated Flag",
+            align: "center",
+            sortable: false,
+            value: "validated_flag",
+          },
+          {
+            text: "Validated Remarks",
+            align: "center",
+            sortable: false,
+            value: "validated_remarks",
+          },
+          {
+            text: "Validate",
+            align: "center",
+            sortable: true,
+            value: "is_validated",
+          },
+          {
+            text: "Undo",
+            align: "center",
             sortable: false,
             value: "action",
-          },
-        ],
-        filter: {
-          isActive: true,
-          // isAutomatic: true
-        },
-        stations: [
-          {% for station in station_list %}
-          { id: {{ station.id }},
-            label: "{{ station.name | safe }} - {{ station.code  | safe }}",
-            region: "{{ station.region | safe }}",
-            watershed: "{{ station.watershed | safe }}",
-            profile: "{{ station.profile.id | safe }}",
-            is_automatic: {{ station.is_automatic | lower }},
-            is_active: {{ station.is_active | lower }},
-            station_utc_offset: {{ station.utc_offset_minutes }},
-          },
-          {% endfor %}
-        ],
-        stationProfileList: [
-          {% for station_profile in station_profile_list %}
-          {id: {{ station_profile.id }}, name: "{{ station_profile.name }}" },
-          {% endfor %}
-        ],
-        stationWatershedList: [
-          {% for station_watershed in station_watershed_list %}
-          {id: {{ station_watershed.id }}, name: "{{ station_watershed.watershed }}" },
-          {% endfor %}
-        ],
-        stationAdminRegionList: [
-          {% for station_admin_region in station_admin_region_list %}
-          {id: {{ station_admin_region.id }}, name: "{{ station_admin_region.name }}" },
-          {% endfor %}
+          }
         ],
 
-        searchAction: true, // control for when searching
-        taskId: null,
-        pollingInterval: null,
-        pollingDelay: 1000,
+      groups: [
+        { title: 'Manual', flag: 'manual_flag', val: 'proposed_value', note: 'remarks', final: false },
+        {
+          title: 'Validated',
+          flag: 'validated_flag',
+          val: 'consisted',
+          note: 'validated_remarks',
+          final: true,
+        },
+      ],
+      flagFilters: [
+        { title: 'AQC', key: 'automatic_flag' },
+        { title: 'Manual flag', key: 'manual_flag' },
+        { title: 'Validated flag', key: 'validated_flag' },
+      ],
+      bulk: {},
+      bulkDialog: false,
+      discard: false,
+      unlock: null,
+      report: false,
+      skips: [],
+      outcome: '',
+      chartOpen: false,
+      chartError: '',
+      chartKey: null,
+      sortFields: [],
+      sortDescending: [],
+      series: [
+        { field: 'measured', name: 'Measured', color: '#206dab', show: true },
+        { field: 'proposed_value', name: 'Proposed', color: '#c45b08', show: true },
+        { field: 'consisted', name: 'Consisted', color: '#8143bc', show: true },
+      ],
+      filter: { isActive: true, isAutomatic: true, stationAdminRegion: null, stationWatershed: null },
+    },
+    created() {
+      if (!this.canEdit) this.headers = this.headers.filter(column => column.value !== 'action');
+      // Permissions remain fixed for this page load. Keep the lock state for manual review.
+      if (!this.canViewValidation) {
+        const hidden = ['consisted', 'validated_flag', 'validated_remarks', 'is_validated'];
+        this.headers = this.headers.filter(column => !hidden.includes(column.value));
+        this.flagFilters = this.flagFilters.filter(filter => filter.key !== 'validated_flag');
+        this.series = this.series.filter(line => line.field !== 'consisted');
+      }
+    },
+    computed: {
+      canValidate() {
+        return this.canViewValidation && this.climatologistWrite;
+      },
+      canEdit() {
+        return this.canReview || this.canValidate;
+      },
+      chartRow() {
+        return this.chartKey && this.rawDataList.find(row => row.datetime === this.chartKey);
+      },
+      outsideFilters() {
+        return !!this.chartRow && !this.filtered.includes(this.chartRow);
+      },
+      tableRows() {
+        if (!this.outsideFilters) return this.filtered;
+        const included = new Set(this.filtered);
+        included.add(this.chartRow);
+        return this.rawDataList.filter(row => included.has(row));
+      },
+      hasVisibleValues() {
+        return this.series.some(line => line.show && this.chartCounts[line.field]);
+      },
+      // A table sort never changes the order of the original observations.
+      chartValues() {
+        if (!this.chartOpen) return null;
+        return this.series.map(line => this.rawDataList.map(row => {
+          const value = row[line.field];
+          return [Date.parse(row.datetime), this.plottable(value) ? Number(value) : null];
+        }));
+      },
+      chartCounts() {
+        const counts = {};
+        this.series.forEach(line => {
+          counts[line.field] = this.rawDataList.reduce(
+            (total, row) => total + Number(this.plottable(row[line.field])), 0
+          );
+        });
+        return counts;
+      },
+      missing() {
+        return Number(this.MISSING_VALUE);
+      },
+      stationList() {
+        const f = this.filter;
+        return this.stations.filter(
+          (s) =>
+            s.is_active === f.isActive &&
+            s.is_automatic === f.isAutomatic &&
+            (!f.stationAdminRegion || f.stationAdminRegion === s.region) &&
+            (!f.stationWatershed || f.stationWatershed === s.watershed)
+        );
+      },
+      dirty() {
+        return this.rawDataList.filter(this.modified);
+      },
+      lockedCount() {
+        return this.rawDataList.filter((r) => r.old.is_validated).length;
+      },
+      pending() {
+        return this.dirty.filter((r) => r.is_validated).length;
+      },
+      filtered() {
+        const f = this.filters;
+        const rows = this.rawDataList.filter(
+          (r) =>
+            (!f.modified || this.modified(r)) &&
+            (!f.status ||
+              (f.status === 'Validated'
+                ? r.old.is_validated
+                : f.status === 'Pending save'
+                ? r.is_validated && !r.old.is_validated
+                : !r.old.is_validated)) &&
+            this.flagFilters.every((x) => f[x.key] == null || (r[x.key] || 1) === f[x.key])
+        );
+        return rows;
+      },
+      pages() {
+        return Math.max(1, Math.ceil(this.tableRows.length / this.size));
+      },
+      eligible() {
+        return this.filtered.filter((r) => !r.old.is_validated);
+      },
+      chosen() {
+        return new Set(this.selected);
+      },
+      targets() {
+        return this.eligible.filter((r) => this.chosen.has(r.datetime));
+      },
+      group() {
+        return this.groups[this.bulk.final ? 1 : 0];
+      },
+      proposalControlledByFlag() {
+        return !this.bulk.final && [1, 4].includes(this.bulk.flag);
+      },
+      clearing() {
+        return this.targets.filter((r) => !this.blank(r.proposed_value)).length;
+      },
+      sourceOptions() {
+        const labels = {
+          Keep: 'Keep existing values', Specific: 'Set a specific value',
+          Measured: 'Use measured values', Proposed: 'Use proposed values',
+          'Existing consisted': 'Use existing consisted values',
+          Missing: 'Set to Missing', Clear: 'Clear proposed values'
+        };
+        return this.sources.map(value => ({ value, text: labels[value] }));
+      },
+      sources() {
+        return this.bulk.final
+          ? ['Keep', 'Measured', 'Proposed', 'Existing consisted', 'Specific']
+          : ['Keep', 'Measured', 'Specific', 'Missing', 'Clear'];
+      },
+      params() {
+        const c = this.currentSelection;
+        return {
+          station_id: c.stationId,
+          variable_id: c.variableId,
+          start_date: c.startDate + 'T' + c.startTime.slice(0, 5) + ':00',
+          end_date: c.endDate + 'T' + c.endTime.slice(0, 5) + ':00',
+        };
+      },
+      validRange() {
+        const p = this.params;
+        const start = moment.utc(p.start_date, moment.ISO_8601, true);
+        const end = moment.utc(p.end_date, moment.ISO_8601, true);
+        return (
+          start.isValid() &&
+          end.isValid() &&
+          !start.isAfter(end) &&
+          end.diff(start, 'days') < (this.filter.isAutomatic ? 9 : 33)
+        );
+      },
+      selectedStationName() {
+        const station = this.stations.find((station) => station.id === this.currentSelection.stationId);
+
+        return station ? station.label : 'No station selected';
       },
 
-      computed: {
-        baseURL() {
-          return "/";
+      selectedVariableName() {
+        const variable = this.variables.find(
+          (variable) => variable.variable === this.currentSelection.variableId
+        );
+
+        return variable ? variable.variable_name : 'No variable selected';
+      },
+    },
+    watch: {
+      filter: {
+        deep: true,
+        handler() {
+          if (!this.stationList.some((s) => s.id === this.currentSelection.stationId)) {
+            this.currentSelection.stationId = null;
+            this.changeStation();
+          }
         },
-
-
-        stationList () {
-          let filteredStations = this.stations;
-
-          if(this.filter.stationAdminRegion)
-            filteredStations = filteredStations.filter(station => station.region == this.filter.stationAdminRegion);
-
-          if(this.filter.stationWatershed)
-            filteredStations = filteredStations.filter(station => station.watershed == this.filter.stationWatershed);
-
-          if(this.filter.stationProfile)
-            filteredStations = filteredStations.filter(station => station.profile == this.filter.stationProfile);
-
-          // filteredStations = filteredStations.filter(station => this.filter.isAutomatic == station.is_automatic);
-
-          filteredStations = filteredStations.filter(station => this.filter.isActive == station.is_active);
-
-          this.currentSelection.stationId = null;
-
-          return filteredStations;
+      },
+      currentSelection: {
+        deep: true,
+        handler() {
+          if (!this.dirty.length) this.resetResults();
+        },
+      },
+      filters: {
+        deep: true,
+        handler() {
+          this.clearChartRow();
+          this.selected = [];
+          this.page = 1;
+        },
+      },
+      pages(n) {
+        this.page = Math.min(this.page, n);
+      },
+      size() {
+        this.page = 1;
+      },
+      chartOpen(open) {
+        this.destroyGraph();
+        this.chartError = '';
+        if (open) this.$nextTick(this.scheduleGraph);
+      },
+      chartValues() {
+        this.scheduleGraph();
+      },
+      series: {
+        deep: true,
+        handler() {
+          if (!this._graph) return;
+          this.series.forEach((line, i) => this._graph.series[i].setVisible(line.show, false));
+          this._graph.redraw(false);
+        },
+      },
+      // Keep the temporary exception out of Vuetify's select-all calculation.
+      outsideFilters() {
+        if (this.chartRow) this.chartRow.isSelectable = !this.outsideFilters && !this.chartRow.old.is_validated;
+      },
+    },
+    methods: {
+      resetResults() {
+        this.rawDataList = [];
+        this.hasPerformedSearch = false;
+        this.selected = [];
+        this.skips = [];
+        this.chartKey = null;
+        this.page = 1;
+        this.chartOpen = false;
+        this.series.forEach(line => { line.show = true; });
+      },
+      resetFilters() {
+        this.filters = emptyFilters();
+      },
+      toast(text, color = 'success') {
+        this.snackbar = { text, color, show: true };
+      },
+      error(e) {
+        this.request_error_message = e.response?.data?.message || e.message || 'Request failed.';
+        this.request_error = true;
+        this.toast(this.request_error_message, 'error');
+      },
+      async getAll(path) {
+        const rows = [];
+        let url = '/' + path;
+        while (url) {
+          const data = (await axios.get(url)).data;
+          rows.push(...data.results);
+          const next = data.next && new URL(data.next, location.href);
+          url = next && next.pathname + next.search;
+        }
+        return rows;
+      },
+      changeStation() {
+        this.currentSelection.variableId = null;
+        this.loadVariables();
+      },
+      async loadVariables() {
+        this.variables = [];
+        const id = this.currentSelection.stationId;
+        if (!id) return;
+        try {
+          const data = await this.getAll('api/stations_variables/?station_id=' + id);
+          if (id === this.currentSelection.stationId) this.variables = data;
+        } catch (e) {
+          this.error(e);
         }
       },
-
-      methods: {
-        getQualityFlags() {
-          this.getAll(`api/quality_flags`).then((data) => {
-            this.qualityFlags = data;
-            data.forEach((qualityFlag) => {
-              this.qualityFlagsDict[qualityFlag.id] = {
-                name: qualityFlag.name,
-                color: qualityFlag.color,
-              };
-            });
-          });
-        },
-
-
-        getStationVariables(stationId) {
-          this.getAll(`api/stations_variables/?station_id=${stationId}`).then(
-            (data) => (this.variables = data)
-          );
-        },
-
-        
-        parsePatchParameters(item) {
-          let params = "?station_id=" + item.station_id;
-          params += "&variable_id=" + item.variable_id;
-          params += "&datetime=" + item.datetime; // taking datetime in tz aware utc
-
-          return params;
-        },
-
-
-        paintFlag(result) {
-          if (result == null) return;
-          return this.qualityFlagsDict[result]?.color;
-        },
-
-
-        isUpdated(item) {
-          return (
-            item.consisted != item.old.consisted ||
-            item.manual_flag != item.old.manual_flag ||
-            item.remarks != item.old.remarks
-          );
-        },
-
-
-        parseParameters() {
-          let params = "?station_id=" + this.currentSelection.stationId;
-          params += "&variable_id=" + this.currentSelection.variableId;
-
-          params +=
-          "&start_date=" +
-          this.formatDatetimeForRequest(
-            `${this.currentSelection.startDate} ${this.currentSelection.startTime}`
-          );
-
-          params +=
-          "&end_date=" +
-          this.formatDatetimeForRequest(
-            `${this.currentSelection.endDate} ${this.currentSelection.endTime}`
-          );
-
-          // params += "&is_automatic=" + this.filter.isAutomatic;
-
-          return params;
-        },
-
-
-        getAll(path, url, oldData = []) {
-          return fetch(`${this.baseURL}${path}`)
-            .then((res) => {
-              if (!res.body) {
-                return { next: null, results: [] };
-              }
-
-              return res.json();
-            })
-            .then(async (data) => {
-              const values = [...oldData, ...data.results];
-              if (!!data.next) {
-                return await getAll(
-                  context,
-                  path,
-                  `${this.baseURL}/${path}/${data.next.substr(
-                    data.next.indexOf(`/${path}`)
-                  )}`,
-                  values
-                );
-              }
-              return values;
-            });
-        },
-
-
-        doSearch() {
-          this.searchAction = true;
-          this.loading = true;
-          this.rawDataList = [];
-
-          axios.get(`/api/quality_control/${this.parseParameters()}`)
-            .then(res => {
-              this.taskId = res.data.task_id;
-              this.startPolling();
-            })
-            .catch(err => {
-              this.loading = false;
-              this.request_error = true;
-              this.request_error_message = err?.response?.data?.message || "Request failed";
-            });
-        },
-
-
-        clear_output_table() {
-          this.rawDataList = [];
-        },
-
-
-        formatDatetimeForRequest(datetime) {
-          if(this.currentSelection.stationId != null){
-
-            return moment.utc(datetime).format("YYYY-MM-DDTHH:mm:ss");
-
-          }
-          else {
-            console.error("Current Station Selection is null, cannot format datetime for request.")
-          }
-        },
-
-
-        formatDatetimeForDataTable(datetime, offset_min) {
-          if (!datetime) return "";
-              
-          return moment
-              .utc(datetime)            // 1. Parse input strictly as UTC
-              .utcOffset(offset_min)    // 2. Shift time by offset_min
-              .format("YYYY-MM-DD HH:mm");
-        },
-
-
-        handleUpdate(item) {
-          this.loading = true;
-
-          this.searchAction = false; // not a search action
-
-          this.savingBulk = false; // not a bulk save action
-
-          this.updatingItem = item;
-
-          axios.patch(`/api/quality_control/${this.parsePatchParameters(item)}`, {
-            manual_flag: item.manual_flag,
-            consisted: item.consisted,
-            remarks: item.remarks,
-          })
-          .then(res => {
-            this.taskId = res.data.task_id;
-            this.startPolling();
-          })
-          .catch(err => {
-            this.loading = false;
-            this.request_error = true;
-            this.request_error_message = err?.response?.data?.message || "Request failed";
-          });
-        },
-
-
-        // Open dialog when aqc chip is clicked
-        openAqcDetails(item) {
-
-          // start loading
-          this.loading = true;
-        
-          // reset the aqc details
-          this.aqcDetailsItems = [];
-
-          //set metadata
-          this.aqcDetailsMetadata = {
-            datetime: item.formated_datetime,
-            measured: item.measured,
-            final_flag: item.automatic_flag,
-            description: `
-                          The Overall AQC Quality Flag follows a worst-case priority: Bad overrides Suspicious, 
-                          which overrides Good. Data is only flagged as 'Good' if all threshold 
-                          checks pass.
-                          `,
-          }
-
-          axios.get("/api/quality_control/description/", {
-            params: {
-              station_id: this.currentSelection.stationId,
-              variable_id: this.currentSelection.variableId,
-              datetime: item.datetime, // sending the utc time instead of the formatted time because this particular view requires tz aware utc values. This saves us from having to re translate the tz on the backend
+      async task(request) {
+        const id = (await request).data.task_id;
+        if (!id) throw Error('No task ID returned.');
+        for (let i = 0; i < 300; i++) {
+          const result = (await axios.get('/api/task/' + id + '/')).data;
+          if (result.status === 'completed') return result.data;
+          if (result.status === 'failed') throw Error(result.message || 'Task failed.');
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        throw Error('Status unknown for task ' + id + '. Check the data before retrying.');
+      },
+      async doSearch() {
+        if (this.loading || this.dirty.length || !this.validRange) return;
+        this.loading = true;
+        this.request_error = false;
+        try {
+          const data = await this.task(axios.get('/api/quality_control/get/', { params: this.params }));
+          this.resetFilters();
+          this.resetResults();
+          // Unmount the previous chart before a repeat search opens a fresh one.
+          await this.$nextTick();
+          this.stationOffset = Number(data.station_utc_offset);
+          this.rawDataList = data.results.map((r) => {
+            r.formated_datetime = moment
+              .utc(r.datetime)
+              .add(Number(data.station_utc_offset), 'minutes')
+              .format(r.is_daily ? 'DD MMM YYYY' : 'DD MMM YYYY HH:mm');
+            for (const key of ['measured', 'proposed_value', 'consisted']) {
+              if (r[key] != null) r[key] = Number(r[key]);
             }
-          })
-          .then(res => {
-            //console.log(res.data)
+            if (!this.canViewValidation) {
+              delete r.consisted;
+              delete r.validated_flag;
+              delete r.validated_remarks;
+            }
+            r.isSelectable = !r.is_validated;
+            r.old = this.snapshot(r);
+            return r;
+          });
+          this.hasPerformedSearch = true;
+          this.chartOpen = this.rawDataList.length > 0;
+        } catch (e) {
+          this.error(e);
+        } finally {
+          this.loading = false;
+        }
+      },
+      async fillMissing() {
+        if (!this.canReview) return;
+        if (this.dirty.length || this.loading) return;
+        this.loading = true;
+        this.insertMissingDialog = false;
+        let reload = false;
+        try {
+          const result = await this.task(
+            axios.post('/api/quality_control/fill_missing/', {
+              ...this.params,
+              interval_seconds: this.selectedInterval,
+            })
+          );
+          if (result.limit_violation) this.toast(result.limit_violation, 'warning');
+          else {
+            this.toast(result.inserted_count + ' missing observations inserted.');
+            reload = true;
+          }
+        } catch (e) {
+          this.error(e);
+        } finally {
+          this.loading = false;
+        }
+        if (reload) this.doSearch();
+      },
+        getHeaderGroups(visibleHeaders) {
+          const definitions = [
+            {
+              id: "observation",
+              label: "Observation",
+              columns: ["datetime", "measured", "automatic_flag"],
+            },
+            {
+              id: "manual",
+              label: "Manual Review",
+              columns: ["manual_flag", "proposed_value", "remarks"],
+            },
+            {
+              id: "validation",
+              label: "Climatologist Validation",
+              columns: [
+                "consisted",
+                "validated_flag",
+                "validated_remarks",
+                "is_validated",
+              ],
+            },
+          ];
 
-            // set aqc details
-            // fall back on 1 which is the quality flag for "Not Checked"
-            this.aqcDetailsItems.push(
-              {
-                threshold: "Range Check",
-                quality_flag: item.qc_range_quality_flag || 1,
-                description: res.data.qc_range_description
-              },
-              {
-                threshold: "Step Check",
-                quality_flag: item.qc_step_quality_flag || 1,
-                description: res.data.qc_step_description
-              },
-              {
-                threshold: "Persist Check",
-                quality_flag: item.qc_persist_quality_flag || 1,
-                description: res.data.qc_persist_description
-              },
+          const groups = [];
+
+          // Use the rendered columns, including the selection checkbox.
+          visibleHeaders.forEach((header, index) => {
+            const definition = definitions.find(group =>
+              group.columns.includes(header.value)
             );
 
-            // Show dialog
-            this.aqcDetails = true;
-            // set loading to false
-            this.loading = false;
-          })
-          .catch(err => {
-            this.request_error = true;
-            this.request_error_message =
-              err?.response?.data?.message || "Request failed";
+            const id = definition ? definition.id : header.value;
+            const previous = groups[groups.length - 1];
+
+            if (definition && previous && previous.id === id) {
+              previous.colspan += 1;
+            } else {
+              groups.push({
+                key: `${id}-${index}`,
+                id,
+                label: definition ? definition.label : "",
+                colspan: 1,
+                separator: definition ? id !== "observation" : false,
+              });
+            }
           });
 
-          // set loading to false
+          return groups;
+        },
+
+
+
+      getRowClass(item) {
+        const state = item.old.is_validated
+          ? 'qc-row-validated'
+          : this.modified(item) ? 'qc-row-unsaved' : '';
+        return item.datetime === this.chartKey ? state + ' dv-chart-target' : state;
+      },
+      statusText(item) {
+        if (item.old.is_validated) return 'Validated · Unvalidate observation';
+        return item.is_validated ? 'Pending validation · Cancel validation' : 'Validate observation';
+      },
+      copyProposal(item) {
+        try { this.copy(item, item.proposed_value); }
+        catch (e) { this.toast(e.message, 'error'); }
+      },
+      selectRows(rows) {
+        this.selected = rows.filter(row => row.isSelectable).map(row => row.datetime);
+      },
+      flagOptions(key, label) {
+        return [{ text: label, value: 'any' }].concat(
+          this.flags(key).map(flag => ({ text: flag.name, value: flag.id }))
+        );
+      },
+      flags(key) {
+        return key === 'validated_flag' ? this.validatedQualityFlags : this.qualityFlags;
+      },
+      manualFlagOptions(r) {
+        if (this.plottable(r.measured)) return this.qualityFlags;
+        return this.qualityFlags.map(flag => flag.id === 4
+          ? { ...flag, disabled: true, name: 'Good (no usable measurement)' }
+          : flag);
+      },
+      editable(r, g) {
+        return !r.old.is_validated && (g.final ? this.canValidate : this.canReview);
+      },
+      disabledValue(r, g) {
+        return g.final ? r.validated_flag === 5 : [null, 1, 4].includes(r.manual_flag);
+      },
+      blank(v) {
+        return v == null || String(v).trim() === '';
+      },
+      show(v) {
+        return this.blank(v) ? '—' : v;
+      },
+      snapshot(r) {
+        return Object.fromEntries(fields.map((k) => [k, r[k]]));
+      },
+      changed(r, k) {
+        return r.old[k] !== r[k];
+      },
+      modified(r) {
+        return fields.some((k) => this.changed(r, k));
+      },
+      undo(r) {
+        Object.assign(r, r.old);
+      },
+      discardAll() {
+        this.dirty.forEach(this.undo);
+        this.discard = false;
+        this.filters.modified = false;
+        this.selected = [];
+      },
+      setFlag(r, g, flag, quiet = false) {
+        if (!this.editable(r, g)) return;
+        if (!g.final) {
+          const previous = r.proposed_value;
+          if (flag === 4) {
+            if (!this.plottable(r.measured)) {
+              const message = 'Good requires a usable measured value.';
+              if (quiet) throw Error(message);
+              this.toast(message, 'warning');
+              return;
+            }
+            r.proposed_value = Number(r.measured);
+            if (!quiet && !this.blank(previous) && Number(previous) !== r.proposed_value)
+              this.toast('Good replaced the proposal with the measured value. Undo the row to restore it.', 'warning');
+          } else if (flag == null || flag === 1 || r.manual_flag === 4) {
+            r.proposed_value = null;
+            if (!quiet && !this.blank(previous))
+              this.toast('Proposed value cleared. Undo the row to restore it.', 'warning');
+          }
+        }
+        r[g.flag] = flag;
+        if (g.final) {
+          if (flag === 5) r.consisted = this.missing;
+          else if (Number(r.consisted) === this.missing) r.consisted = null;
+          if (flag !== 4 && flag !== 5) r.is_validated = false;
+        }
+      },
+      inputNumber(r, g, text) {
+        r[g.val] = this.blank(text) ? null : text;
+      },
+      number(v) {
+        if (this.blank(v)) return null;
+        if (
+          !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(String(v).trim()) ||
+          !Number.isFinite(Number(v))
+        )
+          throw Error('Enter a valid number.');
+        return Number(v);
+      },
+      finishNumber(r, g) {
+        try {
+          const v = this.number(r[g.val]);
+          if (g.final) this.copy(r, v);
+          else r[g.val] = v;
+        } catch (e) {
+          this.toast(e.message, 'error');
+        }
+      },
+      copy(r, value) {
+        const v = this.number(value);
+        if (r.validated_flag === 5 && v !== this.missing) r.validated_flag = 1;
+        r.consisted = v;
+        if (v === this.missing) r.validated_flag = 5;
+      },
+      normalize(r) {
+        if (r.manual_flag === 4 && (this.changed(r, 'manual_flag') || this.changed(r, 'proposed_value'))) {
+          if (!this.plottable(r.measured)) throw Error('Good requires a usable measured value.');
+          r.proposed_value = Number(r.measured);
+        } else if (this.changed(r, 'proposed_value')) {
+          r.proposed_value = this.number(r.proposed_value);
+        }
+        if (!this.canValidate) return;
+        if (this.changed(r, 'consisted')) this.copy(r, r.consisted);
+        if (r.validated_flag === 5 && this.changed(r, 'validated_remarks')) r.consisted = this.missing;
+        if (r.validated_flag === 5 && (this.changed(r, 'validated_flag') || r.is_validated))
+          r.consisted = this.missing;
+        if (!r.is_validated) return;
+        if (![4, 5].includes(r.validated_flag)) throw Error('Select Good or Missing first.');
+        if (r.validated_flag === 4) {
+          if (this.blank(r.consisted)) r.consisted = this.number(r.measured);
+          if (r.consisted == null || r.consisted === this.missing)
+            throw Error('Good requires a usable value.');
+        }
+      },
+      toggleValidation(r) {
+        if (!this.canValidate) return;
+        const work = { ...r, is_validated: !r.is_validated };
+        try {
+          this.normalize(work);
+          Object.assign(r, work);
+        } catch (e) {
+          this.toast(e.message, 'warning');
+        }
+      },
+      openBulk(final) {
+        if (final ? !this.canValidate : !this.canReview) return;
+        this.bulk = {
+          final,
+          flag: null,
+          source: 'Keep',
+          value: '',
+          notes: 'Keep',
+          text: '',
+          validate: false,
+        };
+        this.bulkDialog = true;
+      },
+      applyBulk() {
+        if (this.bulk.final ? !this.canValidate : !this.canReview) return;
+        const b = this.bulk,
+          g = this.group;
+        if (b.source === 'Specific') {
+          try {
+            if (this.number(b.value) == null) throw Error('Enter the value to apply.');
+          } catch (e) {
+            this.toast(e.message, 'error');
+            return;
+          }
+        }
+        if (b.notes === 'Replace' && !b.text.trim()) {
+          this.toast('Enter remarks or select Clear.', 'warning');
+          return;
+        }
+        const skipped = [];
+        let count = 0;
+        for (const row of this.targets) {
+          const r = { ...row };
+          try {
+            if (b.flag != null) this.setFlag(r, g, b.flag, true);
+            if (b.final && b.flag === 4 && b.source === 'Keep' && Number(row.consisted) === this.missing)
+              throw Error('Select a replacement for the missing value');
+            if (b.source !== 'Keep' && !this.proposalControlledByFlag && !(b.final && b.flag === 5)) {
+              if (!g.final && this.disabledValue(r, g) && (b.source !== 'Clear' || r.manual_flag === 4))
+                throw Error('This manual flag controls the proposed value');
+              const value = {
+                Measured: r.measured,
+                Proposed: r.proposed_value,
+                Specific: b.value,
+                'Existing consisted': r.consisted,
+                Missing: this.missing,
+                Clear: null,
+              }[b.source];
+              if (b.source !== 'Clear' && this.blank(value))
+                throw Error(b.source + ' value unavailable');
+              if (g.final) {
+                if (b.source === 'Existing consisted' && Number(value) === this.missing && b.flag !== 5)
+                  throw Error('Missing cannot be approved as Good');
+                if (b.flag === 4 && Number(value) === this.missing)
+                  throw Error('Missing cannot be approved as Good');
+                if (b.flag == null && r.validated_flag === 5 && Number(value) !== this.missing)
+                  throw Error('Change Missing flag before replacing the value');
+                this.copy(r, value);
+              } else r.proposed_value = this.number(value);
+            }
+            if (b.notes !== 'Keep') r[g.note] = b.notes === 'Clear' ? null : b.text;
+            if (g.final && b.validate) r.is_validated = true;
+            this.normalize(r);
+            if (fields.some((k) => row[k] !== r[k])) {
+              Object.assign(row, r);
+              count++;
+            }
+          } catch (e) {
+            skipped.push({ label: r.formated_datetime, reason: e.message });
+          }
+        }
+        this.bulkDialog = false;
+        this.selected = [];
+        this.results(count + ' changed in the table', skipped);
+      },
+      results(message, skipped) {
+        this.outcome = message;
+        this.skips = skipped;
+        this.report = !!skipped.length;
+        if (!this.report) this.toast(message);
+      },
+      async save(single = null) {
+        if (!this.canEdit || (single && !this.canValidate)) return;
+        if (this.loading) return;
+        this.unlock = null;
+        this.loading = true;
+        this.request_error = false;
+        try {
+          const targets = single ? [single] : this.dirty;
+          const rows = [],
+            skips = [];
+          const byDate = new Map(targets.map((r) => [r.datetime, r]));
+          for (const r of targets) {
+            let changes = { is_validated: false };
+            if (!single) {
+              const work = { ...r };
+              try {
+                this.normalize(work);
+              } catch (e) {
+                skips.push({ label: r.formated_datetime, reason: e.message });
+                continue;
+              }
+              Object.assign(r, work);
+              changes = Object.fromEntries(
+                fields.filter((k) => this.changed(r, k)).map((k) => [k, r[k]])
+              );
+              // A new correction may equal the old automatic proposal.
+              if (r.old.manual_flag === 4 && this.changed(r, 'manual_flag'))
+                changes.proposed_value = r.proposed_value;
+              if (!Object.keys(changes).length) continue;
+            }
+            rows.push({ datetime: r.datetime, version: r.version, changes });
+          }
+          if (!rows.length) {
+            this.results('0 saved', skips);
+            return;
+          }
+          const url = '/api/quality_control/' + (single ? 'update' : 'bulksave') + '/';
+          const { station_id, variable_id } = this.params;
+          const result = await this.task(
+            axios.patch(url, { rows }, { params: { station_id, variable_id } })
+          );
+          for (const entry of result.saved) {
+            const r = byDate.get(entry.datetime);
+            if (single) r.is_validated = false;
+            r.version = entry.version;
+            r.isSelectable = !r.is_validated;
+            r.old = this.snapshot(r);
+          }
+          for (const s of result.skipped)
+            skips.push({ label: byDate.get(s.datetime).formated_datetime, reason: s.reason });
+          this.selected = [];
+          this.results(result.saved.length + (single ? ' unvalidated' : ' saved'), skips);
+        } catch (e) {
+          this.error(e);
+        } finally {
           this.loading = false;
-        },
-
-
-        startPolling() {
-          if (this.pollingInterval) {
-            clearInterval(this.pollingInterval);
+        }
+      },
+      beforeLeave(e) {
+        if (this.dirty.length || this.loading) {
+          e.preventDefault();
+          e.returnValue = '';
+        }
+      },
+      plottable(value) {
+        return !this.blank(value) && Number(value) !== this.missing && Number.isFinite(Number(value));
+      },
+      // Use one comparator for Vuetify and page lookup, including ties.
+      sortObservations(rows, fields, desc) {
+        const field = fields[0];
+        if (!field) return rows;
+        const value = row => field === 'datetime' ? Date.parse(row.datetime) : row[field];
+        return rows.sort((a, b) => {
+          const left = value(a), right = value(b);
+          if (left === right) return 0;
+          const order = left == null ? -1 : right == null ? 1 : left < right ? -1 : 1;
+          return desc[0] ? -order : order;
+        });
+      },
+      clearChartRow() {
+        const current = this.chartRow;
+        if (current) current.isSelectable = !current.old.is_validated;
+        this.chartKey = null;
+      },
+      async locateObservation(row) {
+        if (!row || this.loading || !this.rawDataList.includes(row)) return;
+        this.clearChartRow();
+        this.chartKey = row.datetime;
+        row.isSelectable = !row.old.is_validated && !this.outsideFilters;
+        // Let a previously empty table mount before applying the page.
+        await this.$nextTick();
+        if (row !== this.chartRow) return;
+        const sorted = this.sortObservations(this.tableRows.slice(), this.sortFields, this.sortDescending);
+        const index = sorted.indexOf(row);
+        if (index < 0) return;
+        this.page = Math.floor(index / this.size) + 1;
+        await this.$nextTick();
+        requestAnimationFrame(() => {
+          if (row !== this.chartRow) return;
+          const table = this.$refs.observationTable;
+          const target = table && table.querySelector('tbody tr.dv-chart-target');
+          if (!target) return;
+          const date = target.querySelector('.dv-observation-date');
+          if (date) date.focus({ preventScroll:true });
+          (date || target).scrollIntoView({
+            block:'center', inline:'nearest',
+            behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+          });
+        });
+      },
+      destroyGraph() {
+        cancelAnimationFrame(this._graphFrame);
+        if (this._graphObserver) this._graphObserver.disconnect();
+        if (this._graph) this._graph.destroy();
+        this._graph = this._graphObserver = null;
+      },
+      scheduleGraph() {
+        cancelAnimationFrame(this._graphFrame);
+        if (!this.chartOpen) return;
+        this._graphFrame = requestAnimationFrame(() => {
+          if (!this.chartOpen || !this.$refs.graph) return;
+          try {
+            this.renderGraph();
+          } catch (error) {
+            this.destroyGraph();
+            this.chartError = 'Chart unavailable. Check that the base template loads Highcharts.';
+            console.error('Data Validation chart', error);
           }
-
-          this.pollingStatus();
-
-          this.pollingInterval = setInterval(() => {
-            this.pollingStatus();
-          }, this.pollingDelay);
-        },
-
-
-        stopPolling() {
-          if (this.pollingInterval) {
-            clearInterval(this.pollingInterval);
-            this.pollingInterval = null;
+        });
+      },
+      renderGraph() {
+        const host = this.$refs.graph;
+        const rows = this.rawDataList;
+        const data = this.chartValues;
+        if (!rows.length || !data) return;
+        // A single correction surrounded by missing values needs a marker even
+        // when Highcharts suppresses ordinary markers on a dense line.
+        const points = values => values.map(([x,y], i) => {
+          if (y != null && (i === 0 || values[i-1][1] == null) &&
+              (i === values.length-1 || values[i+1][1] == null)) {
+            return { x, y, marker:{ enabled:true, radius:4 } };
           }
-        },
-
-
-        pollingStatus() {
-          axios.get(`/api/task/${this.taskId}/`)
-            .then(res => {
-              const status = res.data.status;
-
-              var itemCount = 0;
-              
-              if (status === "completed") {
-                this.stopPolling();
-
-                // if polling was for a search action
-                if (this.searchAction) {
-                  this.rawDataList = res.data.data.results.map((record) => {
-                    // Store the original editable values so we can detect later changes.
-                    record["old"] = {
-                      consisted: record.consisted,
-                      manual_flag: record.manual_flag,
-                      remarks: record.remarks,
-                    };
-
-                    record["formated_datetime"] = this.formatDatetimeForDataTable(record.datetime, res.data.data.station_utc_offset);
-
-                    return record;
-                  });
-
-                  itemCount = this.rawDataList.length;
-                }
-                else if (this.savingBulk) {
-                  this.savingBulk = false; // reset bulk save
-                  this.doSearch(); // reload search
-
-                  return
-                }
-                // for regular single update operations
-                else if(this.updatingItem) {
-                  this.updatingItem["old"] = {
-                    consisted: this.updatingItem.consisted,
-                    manual_flag: this.updatingItem.manual_flag,
-                    remarks: this.updatingItem.remarks,
-                  };
-                }
-
-                this.request_error = false;
-                this.updatingItem = null;
-                this.selectedRows = []; // reset selected rows
-                this.loading = false;
-
-                // if item count is 0 let the user know no rowws were retrieved and we are searching
-                if(itemCount == 0 && this.searchAction) {
-                  this.request_error = true;
-                  this.request_error_message = "No data available!";
-                };
+          return { x,y };
+        });
+        if (this._graph) {
+          // Keep the user's zoom and legend choices when editing an observation.
+          this._graph.series.forEach((line, i) => line.setData(points(data[i]), false, false, false));
+          this._graph.redraw(false);
+          return;
+        }
+        const vm = this;
+        const daily = rows.every(row => row.is_daily);
+        const offset = Number(this.stationOffset || 0);
+        const sameDate = rows[0].formated_datetime.slice(0,11) === rows[rows.length-1].formated_datetime.slice(0,11);
+        const patterns = ['Solid', 'Dash', 'Dot'];
+        const symbols = ['circle', 'diamond', 'square'];
+        // An isolated marker can receive a click before Highcharts resolves
+        // its hover point. Prefer the actual SVG marker on either click path.
+        const navigate = (event, hover) => {
+          const chart = vm._graph;
+          if (!chart) return;
+          const target = event.target;
+          if (target && target.classList && target.classList.contains('highcharts-point')) {
+            for (const line of chart.series) {
+              if (!line.visible) continue;
+              const hit = line.points.find(p => p.graphic && p.graphic.element === target);
+              if (hit) return vm.locateObservation(vm.rawDataList[hit.index]);
+            }
+          }
+          if (hover) return vm.locateObservation(vm.rawDataList[hover.index]);
+          // Shared tooltips may route a tap through the plot rather than a series.
+          // Only navigate when the tap lands within the marker radius.
+          let closest = null, distance = 6;
+          for (const line of chart.series) {
+            if (!line.visible) continue;
+            for (const p of line.points) {
+              if (p.isNull || p.plotY == null) continue;
+              const d = Math.hypot(p.plotX + chart.plotLeft - event.chartX,
+                                   p.plotY + chart.plotTop - event.chartY);
+              if (d < distance) { closest = p; distance = d; }
+            }
+          }
+          if (closest) vm.locateObservation(vm.rawDataList[closest.index]);
+        };
+        // Never put the Highcharts instance in reactive Vue data or change global time settings.
+        this._graph = window.Highcharts.chart(host, {
+          chart: {
+            type:'line', animation:false, height:280, spacing:[10,22,21,6],
+            events:{ click(event) { navigate(event); } },
+            zoomType:'x', zooming:{ type:'x' }, style:{ fontFamily:'inherit' },
+          },
+          title:{ text:null },
+          time:{ useUTC:true },
+          legend:{ enabled:false },
+          xAxis:{
+            type:'datetime', crosshair:{ color:'#95a6bb', dashStyle:'ShortDash' },
+            minTickInterval:daily ? 86400000 : undefined,
+            tickPixelInterval:daily || sameDate ? 100 : 155, lineColor:'#dce3eb', tickLength:0,
+            labels:{
+              style:{ color:'#566579', fontSize:'12px' },
+              formatter() {
+                const time = moment.utc(this.value).add(offset,'minutes');
+                return time.format(daily ? 'DD MMM' : sameDate ? 'HH:mm' : 'DD MMM HH:mm');
               }
-
-              if (status === "failed") {
-                this.stopPolling();
-                this.loading = false;
-                this.searchAction = false;
-                this.request_error = true;
-                this.request_error_message = res.data.message || "An error Occured, please see logs.";
-                this.updatingItem = null;
-                this.savingBulk = false;
+            }
+          },
+          yAxis:{
+            title:{ text:null }, gridLineColor:'#e8ecf1', tickPixelInterval:48,
+            labels:{ style:{ color:'#566579', fontSize:'12px' } }
+          },
+          tooltip:{
+            shared:true, backgroundColor:'#ffffff', borderColor:'#dfe5ed', borderRadius:8,
+            padding:12, shadow:false, animation:false,
+            formatter() {
+              const points = this.points || [this];
+              const first = points[0].point || points[0];
+              const row = vm.rawDataList[first.index];
+              if (!row) return false;
+              const lines = ['<b>' + row.formated_datetime + '</b>'];
+              vm.series.forEach(line => {
+                if (!line.show) return;
+                const value = row[line.field];
+                const label = vm.plottable(value) ? Number(value) :
+                  !vm.blank(value) && Number(value) === vm.missing ? 'Missing' : '—';
+                lines.push('<span style="color:' + line.color + '">●</span> ' +
+                  line.name + ' <b>' + label + '</b>');
+              });
+              return lines.join('<br/>');
+            }
+          },
+          plotOptions:{
+            series:{
+              animation:false, connectNulls:false, cursor:'pointer',
+              boostThreshold:0, turboThreshold:0, states:{ inactive:{opacity:1} },
+              point:{
+                events:{
+                  click(event) {
+                    // All visible series retain null slots, so index always addresses
+                    // the original query, even after a zoom or table sort.
+                    navigate(event, this);
+                  }
+                }
               }
-            })
-            .catch(err => {
-              this.stopPolling();
-              this.loading = false;
-              this.searchAction = false;
-              this.request_error = true;
-              this.request_error_message = "An error occurred while checking task status.";
-              this.updatingItem = null;
-              this.savingBulk = false;
+            }
+          },
+          series:this.series.map((line,i) => ({
+            name:line.name, color:line.color, visible:line.show,
+            data:points(data[i]), dashStyle:patterns[i], lineWidth:i === 0 ? 2 : 2.5,
+            marker:{ symbol:symbols[i], radius:3, enabledThreshold:2, states:{hover:{radius:5}} },
+          }))
+        });
+        if (window.ResizeObserver) {
+          this._graphObserver = new ResizeObserver(() => {
+            if (this._graph) this._graph.reflow();
+          });
+          this._graphObserver.observe(host);
+        }
+      },
+      getQualityFlags() {
+        return this.getAll(`api/quality_flags`).then((data) => {
+          this.qualityFlags = data;
 
-              console.warn("This is the error!");
-              console.error(err);
-            });
-        },
+          data.forEach((qualityFlag) => {
+            this.qualityFlagsDict[qualityFlag.id] = {
+              name: qualityFlag.name,
+              color: qualityFlag.color,
+            };
+          });
 
+          // Allowing only the 'Not Checked', 'Good', 'Missing' for the validated flag
+          const validIds = [1, 4, 5];
+          this.validatedQualityFlags = data.filter((flag) => validIds.includes(flag.id));
+        });
+      },
+      paintFlag(result) {
+        if (result == null) return;
+        return this.qualityFlagsDict[result]?.color;
+      },
 
-        invertValue(bool){
-          bool = !bool;
-        },
+      qcFlagName(flagId) {
+        return (this.qualityFlagsDict[flagId] || {}).name || 'Not available';
+      },
 
+      qcMethodIcon(kind) {
+        return (
+          {
+            range: 'mdi-chart-bell-curve-cumulative',
+            step: 'mdi-chart-timeline-variant',
+            persist: 'mdi-timer-outline',
+          }[kind] || 'mdi-check-circle-outline'
+        );
+      },
 
-        setParamsAndRunQuery() {
-          const queryString = window.location.search;
-          const urlParams = new URLSearchParams(queryString);
+      qcSectionIcon(title) {
+        if (/assessment/i.test(title)) return 'mdi-clipboard-check-outline';
+        if (/threshold/i.test(title)) return 'mdi-tune-vertical';
+        if (/difference|comparison/i.test(title)) return 'mdi-swap-horizontal';
+        if (/evaluation/i.test(title)) return 'mdi-check-all';
+        return 'mdi-information-outline';
+      },
 
-          const stationId = urlParams.get('station_id')
-          const variableId = urlParams.get('variable_id')
-          const startDate = urlParams.get('start_date')
-          const startTime = urlParams.get('start_time')
-          const endDate = urlParams.get('end_date')
-          const endTime = urlParams.get('end_time')
+      qcToneIcon(tone) {
+        return (
+          {
+            passed: 'mdi-check-circle-outline',
+            failed: 'mdi-close-circle-outline',
+            warning: 'mdi-alert-circle-outline',
+            skipped: 'mdi-minus-circle-outline',
+          }[tone] || 'mdi-information-outline'
+        );
+      },
 
-          if(
-            stationId != null && variableId != null && 
-            startDate != null && endDate != null && 
-            startTime != null && endTime != null
-          ){
-            this.currentSelection.startDate = startDate;
-            this.currentSelection.endDate = endDate;
-            
-            this.currentSelection.startTime = startTime;
-            this.currentSelection.endTime = endTime;
+      qcToneColor(tone) {
+        return (
+          {
+            passed: 'success',
+            failed: 'error',
+            warning: 'warning',
+            skipped: 'blue-grey',
+          }[tone] || 'blue-grey'
+        );
+      },
 
-            this.currentSelection.variableId = Number(variableId);
-            this.currentSelection.stationId = Number(stationId);
+      // Render the backend's verbose description as a hierarchy of
+      // sections and readable label/value rows. Both new multiline
+      // descriptions and older ' || '-separated descriptions are supported.
+      //
+      // We intentionally use plain Vue interpolation, never v-html:
+      // a QC description is stored data, not trusted markup.
+      parseQcDescription(description) {
+        if (description === null || description === undefined || !String(description).trim()) {
+          return [];
+        }
 
-            this.getStationVariables(this.currentSelection.stationId);
-            this.doSearch();
-          }
-        },
+        const lines = String(description)
+          .replace(/\r\n?/g, '\n')
+          .replace(/\s*\|\|\s*/g, '\n')
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean);
 
-  
-        // Open dialog when Bulk Save is clicked
-        openBulkSave() {
-          // Prevent opening if nothing selected
-          if (this.selectedRows.length === 0) {
-            this.request_error = true;
-            this.request_error_message = "Select at least one row first.";
+        const sectionNames = {
+          'CONFIGURED THRESHOLDS (AS EVALUATED)': 'Configured thresholds',
+          'STEP DIFFERENCE': 'Step comparison',
+          EVALUATION: 'Threshold evaluations',
+          'FINAL ASSESSMENT': 'Final assessment',
+        };
+
+        const sections = [];
+        let current = { title: 'Observation details', entries: [] };
+
+        const flush = () => {
+          if (current.entries.length) sections.push(current);
+        };
+
+        lines.forEach((line) => {
+          const upper = line.toUpperCase();
+
+          // The name is already on the expansion panel header.
+          if (/^(RANGE|STEP|PERSISTENCE|PERSIST) QUALITY CONTROL$/.test(upper)) {
             return;
           }
 
-          // Reset dialog fields each time
-          this.bulkForm.manual_flag = null;
-          this.bulkForm.remarks = "";
+          const persistenceHeading = /^(GLOBAL|REFERENCE|CUSTOM) PERSISTENCE THRESHOLD$/.test(upper);
+          if (sectionNames[upper] || persistenceHeading) {
+            flush();
+            current = {
+              title:
+                sectionNames[upper] ||
+                line.toLowerCase().replace(/^\w/, (character) => character.toUpperCase()),
+              entries: [],
+            };
+            return;
+          }
 
-          // Show dialog
-          this.bulkDialog = true;
-        },
+          // The new Range/Step descriptions contain tier subheadings
+          // such as 'Global threshold:' before their comparison/result.
+          if (/^(Global|Reference|Custom) threshold:$/i.test(line)) {
+            current.entries.push({ kind: 'subheading', text: line.slice(0, -1), tone: 'neutral' });
+            return;
+          }
 
+          const colon = line.indexOf(':');
+          // Separate human-readable keys from values. A standalone legacy
+          // sentence with no colon remains intact as a narrative row.
+          const label = colon > 0 && colon < 56 ? line.slice(0, colon).trim() : '';
+          const value = label ? line.slice(colon + 1).trim() : line;
 
-        // Close dialog without saving
-        closeBulkSave() {
-          this.bulkDialog = false;
-        },
+          let tone = 'neutral';
+          if (/^(?:PASSED|GOOD)\b/i.test(value) && /^(?:Result|QC flag)$/i.test(label)) {
+            tone = 'passed';
+          } else if (/^(?:FAILED|BAD)\b/i.test(value) && /^(?:Result|QC flag)$/i.test(label)) {
+            tone = 'failed';
+          } else if (/\b(?:NOT EVALUATED|NOT CONFIGURED)\b/i.test(value)) {
+            tone = 'skipped';
+          } else if (
+            /\b(?:NOT CHECKED|INCOMPLETE|MISSING|SUSPICIOUS)\b/i.test(value) &&
+            /^(?:Result|QC flag|Global threshold|Reference threshold|Custom threshold)$/i.test(label)
+          ) {
+            tone = 'warning';
+          } else if (!label && /\b(?:Failed|failure)\b/i.test(line)) {
+            tone = 'failed';
+          } else if (!label && /\b(?:Passed|pass)\b/i.test(line)) {
+            tone = 'passed';
+          }
 
-
-        // Perform bulk save
-        saveBulk() {
-          this.savingBulk = true;
-          this.searchAction = false; // reset the search action
-          this.loading = true;
-          this.bulkDialog = false;
-
-          // collect selected datetimes (send the exact timestamp string)
-          const datetime_list = this.selectedRows.map(r => r.datetime);
-
-          axios.patch(
-            `/api/quality_control/bulksave/?station_id=${this.currentSelection.stationId}&variable_id=${this.currentSelection.variableId}`,
-            {
-              manual_flag: this.bulkForm.manual_flag,
-              remarks: this.bulkForm.remarks,
-              datetime_list, // array of ISO strings
-            }
-          )
-          .then(res => {
-            this.taskId = res.data.task_id;
-            this.startPolling();
-          })
-          .catch(err => {
-            this.loading = false;
-            this.savingBulk = false;
-            this.request_error = true;
-            this.request_error_message = err?.response?.data?.message || "Bulk save request failed.";
-          });
-        },
-
-      },
-
-      mounted() {
-
-        this.getQualityFlags();
-        axios.defaults.xsrfHeaderName = "X-CSRFToken";
-        axios.defaults.xsrfCookieName = "csrftoken";
-
-        window.addEventListener("load", () => {
-          this.setParamsAndRunQuery();
+          current.entries.push({ kind: 'detail', label, text: value, tone });
         });
 
+        flush();
+        return sections;
       },
 
-      beforeDestroy() {
+      // A short explanation in the closed panel helps an operator locate
+      // failures without opening every check. Prefer the backend's final
+      // 'Reason:' line, but gracefully fall back for older descriptions.
+      qcDescriptionPreview(description) {
+        if (!description || !String(description).trim()) return 'No detailed description available.';
 
-        this.stopPolling();
+        const text = String(description).replace(/\s*\|\|\s*/g, '\n');
+        const lines = text
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const reason = lines.find((line) => /^Reason:\s*/i.test(line));
+        if (reason) return reason.replace(/^Reason:\s*/i, '');
 
+        const significant = lines.find((line) =>
+          /\b(?:FAILED|NOT CHECKED|NOT EVALUATED|MISSING)\b/i.test(line)
+        );
+        if (significant) return significant;
+
+        const fallback = lines.find(
+          (line) => !/^(RANGE|STEP|PERSISTENCE|PERSIST) QUALITY CONTROL$/i.test(line)
+        );
+        return fallback || 'View detailed evaluation.';
+      },
+
+      // Clicking an AQC chip requests the original stored descriptions.
+      // Build the presentation once when the response arrives, not during
+      // each render, and expand any non-Good checks by default.
+      openAqcDetails(item) {
+        this.loading = true;
+        this.aqcDetailsItems = [];
+        this.aqcExpandedPanels = [];
+
+        this.aqcDetailsMetadata = {
+          datetime: item.formated_datetime,
+          measured: item.measured,
+          final_flag: item.automatic_flag,
+        };
+
+        axios
+          .get('/api/quality_control/description/', {
+            params: {
+              station_id: this.currentSelection.stationId,
+              variable_id: this.currentSelection.variableId,
+              // Use the original UTC instant; do not round-trip through
+              // the displayed station-local date/time.
+              datetime: item.datetime,
+            },
+          })
+          .then((res) => {
+            const definitions = [
+              {
+                kind: 'range',
+                threshold: 'Range check',
+                flag: item.qc_range_quality_flag || 1,
+                description: res.data.qc_range_description,
+              },
+              {
+                kind: 'step',
+                threshold: 'Step check',
+                flag: item.qc_step_quality_flag || 1,
+                description: res.data.qc_step_description,
+              },
+              {
+                kind: 'persist',
+                threshold: 'Persistence check',
+                flag: item.qc_persist_quality_flag || 1,
+                description: res.data.qc_persist_description,
+              },
+            ];
+
+            this.aqcDetailsItems = definitions.map((check) => ({
+              kind: check.kind,
+              threshold: check.threshold,
+              quality_flag: check.flag,
+              description: check.description || '',
+              preview: this.qcDescriptionPreview(check.description),
+              sections: this.parseQcDescription(check.description),
+            }));
+
+            this.aqcExpandedPanels = this.aqcDetailsItems
+              .map((check, index) => ({ check, index }))
+              .filter((entry) => {
+                const flagName = this.qcFlagName(entry.check.quality_flag);
+                return flagName !== 'Not available' && !/^Good$/i.test(flagName);
+              })
+              .map((entry) => entry.index);
+
+            this.aqcDetails = true;
+          })
+          .catch((err) => {
+            this.request_error = true;
+            this.request_error_message =
+              err?.response?.data?.message || 'Unable to retrieve the AQC descriptions.';
+          })
+          .finally(() => {
+            this.loading = false;
+          });
+      },
+
+      openRemarksPreview(item, field) {
+        if (field === 'validated_remarks' && !this.canViewValidation) return;
+        this.remarksPreviewTitle = field === 'validated_remarks' ? 'Validated Remarks' : 'Remarks';
+
+        this.remarksPreviewText = item[field] || '';
+        this.remarksPreviewDialog = true;
+      },
+    },
+
+    async mounted() {
+      axios.defaults.xsrfHeaderName = 'X-CSRFToken';
+      axios.defaults.xsrfCookieName = 'csrftoken';
+      window.addEventListener('beforeunload', this.beforeLeave);
+
+      try {
+        await this.getQualityFlags();
+        const q = new URLSearchParams(location.search);
+        const station = this.stations.find((s) => s.id === Number(q.get('station_id')));
+        if (!station || !q.has('station_id')) return;
+        this.filter.isAutomatic = station.is_automatic;
+        this.filter.isActive = station.is_active;
+        this.currentSelection.stationId = station.id;
+        await this.loadVariables();
+        if (['variable_id', 'start_date', 'end_date', 'start_time', 'end_time'].every((k) => q.has(k))) {
+          Object.assign(this.currentSelection, {
+            variableId: Number(q.get('variable_id')),
+            startDate: q.get('start_date'),
+            endDate: q.get('end_date'),
+            startTime: q.get('start_time'),
+            endTime: q.get('end_time'),
+          });
+          await this.$nextTick();
+          this.doSearch();
+        }
+      } catch (e) {
+        this.error(e);
       }
-    });
-  </script>
-</div>
+    },
+    beforeDestroy() {
+      window.removeEventListener('beforeunload', this.beforeLeave);
+      this.destroyGraph();
+    },
+  });
+})();
+</script>
+  <style>
+/* SURFACE Data Validation — calm, data-first styling matching Data Inventory. */
+[v-cloak] { display: none !important; }
+.dv-page, .dv-app, .dv-main { width: 100%; background: #fff !important; }
+.dv-shell { padding: 10px 18px 42px; color: #303030; }
+.dv-heading { margin: 0 0 18px; }
+.dv-heading .srf-display-1 { display: block; line-height: 1.08; }
+.dv-heading p { margin: 18px 0 0; font-size: 14px; }
 
-<style>
-  .qc-manual-flag {
-    cursor: pointer;
-    padding-top: 20px;
-    padding-left: 5px;
-    width: 125px;
-  }
-  .qc-manual-flag input {
+.dv-query-panel { border: 1px solid #e2e3e5; border-radius: 12px; padding: 16px 17px 15px; }
+.dv-query-heading, .dv-results-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; }
+.dv-query-heading { margin-bottom: 17px; }
+.dv-query-heading h2, .dv-results-heading h2 { color: #333; font-weight: 500; font-size: 17px; margin: 0 0 4px; }
+.dv-query-heading p, .dv-results-heading p { font-size: 12px; color: #777; margin: 0; }
+.dv-query-heading .v-btn { margin-top: 1px; letter-spacing: 0; }
+.dv-advanced-filters { display: grid; grid-template-columns: 1fr 1fr 1fr auto; align-items: center; gap: 10px 14px; margin-bottom: 18px; padding: 13px; background: #fafbfc; border: 1px solid #ecedf0; border-radius: 4px; }
+.dv-active-switch { min-width: 153px; align-self: center; }
+.dv-station-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dv-station-fields .v-input, .dv-advanced-filters .v-input, .dv-period-row .v-input { margin-top: 0; }
+.dv-time-label { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #777; margin: 16px 0 12px; }
+.dv-period-row { display: flex; gap: 15px; align-items: end; }
+.dv-period-group { display: grid; grid-template-columns: minmax(145px, 1fr) minmax(105px, 0.7fr); gap: 10px; align-items: end; flex: 1 1 0; min-width: 0; }
+.dv-period-heading { grid-column: 1 / -1; font-size: 12px; font-weight: 500; color: #555; margin-bottom: -3px; }
+.dv-period-row .v-menu { min-width: 0; }
+.dv-period-row .v-input { min-width: 0; }
+.dv-search-action { margin-left: auto; flex: 0 0 auto; text-transform: none; letter-spacing: 0; margin-bottom: 0; }
+.dv-alert { margin-top: 14px; }
+
+.dv-results { margin-top: 26px; min-width: 0; }
+.dv-results-heading { margin: 0 0 14px; }
+.dv-result-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; color: #666; }
+.dv-result-counts span { padding: 5px 9px; border: 1px solid #e3e5e8; background: #fafafa; border-radius: 4px; white-space: nowrap; }
+.dv-result-counts strong { font-weight: 600; color: #333; }
+.dv-result-counts .dv-pending-count { border-color: #f3d99e; background: #fff8e1; }
+.dv-table-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 0 0 12px; }
+.dv-table-guidance { display: flex; align-items: center; gap: 6px; color: red; font-size: 12px; }
+.dv-table-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.dv-table-actions .v-btn { letter-spacing: 0 !important; text-transform: none !important; font-size: 12px; }
+.dv-empty-state { padding: 45px 15px; border: 1px solid #e5e5e5; border-radius: 4px; text-align: center; }
+.dv-empty-state h3 { font-size: 15px; font-weight: 500; margin: 8px 0 5px; color: #555; }
+.dv-empty-state p { font-size: 12px; color: #777; margin: 0; }
+/* Scroll belongs to the outer workspace, not the original table's internal styles. */
+.dv-table-scroll { overflow-x: auto; width: 100%; -webkit-overflow-scrolling: touch; }
+.dv-loading { display: flex; flex-direction: column; align-items: center; gap: 14px; color: white; }
+@media (max-width: 1100px) {
+  .dv-period-row { flex-wrap: wrap; }
+  .dv-period-group { flex: 1 1 45%; }
+  .dv-search-action { margin-left: auto; }
+}
+@media (max-width: 800px) {
+  .dv-shell { padding: 10px 10px 32px; }
+  .dv-advanced-filters { grid-template-columns: 1fr 1fr; }
+  .dv-period-group { flex: 1 1 100%; }
+}
+@media (max-width: 600px) {
+  .dv-station-fields, .dv-advanced-filters { grid-template-columns: 1fr; }
+  .dv-period-group { grid-template-columns: minmax(0, 1fr) minmax(95px, .7fr); }
+}
+
+
+/* ================================================================
+   AQC diagnostic dialog — expandable, structured QC descriptions
+   ================================================================ */
+.dv-aqc-dialog { border-radius: 8px !important; color: #303846; }
+.dv-aqc-dialog-header {
+  display: flex; align-items: flex-start; flex-wrap: nowrap;
+  padding: 18px 22px !important; gap: 12px;
+}
+.dv-aqc-title-wrap { min-width: 0; }
+.dv-aqc-eyebrow { font-size: 10px; font-weight: 750; color: #768292; letter-spacing: .11em; }
+.dv-aqc-title { margin-top: 4px; font-size: 20px; font-weight: 650; line-height: 1.25; color: #273240; }
+.dv-aqc-subtitle { margin-top: 5px; color: #798492; font-size: 12px; font-weight: 400; line-height: 1.5; }
+.dv-aqc-dialog-content { padding: 20px 22px 22px !important; }
+.dv-aqc-overview { border: 1px solid #e5e9ee; background: #fafbfc; border-radius: 7px; padding: 17px 18px; }
+.dv-aqc-overview-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.dv-aqc-overline { color: #6b7786; font-size: 10px; letter-spacing: .08em; font-weight: 750; }
+.dv-aqc-overall-status { margin-top: 8px; }
+.dv-aqc-flag { flex-shrink: 0; font-weight: 650; font-size: 11px !important; letter-spacing: .01em; }
+.dv-aqc-overview-note { color: #788391; font-size: 11px; max-width: 295px; line-height: 1.5; }
+.dv-aqc-observation-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 14px 28px; border-top: 1px solid #e8ebef; margin-top: 16px; padding-top: 16px;
+}
+.dv-aqc-observation-field { display: flex; flex-direction: column; min-width: 0; gap: 4px; }
+.dv-aqc-observation-field span { color: #7b8795; font-size: 11px; }
+.dv-aqc-observation-field strong { color: #344054; font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.dv-aqc-checks-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin: 23px 0 12px; }
+.dv-aqc-checks-heading h3 { font-size: 15px; font-weight: 650; color: #344054; margin: 0 0 4px; }
+.dv-aqc-checks-heading p { color: #778391; font-size: 12px; line-height: 1.5; margin: 0; }
+.dv-aqc-check-count { white-space: nowrap; color: #758394; font-size: 11px; }
+.dv-aqc-panels { display: flex; flex-direction: column; gap: 10px; }
+.dv-aqc-panels .dv-aqc-panel { border: 1px solid #e4e8ec !important; border-radius: 7px !important; background: white; box-shadow: none !important; overflow: hidden; }
+.dv-aqc-panels .dv-aqc-panel::before { box-shadow: none !important; }
+/* ============================================================
+   AQC DETAILS - UI POLISH
+   ============================================================ */
+
+/*
+ * Vuetify adds a separator to expansion panels after the first.
+ *
+ * Our panels already have their own borders and spacing.
+ * Remove Vuetify's extra separator to prevent double borders.
+ */
+.dv-aqc-panels .dv-aqc-panel::after {
+  display: none !important;
+}
+
+
+/*
+ * Expansion panel headers.
+ * Use a subtle background transition rather than a harsh effect.
+ */
+.dv-aqc-panel-header {
+  padding: 16px 17px !important;
+  min-height: 76px !important;
+  transition: background-color .16s ease;
+}
+
+
+/*
+ * Remove Vuetify's default dark focus/active overlay.
+ *
+ * This affects only the AQC expansion headers and
+ * the close button inside the AQC dialog.
+ */
+.dv-aqc-panels .dv-aqc-panel-header::before,
+.dv-aqc-dialog-header .dv-aqc-close-btn::before {
+  opacity: 0 !important;
+}
+
+
+/*
+ * Subtle hover backgrounds.
+ */
+.dv-aqc-panels .dv-aqc-panel-header:hover {
+  background: #fafbfc;
+}
+
+.dv-aqc-dialog-header .dv-aqc-close-btn:hover {
+  background: #f5f7f9;
+}
+
+
+/*
+ * Preserve a visible focus indicator for keyboard users.
+ */
+.dv-aqc-panels .dv-aqc-panel-header:focus-visible,
+.dv-aqc-dialog-header .dv-aqc-close-btn:focus-visible {
+  outline: 2px solid #1976d2;
+  outline-offset: -3px;
+}
+.dv-aqc-panel-heading { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding-right: 9px; }
+.dv-aqc-method-icon { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 7px; display: flex; align-items: center; justify-content: center; }
+.dv-aqc-method--range { background: #e2f4f0; }
+.dv-aqc-method--range .v-icon { color: #158577 !important; }
+.dv-aqc-method--step { background: #fff2dd; }
+.dv-aqc-method--step .v-icon { color: #a66b15 !important; }
+.dv-aqc-method--persist { background: #f0eaff; }
+.dv-aqc-method--persist .v-icon { color: #7b55b6 !important; }
+.dv-aqc-panel-summary { min-width: 0; flex: 1; }
+.dv-aqc-panel-name { font-size: 14px; font-weight: 650; color: #354050; line-height: 1.3; }
+.dv-aqc-panel-excerpt { font-size: 11px; color: #778291; line-height: 1.5; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.dv-aqc-panel-flag { margin: 0 4px; }
+.dv-aqc-panel-content .v-expansion-panel-content__wrap { padding: 0 17px 18px !important; }
+.dv-aqc-description-section { padding: 14px 0 5px; border-top: 1px solid #edf0f2; }
+.dv-aqc-section-heading { display: flex; align-items: center; gap: 7px; color: #46546a; font-weight: 700; font-size: 11px; letter-spacing: .045em; text-transform: uppercase; margin: 0 0 11px; }
+.dv-aqc-description-entry { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; font-size: 12px; line-height: 1.55; color: #4a5667; overflow-wrap: anywhere; }
+.dv-aqc-entry-label { width: min(42%, 260px); flex: 0 0 min(42%, 260px); color: #6f7b89; font-weight: 550; }
+.dv-aqc-entry-value { flex: 1 1 170px; min-width: 0; display: flex; align-items: flex-start; gap: 7px; color: #344054; }
+.dv-aqc-entry-value > .v-icon { margin-top: 1px; flex-shrink: 0; }
+.dv-aqc-entry-subheading { font-weight: 700; color: #364354; margin-top: 7px; padding: 9px 10px; background: #f7f8fa; border-radius: 4px; }
+.dv-aqc-entry-status .dv-aqc-entry-value { font-weight: 650; }
+.dv-aqc-no-description { color: #8b95a2; font-size: 12px; padding: 12px; }
+.dv-aqc-dialog-actions { padding: 11px 18px !important; gap: 14px; }
+.dv-aqc-dialog-actions span {font-size: 11px; line-height: 1.45; }
+@media (max-width: 650px) {
+  .dv-aqc-dialog-header, .dv-aqc-dialog-content { padding-left: 14px !important; padding-right: 14px !important; }
+  .dv-aqc-overview-top { flex-direction: column; align-items: flex-start; }
+  .dv-aqc-observation-grid { grid-template-columns: 1fr; gap: 12px; }
+  .dv-aqc-panel-heading { flex-wrap: wrap; gap: 8px; }
+  .dv-aqc-panel-summary { flex-basis: calc(100% - 52px); }
+  .dv-aqc-panel-flag { margin-left: 50px; }
+  .dv-aqc-entry-label { width: 100%; flex-basis: 100%; }
+  .dv-aqc-entry-value { flex-basis: 100%; }
+  .dv-aqc-dialog-actions span { display: none; }
+}
+
+.dv-search-fields{border:0;min-width:0}
+.dv-search-fields:disabled{pointer-events:none;opacity:.68}
+.dv-advanced-filters{grid-template-columns:repeat(auto-fit,minmax(215px,1fr))}
+.dv-page .v-btn{text-transform:none;letter-spacing:0}
+.dv-page .dv-note,.dv-strip{font-size:13px;}
+.dv-strip,.dv-graph{font-size:13px}
+.dv-observation-filters {
+  display:flex; flex-wrap:wrap; align-items:center; gap:12px;
+  margin:20px 0 14px;
+}
+.dv-observation-filters > .v-select { flex:1 1 145px; min-width:142px; }
+.dv-observation-filters > .v-select:nth-child(4) { flex-basis:175px; }
+.dv-filter-tools { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.dv-filter-tools span {font-size:13px; white-space:nowrap; }
+.dv-observation-filters .v-label, .dv-observation-filters .v-select__selection { font-size:14px; }
+.dv-observation-filters .v-input--selection-controls { flex:0 0 auto; }
+.dv-operation-window.v-dialog { border-radius:10px; }
+.dv-operation {
+  --accent:#1665ac;
+  --wash:#eaf3ff;
+  color:#273443;
+}
+.dv-operation.dv-approval { --accent:#7540a7; --wash:#f3ecfb; }
+.dv-operation[data-operation="fill"] { --accent:#607D8B; --wash:#eef2f4; }
+.dv-operation.v-card > .v-card__title { padding:11px 16px; gap:10px; flex-wrap:nowrap; }
+.dv-operation-symbol {
+  width:36px; height:36px; flex:none; display:grid; place-items:center;
+  border-radius:8px; background:var(--wash);
+}
+.dv-operation .dv-operation-symbol .v-icon { color:var(--accent); }
+.dv-title-text { flex:1; min-width:0; }
+.dv-operation h3 { color:#243143; font-size:17px; font-weight:600; line-height:1.3; letter-spacing:-.25px; }
+.dv-operation .dv-context { color:#627083; font-size:13px; line-height:1.3; margin-top:1px; font-weight:400; }
+.dv-operation .v-card__text.dv-operation-body {
+  display:flex; flex-direction:column; gap:12px; padding:12px 16px; color:#374151;
+}
+.dv-operation-body > * { flex:0 0 auto; }
+.dv-operation .v-card__actions { padding:8px 14px; gap:5px; }
+.dv-operation .v-btn { text-transform:none; letter-spacing:0; }
+.dv-operation .v-card__actions .dv-apply.v-btn { padding:0 14px; border-radius:6px; }
+.dv-operation .dv-apply.v-btn:not(.v-btn--disabled) { color:white; }
+.dv-operation .dv-detail-pair,.dv-operation .dv-period-summary {
+  display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start;
+}
+.dv-operation .dv-detail-pair { padding:7px 10px; border-radius:8px; background:#f5f7fa; margin-bottom:0; }
+.dv-detail-pair > div,.dv-period-summary > div { display:grid; gap:1px; line-height:1.3; min-width:0; }
+.dv-detail-pair > div + div { border-left:1px solid #dce1e9; padding-left:10px; }
+.dv-operation-body .dv-detail-pair span,.dv-period-summary span {
+  font-weight:600; color:#677487; font-size:10.5px; letter-spacing:.9px; text-transform:uppercase;
+}
+.dv-operation-body .dv-detail-pair strong,.dv-period-summary strong {
+  font-size:14px; color:#273549; font-weight:500; overflow-wrap:anywhere;
+}
+.dv-operation .dv-period-summary { grid-template-columns:1fr auto 1fr; align-items:center; padding:0 4px; }
+.dv-period-summary > div:last-child { text-align:right; }
+.dv-operation .dv-period-summary .v-icon { color:var(--accent); }
+.dv-operation .v-input,.dv-operation .v-label { font-size:14px; }
+.dv-operation .v-text-field--outlined:not(.v-input--is-focused) fieldset { border-color:#c5cfd9; }
+.dv-operation .v-text-field .v-icon { font-size:19px; color:#687789; }
+.dv-operation .v-input__prepend-inner { padding-right:9px; }
+.dv-operation .dv-guidance,.dv-operation .dv-immediate {
+  display:flex; align-items:flex-start; gap:8px; font-size:13px; color:#566579; line-height:1.35;
+}
+.dv-guidance > .v-icon,.dv-immediate > .v-icon { margin-top:1px; flex:none; }
+.dv-operation .dv-immediate { border-radius:8px; padding:7px 10px; background:var(--wash); }
+.dv-operation .dv-immediate strong { display:block; color:#374F5B; font-size:14px; }
+.dv-operation .dv-immediate .v-icon { color:var(--accent); }
+.dv-operation .dv-approval-box { border:1px solid #e3d6ef; border-radius:8px; padding:7px 10px; }
+.dv-operation .dv-approval-box.is-checked { background:var(--wash); border-color:#c8a8e5; }
+.dv-operation .dv-approval-box .v-label { font-weight:500; color:#493362; }
+.dv-operation .dv-approval-box p { margin:0 0 0 32px; color:#63687a; font-size:12px; line-height:1.35; }
+.dv-operation .dv-source-row { display:flex; flex-wrap:wrap; gap:12px; }
+.dv-operation .dv-source { flex:1 1 215px; min-width:0; }
+.dv-operation .dv-specific { flex:0 0 124px; max-width:124px; }
+.dv-operation .dv-specific input { text-align:right; font-variant-numeric:tabular-nums; }
+@media(max-width:600px) {
+  .dv-observation-filters > .v-select { flex-basis:calc(50% - 6px); min-width:130px; }
+  .dv-operation .v-card__text.dv-operation-body { padding:10px 12px; gap:11px; }
+  .dv-operation.v-card > .v-card__title { padding:10px 12px; gap:8px; }
+  .dv-operation .v-card__actions { padding:7px 10px; }
+  .dv-operation h3 { font-size:16px; }
+  .dv-operation .dv-detail-pair,.dv-operation .dv-period-summary { gap:8px; }
+  .dv-operation .dv-detail-pair { padding:6px 8px; }
+  .dv-detail-pair > div + div { padding-left:8px; }
+  .dv-operation .dv-period-summary strong { font-size:12px; }
+}
+.dv-strip{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:12px 0}
+.dv-strip label{display:flex;align-items:center;gap:6px}
+.dv-strip input{width:15px;height:15px;vertical-align:middle;accent-color:#1967ad}
+.dv-save{background:white;position:sticky;bottom:8px;padding:12px;border:1px solid #e2d6b8;box-shadow:0 3px 16px #34200e16;z-index:6;border-radius:6px}
+.dv-overview {
+  background:#f5f5f6;
+  border:1px solid #e2e3e5;
+  border-radius:12px;
+  padding:18px;
+  margin-bottom:24px;
+}
+.dv-overview .dv-table-toolbar { margin:0; gap:14px 20px; }
+.dv-overview-title { min-width:0; overflow-wrap:anywhere; }
+.dv-overview-title h2 { color:#282e36; font-size:16px; font-weight:600; line-height:1.4; }
+.dv-overview-counts {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px;
+  margin-top:5px; font-size:12px; color:#525b67; font-variant-numeric:tabular-nums;
+}
+.dv-overview-counts span { display:inline-flex; align-items:center; gap:6px; }
+.dv-overview-counts span + span::before {
+  content:""; width:6px; height:6px; background:#939ba6; border-radius:50%;
+}
+.dv-overview-counts .dv-complete::before { background:#8040ad; }
+.dv-overview .dv-table-actions .v-btn.v-btn--outlined:not(.v-btn--disabled) { background:#fff; }
+.dv-overview .dv-table-actions .v-btn.v-btn--outlined:not(.primary--text):not(.purple--text):not(.v-btn--disabled) { border-color:#c7ccd2; }
+@media(max-width:600px) {
+  .dv-overview { padding:12px; }
+  .dv-overview .dv-table-actions { gap:7px; }
+  .dv-overview-counts { column-gap:10px; }
+}
+.dv-page .dv-graph { margin:16px 0 0; padding:17px 20px 12px; border:1px solid #dfe4eb; border-radius:10px; background:#fff; }
+.dv-graph-head,.dv-legend { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.dv-graph-head { justify-content:space-between; margin-bottom:14px; }
+.dv-graph-head h3 { font-size:16px; font-weight:600; color:#273447; margin:0 0 3px; }
+.dv-graph-head > div:first-child span,.dv-graph-foot { color:#677486; font-size:12px; }
+.dv-legend { gap:7px; }
+.dv-legend button {
+  display:inline-flex; align-items:center; gap:7px; padding:6px 10px;
+  border-radius:6px; border:1px solid #d8dfe7; background:white;
+  font-size:13px; font-weight:500; color:#2b3747;
+}
+.dv-legend button:hover { border-color:var(--series); background:#fafbfc; }
+.dv-legend .muted { color:#778291; background:#f6f7f9; text-decoration:line-through; }
+.dv-legend .muted .dv-key { border-color:#b3bdc9; }
+.dv-legend .dv-empty-line { font-size:11px; font-weight:400; color:#667487; }
+.dv-key { width:22px; border-top:3px solid var(--series); }
+.dv-key.proposed_value { border-top-style:dashed; }
+.dv-key.consisted { border-top-style:dotted; }
+.dv-plot { position:relative; }
+.dv-highchart { width:100%; height:280px; }
+.dv-chart-message { position:absolute; inset:0; display:grid; place-items:center; background:white; color:#546274; }
+.dv-jump-info {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0;
+  color:#38465a; font-size:13px;
+}
+/* Keep saved validations purple even under the blue chart navigation outline. */
+.dv-page .validation-table tbody tr.qc-row-validated > td { background-color:#f6f0fc !important; }
+.dv-page .validation-table tbody tr.qc-row-validated:hover > td { background-color:#eee3f8 !important; }
+.dv-page .validation-table tbody tr.dv-chart-target:not(.qc-row-validated) > td {
+  background:#e9f3ff !important;
+}
+.dv-page .validation-table tbody tr.dv-chart-target > td {
+  box-shadow:inset 0 1px #82b8ee, inset 0 -1px #82b8ee;
+}
+.dv-page .validation-table tbody tr.dv-chart-target > td:first-child { border-left:4px solid #176ec1; }
+.dv-page .validation-table tbody tr.dv-chart-target.qc-row-unsaved > td { background:#fff3cf !important; }
+.dv-chart-target .dv-observation-date { font-weight:600; }
+.dv-chart-target { scroll-margin-block:90px; }
+.dv-graph-foot { border-top:1px solid #edf0f3; padding-top:10px; }
+@media(max-width:600px) {
+  .dv-page .dv-graph { padding:14px 10px 10px; }
+  .dv-legend button { padding:5px 7px; font-size:12px; }
+  .dv-key { width:14px; }
+}
+.dv-page .dv-shell,.dv-page .dv-results,.dv-page .v-main__wrap{min-width:0;max-width:100%}
+  /* Same segmented station mode as Maintenance Reports; scoped to Station Report. */
+  .dv-page .sr-station-type-field { display: inline-flex; flex-direction: column; gap: 8px; margin-bottom: 19px; }
+  .dv-page .sr-station-type-label { color: #485564; font-size: 12px; font-weight: 600; }
+  .dv-page .sr-mode-switch { display: inline-flex; align-items: center; gap: 0; border: 1px solid #dce3ea; border-radius: 7px; padding: 3px; background: #fff; }
+  .dv-page .sr-mode-switch button { appearance: none; padding: 7px 17px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: #687585; cursor: pointer; transition: background .12s, color .12s; }
+  .dv-page .sr-mode-switch button.active { background: #eaf2ff; color: #1f60a7; }
+  .dv-page .sr-mode-switch button:disabled { cursor: not-allowed; opacity: .78; }
+  .dv-page .sr-mode-switch button:focus-visible { outline: 2px solid #1f60a7; outline-offset: 2px; }
+
+.dv-page .dv-advanced-filters .sr-station-type-field { justify-self:start; margin-bottom:0; }
+.dv-page .dv-advanced-filters { align-items:end; }
+  .qc-flag-pill {
+    height: 32px !important;
+    padding: 0 10px !important;
     color: white !important;
-    caret-color: transparent;   /* hides blinking cursor */
-    pointer-events: none;       /* prevents typing but keeps dropdown */
   }
 
-  .qc-manual-flag .v-select__selection {
+  .qc-flag-pill--editable {
+    width: 150px;
+  }
+
+  .qc-flag-pill--editable .v-chip__content {
+    width: 100%;
+  }
+
+  /* Show a pointer throughout the editable pills. */
+  .qc-flag-pill--editable,
+  .qc-flag-pill--editable * {
+    cursor: pointer !important;
+  }
+
+  .qc-flag {
+    width: 100%;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0 !important;
     cursor: pointer;
+  }
+
+  .qc-flag .v-select__slot {
+    position: relative;
+  }
+
+  .qc-flag .v-input__slot {
+    height: 32px;
+    min-height: 32px !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* Remove the underline inside the coloured pill. */
+  .qc-flag .v-input__slot::before,
+  .qc-flag .v-input__slot::after {
+    display: none;
+  }
+
+  /* Balance the space on either side of the selected text. */
+  .qc-flag .v-select__selections {
+    justify-content: center;
+    flex-wrap: nowrap;
+    min-height: 0 !important;
+    padding: 0 18px !important;
+  }
+
+  .qc-flag .v-select__selection {
+    margin: 0 !important;
+    max-width: 100%;
+    text-align: center;
+    color: white !important;
+    font-size: 14px;
+  }
+
+  .qc-flag .v-input__append-inner {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    margin: 0 !important;
+    transform: translateY(-50%);
+  }
+
+  .qc-flag .v-input__append-inner .v-icon {
+    font-size: 18px;
+  }
+
+  .qc-flag .v-icon,
+  .qc-flag input {
     color: white !important;
   }
 
-  /* dropdown arrow */
-  .qc-manual-flag .v-icon {
-    cursor: pointer;
-    color: white !important;
+  /* Keep the selected label visible and centre it within the pill. */
+  .qc-flag input {
+    width: 100%;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    text-align: center;
+    font-size: 14px;
+    caret-color: transparent;
+    pointer-events: none;
   }
 
-  .qc-consisted {
-    width: 75px;
+  .validation-table {
+    border: 1px solid #e2e3e5;
+    border-radius: 12px;
+    overflow: hidden;
   }
 
-  .qc-remarks {
-    width: 200px;
+  .validation-table table {
+    border-collapse: collapse;
   }
 
-  .v-textarea textarea {
-    background-color: transparent !important;
+  /* Light grid lines, like the Custom Threshold table. */
+  .validation-table th,
+  .validation-table td {
+    border: 1px solid rgba(0, 0, 0, 0.12);
   }
 
-  .label-text {
-    font-weight: 450;
-    font-size: 1rem; /* "larger" is roughly 1.1rem to 1.2rem */
-    margin-right: 8px; /* Adds a tiny gap before the value */
+  .validation-table thead th {
+    background: #f4f6f9;
+    font-weight: 600 !important;
   }
 
+  /* Separate Observation → Manual Review → Validation. */
+  .validation-table .qc-group-start {
+    border-left: 2px solid rgba(0, 0, 0, 0.22) !important;
+  }
+
+  /* Keep the date and time together. */
+  .validation-table .qc-datetime {
+    white-space: nowrap;
+  }
+
+  /* Allow the longer numeric headings to wrap. */
+  .validation-table .qc-number-header {
+    white-space: normal;
+  }
+
+  /* Keep the numeric editing fields compact. */
+  .validation-table .qc-number-input {
+    width: 64px;
+    max-width: 64px;
+    min-width: 0;
+    flex: 0 0 64px;
+  }
+
+  /* Keep sort icons visible on sortable columns. */
+  .validation-table .v-data-table-header th.sortable
+  .v-data-table-header__icon {
+    opacity: 0.5 !important;
+  }
+
+  .validation-table .v-data-table-header th.sortable:hover
+  .v-data-table-header__icon,
+  .validation-table .v-data-table-header th.active
+  .v-data-table-header__icon {
+    opacity: 1 !important;
+  }
+
+  .validation-table .v-data-table-header th.active
+  .v-data-table-header__icon {
+    color: #1976d2 !important;
+  }
+
+  /* Make pending edits easy to spot. */
+  .validation-table tbody tr.qc-row-unsaved {
+    background-color: #fff8e195 !important;
+  }
+
+  .validation-table .qc-header-groups th {
+    height: 34px !important;
+    padding: 6px 12px !important;
+    background: #eef1f5 !important;
+    color: #45546a !important;
+    font-size: 13px;
+    font-weight: 600 !important;
+    line-height: 1.3;
+    text-align: center !important;
+    white-space: normal;
+  }
+.dv-table-scroll .validation-table .qc-header-groups th {
+  height: 42px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+/* Observation keeps the neutral original appearance. */
+.dv-table-scroll .validation-table .qc-header-groups th.dv-group-manual {
+  background: #eaf3ff !important;
+  color: #1565c0 !important;
+  border-bottom: 3px solid #64b5f6 !important;
+}
+.dv-table-scroll .validation-table .qc-header-groups th.dv-group-validation {
+  background: #f3e9fb !important;
+  color: #6a1b9a !important;
+  border-bottom: 3px solid #ba68c8 !important;
+}
+
+.dv-page .validation-table:not(.v-data-table--dense) > .v-data-table__wrapper > table > tbody > tr > td {
+  height:48px;
+  padding:6px 10px;
+}
+.dv-page .validation-table.v-data-table--dense > .v-data-table__wrapper > table > tbody > tr > td {
+  height: 36px;
+  padding: 2px 6px;
+  font-size: 13px;
+}
+.dv-page .validation-table .v-data-table-header th { padding: 4px 6px; line-height: 1.2; }
+.dv-page .dv-table-scroll .validation-table .qc-header-groups th { height: 32px !important; padding: 3px 6px !important; font-size: 13px !important; }
+.dv-page .validation-table.v-data-table--dense .qc-flag-pill { height: 26px !important; font-size: 12px; padding: 0 8px !important; }
+.dv-page .v-data-table--dense .qc-flag-pill--editable { width: 128px; }
+.dv-page .v-data-table--dense .qc-flag .v-input__slot { height: 26px; min-height: 26px !important; }
+.dv-page .validation-table.v-data-table--dense .v-text-field { padding-top: 0; margin-top: 0; font-size: 13px; }
+.dv-page .validation-table.v-data-table--dense .v-text-field input { font-size: 13px; padding: 2px 0; }
+.dv-page .validation-table.v-data-table--dense .qc-flag input { font-size: 12px; }
+.dv-page .v-data-table--dense .qc-flag .v-select__selections { padding: 0 10px !important; }
+.dv-page .qc-remarks { min-width: 102px; max-width: 230px; margin:auto; }
+.dv-page .qc-number-input input { text-align:right; }
+.dv-page .validation-table .v-data-table__wrapper { overflow-x:auto; }
+.dv-page .validation-table .v-data-footer { min-height:42px; }
+.dv-page .validation-table .v-data-footer__select .v-select { margin-top:0; margin-bottom:0; }
 </style>
 {% endblock %}

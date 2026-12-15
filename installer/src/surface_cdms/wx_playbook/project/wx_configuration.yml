@@ -102,17 +102,20 @@
       async: 10800
       poll: 0
 
+
   # ensure that the manage.py file is executable
     - name: Ensure manage.py is executable
       ansible.builtin.file:
         path: "{{ django_webapp_path }}/manage.py"
         mode: '0755'
   
+
   # run database migrations and collectstatic Files
     - name: Reset configuration database
       ansible.builtin.shell: "{{ surface_python_executable | default(ansible_playbook_python) }} manage.py resetdb"
       args:
         chdir: "{{ django_webapp_path }}"
+
 
   # starting configuration site
     - name: Start configuration site
@@ -122,6 +125,7 @@
       async: 10800
       poll: 0
 
+
   # start celery worker
     - name: Start celery worker
       ansible.builtin.shell: "{{ surface_python_executable | default(ansible_playbook_python) }} -m celery -A wx_config worker"
@@ -130,13 +134,15 @@
       async: 10800
       poll: 0
 
+
   # wait 5 seconds for the server to start  
     - name: Wait for the server to start
       ansible.builtin.pause:
         seconds: 5
+        
   
-  # start the configuration site
-    - name: Start configuration site
+  # launch the configuration site
+    - name: Launch configuration site
       ansible.builtin.uri:
         url: http://localhost:52376/
         method: GET

@@ -16,10 +16,17 @@
       </div>
 
       {% if request|has_any_feature_permission:"stations-list:write" %}
-      <v-btn color="primary" :disabled="!availableVariables.length" @click="openAssignDialog">
-        <v-icon left>mdi-plus</v-icon>
-        Assign Variables
-      </v-btn>
+        <div>
+          <v-btn color="primary" depressed :disabled="!availableVariables.length" @click="openAssignDialog" style="margin-right: 10px;">
+            <v-icon left>mdi-plus</v-icon>
+            Assign Variables
+          </v-btn>
+
+          <v-btn color="purple" dark depressed href="{% url 'custom-threshold' %}?station_id={{ station.id }}">
+            <v-icon left>mdi-tune</v-icon>
+            Config Custom Thresholds
+          </v-btn>
+        </div>
       {% endif %}
     </div>
 
