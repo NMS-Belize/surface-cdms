@@ -6,7 +6,7 @@
   <!-- Keep the standard SURFACE page-heading treatment inherited from base.html. -->
   <header class="cfg-page-heading">
     <span class="srf-display-1 text-uppercase">System Management</span>
-    <p>Manage organization settings, spatial resources, SYNOP configuration, and database backups.</p>
+    <p>Manage organization settings, spatial resources, capture forms, and database backups.</p>
   </header>
 
   <div id="app" class="cfg-app" v-cloak>
@@ -25,7 +25,7 @@
         </v-tab>
         <v-tab class="cfg-tab-synop">
           <v-icon left size="19">mdi-format-list-numbered</v-icon>
-          <span>SYNOP Configuration</span>
+          <span>Data Capture Forms</span>
         </v-tab>
         {% if request|has_any_feature_permission:"backup-management:read" %}
         <v-tab class="cfg-tab-backups">
@@ -278,18 +278,50 @@
             <div class="cfg-section-intro cfg-intro-synop">
               <div class="cfg-intro-icon"><v-icon size="25">mdi-format-list-numbered</v-icon></div>
               <div class="cfg-intro-copy">
-                                <h2>SYNOP variable layout</h2>
-                <p>Arrange the variables as they appear in the SYNOP capture form.</p>
+                                <h2>[[ layouts[layoutKey].name ]]</h2>
+                <p>Choose and arrange columns for all eligible stations. Removing a column preserves its observations.</p>
               </div>
               <span class="cfg-intro-meta"><v-icon size="16">mdi-format-list-bulleted</v-icon> [[ synopVariables.length ]] variables</span>
             </div>
 
-            <section class="cfg-synop-workspace" aria-label="SYNOP variable order">
+            <div class="d-flex flex-wrap align-center px-4 pt-4" style="gap:16px">
+              <v-select
+                :value="layoutKey"
+                :items="[{text:'Hourly SYNOP',value:'synop'}, {text:'Daily Capture',value:'monthly'}]"
+                :disabled="synopDirty || synopSaving"
+                label="Capture form"
+                style="max-width:245px"
+                outlined dense hide-details
+                @change="switchLayout"
+              ></v-select>
+              <template v-if="synopCanEdit">
+                <v-autocomplete
+                  v-model="pendingColumns"
+                  :items="availableColumns"
+                  item-text="label"
+                  item-value="variable_id"
+                  label="Find variables by name or symbol"
+                  style="min-width:245px"
+                  :disabled="synopSaving"
+                  outlined dense multiple small-chips deletable-chips hide-details
+                ></v-autocomplete>
+                <v-btn
+                  color="primary"
+                  outlined
+                  :disabled="!pendingColumns.length || synopSaving"
+                  @click="addColumns"
+                >Add selected</v-btn>
+              </template>
+            </div>
+            <p v-if="missingInputs.length" class="px-4 pt-3 mb-0" role="status">
+              Manual entry only. Calculation requires [[ missingInputs.join(' and ') ]].
+            </p>
+            <section class="cfg-synop-workspace" aria-label="Capture variable order">
               <div class="cfg-synop-toolbar">
                 <div class="cfg-synop-search-wrap">
                   <v-icon size="18">mdi-magnify</v-icon>
                   <input v-model="synopSearch" type="search" class="synop-search"
-                         aria-label="Search SYNOP variables" placeholder="Search by variable name or symbol" />
+                         aria-label="Search form variables" placeholder="Search by variable name or symbol" />
                   <v-btn
                     v-if="synopSearch"
                     icon
@@ -318,7 +350,7 @@
                     small
                     outlined
                     color="primary"
-                    @click="goToSynopForm"
+                    :disabled="synopSaving || synopDirty" @click="goToSynopForm"
                   >
                     <v-icon left size="17">mdi-open-in-new</v-icon>
                     Capture form
@@ -342,19 +374,21 @@
                     @click="saveSynopOrder"
                   >
                     <v-icon left size="17">mdi-content-save-outline</v-icon>
-                    Save order
+                    Save changes
                   </v-btn>
                 </div>
                 {% endif %}
               </div>
 
-              <div class="synop-table no-select" role="region" aria-label="SYNOP variable ordering" tabindex="0">
+              <div class="synop-table no-select" role="region" aria-label="Capture variable ordering" tabindex="0">
                 <div class="synop-grid synop-table-header">
                   <span></span>
                   <span>ORDER</span>
                   <span>VARIABLE NAME</span>
                   <span>SYMBOL</span>
+                  <span>HEADING</span>
                   <span>MOVE TO</span>
+                  <span></span>
                 </div>
                 <div class="synop-list">
                   <div v-for="item in filteredSynopVariables" :key="item.variable_id"
@@ -373,12 +407,27 @@
                     <span class="synop-position">[[ item.currentOrder ]]</span>
                     <span class="synop-variable-name">[[ item.name ]]</span>
                     <span class="synop-symbol"><span>[[ item.symbol || '—' ]]</span></span>
+                    <v-text-field
+                      v-model="synopVariables[item.currentOrder - 1].custom_heading"
+                      :aria-label="'Heading for ' + item.name"
+                      :disabled="!synopCanEdit || synopSaving"
+                      maxlength="100"
+                      placeholder="Default"
+                      dense outlined hide-details
+                    ></v-text-field>
                     <select class="browser-default synop-position-select"
                             :aria-label="'Move ' + item.name + ' to position'"
                             :value="item.currentOrder" :disabled="!synopCanEdit || synopSaving"
                             @change="moveSynopToPosition(item.variable_id, $event.target.value)">
                       <option v-for="position in synopVariables.length" :key="position" :value="position">[[ position ]]</option>
                     </select>
+                    <v-btn
+                      v-if="synopCanEdit"
+                      :disabled="synopSaving || synopVariables.length <= 1"
+                      :aria-label="'Remove ' + item.name"
+                      icon small color="error"
+                      @click="synopVariables.splice(item.currentOrder - 1, 1)"
+                    ><v-icon small>mdi-close</v-icon></v-btn>
                   </div>
                   <div v-if="filteredSynopVariables.length === 0" class="synop-empty">
                     <v-icon size="27">mdi-magnify-close</v-icon>
@@ -388,7 +437,7 @@
                 </div>
               </div>
               <div class="cfg-synop-foot">
-                <span>Variable positions are saved only when you choose <strong>Save order</strong>.</span>
+                <span>Changes are saved only when you choose <strong>Save changes</strong>.</span>
                 <span v-if="synopDirty" class="cfg-unsaved">You have changes to save</span>
               </div>
             </section>
@@ -852,13 +901,11 @@
 </div>
 {% endblock %}
 {% block localjavascript %}
-{{ synop_variables|json_script:"synop-variables-data" }}
+{{ capture_editor|json_script:"capture-editor" }}
 <script>
-  // initial options injected by SystemManagementView
   const initialOptions = {{ options_json|safe }};
-  const initialSynopVariables = JSON.parse(
-    document.getElementById("synop-variables-data").textContent
-  ).sort((a, b) => a.order - b.order);
+  const captureEditor = JSON.parse(document.getElementById('capture-editor').textContent);
+  const initialSynopVariables = captureEditor.layouts.synop.variables;
   const synopCanEdit =
     {% if request|has_any_feature_permission:"system-management:write" %}
       true
@@ -891,7 +938,9 @@
           alertType: "warning",
           alertTimeout: null,
           alertColor: "red",
-          // SYNOP configuration
+          layoutKey: 'synop',
+          layouts: captureEditor.layouts,
+          pendingColumns: [],
           synopVariables: initialSynopVariables.map(item => ({ ...item })),
           synopOriginal: initialSynopVariables.map(item => ({ ...item })),
           synopSearch: "",
@@ -899,7 +948,7 @@
           synopSaving: false,
           synopDraggedId: null,
           synopDragOverId: null,
-          synopSaveUrl: "/wx/system/management/synop-order/update/",
+          synopSaveUrl: "{% url 'save_capture_layout' %}",
           // Logo control
           logo: {
             key: "organization_logo",
@@ -1008,6 +1057,18 @@
         // Backup times use settings.TIMEZONE_NAME returned by the API.
         timezoneLabel() { return this.timezoneName || 'System timezone'; },
         availableTasks() { return [{text:'All backup tasks',value:''}].concat(this.taskOptions); },
+        availableColumns() {
+          const used = new Set(this.synopVariables.map(v => v.variable_id));
+          return captureEditor.catalogue.filter(v => !used.has(v.variable_id));
+        },
+        missingInputs() {
+          if (this.layoutKey !== 'synop') return [];
+          const ids = new Set(this.synopVariables.map(v => v.variable_id));
+          const missing = [];
+          if (ids.has(4055) && !ids.has(0)) missing.push('precipitation');
+          if (ids.has(4057) && !ids.has(61)) missing.push('sea-level pressure');
+          return missing;
+        },
         filteredSynopVariables() {
           const search = this.synopSearch.trim().toLowerCase();
           return this.synopVariables
@@ -1024,14 +1085,8 @@
           return this.options.filter(option => option.hasFile).length;
         },
         synopDirty() {
-          const currentIds = this.synopVariables.map(
-            item => item.variable_id
-          );
-          const originalIds = this.synopOriginal.map(
-            item => item.variable_id
-          );
-          return JSON.stringify(currentIds) !==
-                JSON.stringify(originalIds);
+          const signature = rows => JSON.stringify(rows.map(v => [v.variable_id, v.custom_heading]));
+          return signature(this.synopVariables) !== signature(this.synopOriginal);
         }
       },
       watch: {
@@ -1693,12 +1748,28 @@
         // Discard unsaved changes
         resetSynopOrder() {
           if (!this.synopDirty || this.synopSaving) return;
-          if (!window.confirm('Discard the unsaved SYNOP variable order?')) return;
+          if (!window.confirm('Discard unsaved changes to this layout?')) return;
           this.synopVariables = this.synopOriginal.map(
             item => ({ ...item })
           );
         },
         
+        switchLayout(key) {
+          if (this.synopDirty || this.synopSaving) return;
+          this.layoutKey = key;
+          this.synopOriginal = this.layouts[key].variables.map(v => ({ ...v }));
+          this.pendingColumns = [];
+          this.synopSearch = '';
+          this.synopVariables = this.synopOriginal.map(v => ({ ...v }));
+        },
+        addColumns() {
+          const byId = new Map(this.availableColumns.map(v => [v.variable_id, v]));
+          this.pendingColumns.forEach(id => {
+            if (byId.has(id)) this.synopVariables.push({ ...byId.get(id) });
+          });
+          this.pendingColumns = [];
+          this.synopSearch = '';
+        },
         // Save the complete ordering
         async saveSynopOrder() {
           if (!this.synopCanEdit || !this.synopDirty || this.synopSaving) {
@@ -1706,6 +1777,7 @@
           }
           const variables = this.synopVariables.map((item, index) => ({
             variable_id: item.variable_id,
+            custom_heading: item.custom_heading.trim(),
             order: index + 1
           }));
           this.synopSaving = true;
@@ -1715,20 +1787,22 @@
               headers: {
                 "Content-Type": "application/json"
               },
-              body: JSON.stringify({ variables })
+              body: JSON.stringify({ variables, slug: this.layoutKey, revision: this.layouts[this.layoutKey].revision })
             });
             const result = await response.json();
             if (!response.ok || !result.success) {
-              throw new Error(result.message || "Could not save SYNOP order");
+              throw new Error(result.message || "Could not save form layout");
             }
-            // Update the original order only after a successful save
+            this.layouts[this.layoutKey].revision = result.revision;
+            this.synopVariables.forEach((v, i) => { v.custom_heading = variables[i].custom_heading; });
+            this.layouts[this.layoutKey].variables = this.synopVariables.map(v => ({ ...v }));
             this.synopOriginal = this.synopVariables.map(
               item => ({ ...item })
             );
-            this.showAlert("SYNOP order saved successfully", "success");
+            this.showAlert("Form layout saved successfully", "success");
           } catch (error) {
-            console.error("SYNOP configuration save failed:", error);
-            this.showAlert(error.message || "Could not save SYNOP order", "error");
+            console.error("Form configuration save failed:", error);
+            this.showAlert(error.message || "Could not save form layout", "error");
           } finally {
             this.synopSaving = false;
           }
@@ -1736,7 +1810,8 @@
         
         // Go to the synop form
         goToSynopForm(){
-          const url = `/wx/reports/synop/capture`;
+          const url = this.layoutKey === 'synop'
+            ? "{% url 'synop-capture-form' %}" : "{% url 'monthly-form' %}";
           window.open(url, '_self');
         },
         
@@ -1921,8 +1996,8 @@
 .cfg-page .cfg-unsaved .v-icon { color: inherit !important; }
 .cfg-page .cfg-synop-workspace .synop-table { width: 100%; max-width: 100%; overflow-x: auto; }
 .cfg-page .synop-grid { display: grid; align-items: center;
-  grid-template-columns: 35px 66px minmax(200px, 1fr) minmax(92px, .45fr) 95px;
-  gap: 12px; padding: 10px 16px; min-width: 660px; }
+  grid-template-columns: 35px 66px minmax(200px, 1fr) minmax(92px, .45fr) minmax(160px, .8fr) 95px 32px;
+  gap: 12px; padding: 10px 16px; min-width: 830px; }
 .cfg-page .synop-table-header { position: sticky; top: 0; z-index: 2; background: #f7f7f7;
   color: #696969; font-size: 11px; letter-spacing: 0; font-weight: 750;
   border-bottom: 1px solid #e4e4e4; }
