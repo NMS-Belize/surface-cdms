@@ -1,6 +1,7 @@
 // redirect to the SURFACE config page based on users choice
 document.addEventListener('DOMContentLoaded', function() {
     const installSurfaceForm = document.getElementById('installTypeForm');
+    if (!installSurfaceForm) return;
     const installSurfaceRadios = installSurfaceForm.querySelectorAll('input[type="radio"]');
 
     installSurfaceRadios.forEach(radio => {

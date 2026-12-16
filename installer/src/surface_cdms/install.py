@@ -2,6 +2,11 @@
 import os
 import sys
 import getpass
+import subprocess
+import socket
+import time
+import urllib.request
+from surface_cdms.runtime import installation_lock
 from pathlib import Path
 
 import ansible_runner
@@ -34,6 +39,21 @@ ARTIFACTS_DIR = PACKAGE_DIR / "artifacts"
 
 
 def wx_configuration(sudo_password):
+    try:
+        with installation_lock():
+            with socket.socket() as probe:
+                try:
+                    probe.bind(("127.0.0.1", 52376))
+                except OSError:
+                    click.echo("Port 52376 is in use. Check the existing wizard before restarting.", err=True)
+                    return False
+            return prepare_wizard(sudo_password)
+    except BlockingIOError:
+        click.echo("An installer is already active.", err=True)
+        return False
+
+
+def prepare_wizard(sudo_password):
     """
     Start the SURFACE CDMS configuration process.
 
@@ -79,14 +99,25 @@ def wx_configuration(sudo_password):
         )
 
         if playbook_result.status == "successful":
-            click.echo(
-                click.style(
-                    "If the installation page does not automatically launch "
-                    "within 10 seconds, open http://localhost:52376/",
-                    fg="green",
-                )
+            url = "http://localhost:52376/"
+            server = subprocess.Popen(
+                [sys.executable, "manage.py", "runserver", "127.0.0.1:52376", "--noreload"],
+                cwd=WEBAPP_PROJECT_PATH, start_new_session=True, umask=0o022,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             )
-            click.launch("http://localhost:52376/")
+            for _ in range(60):
+                if server.poll() is not None:
+                    raise RuntimeError("Wizard failed to start. Check port 52376 and Django settings.")
+                try:
+                    with urllib.request.urlopen(url, timeout=1):
+                        break
+                except OSError:
+                    time.sleep(0.5)
+            else:
+                server.terminate()
+                raise RuntimeError("Wizard did not become ready.")
+            click.echo(f"Open {url} to configure SURFACE.")
+            click.launch(url)
             return True
 
         click.echo(

@@ -48,8 +48,6 @@ dependencies = [
   "ansible==10.7.0",
   "ansible-runner==2.4.0",
   "django==4.1",
-  "celery==5.5.3",
-  "redis==6.2.0",
   "whitenoise==6.7.0",
 ]
 

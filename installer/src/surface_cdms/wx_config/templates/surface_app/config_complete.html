@@ -5,6 +5,7 @@
 {% load static %}
 <html lang="en">
 <head>
+    <style>[hidden] {display:none!important}</style>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="x-ua-compatible" content="ie=edge">
@@ -14,7 +15,7 @@
     <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css">
     <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+
     
     <title>Configuration</title>
 
@@ -57,13 +58,15 @@
                     <i id="toggleIcon" class="far fa-eye" aria-hidden="true"></i>
                 </button>
                 
-                <a href="{% url 'terminate_task_by_id' celery_task_id=task_id %}" id="terminate_btn" class="button button-orange">Terminate Task</a>
-
-                <!-- <a href="http://0.0.0.0:8080/" id="surface_btn" class="button button-blue hide">Open Surface</a> -->
-
-                <!-- <a href="{ url 'retry-config' }" id="retry_btn" class="button button-orange hide"><i class="fa fa-repeat" aria-hidden="true"></i> Retry</a> -->
-
-                <a href="{% url 'shutdown' %}" class="button button-red">Exit</a>
+                <form id="cancel" method="post" action="{% url 'terminate_task_by_id' task_id=task_id %}" hidden>
+                    {% csrf_token %}
+                    <button class="button button-orange" type="submit">Cancel installation</button>
+                </form>
+                <a id="open" class="button button-blue" hidden>Open SURFACE</a>
+                <form id="exit" method="post" action="{% url 'shutdown' %}" hidden>
+                    {% csrf_token %}
+                    <button class="button button-red" type="submit">Exit</button>
+                </form>
             </div>
 
             <div id="outputContainer" class="output-container">
@@ -98,136 +101,42 @@
 
     <!-- scripting information -->
     <script>
-        // getting task output
-        var task_id = "{{ task_id }}";
-
-        // control to check if process has hanged
-        var check_hang = false;
-
-        setTimeout(() => {check_hang = true;}, 2 * 60 * 1000); // 2 minutes delay
-  
-        // get task status
-        function pollTaskStatus(taskId) {
-            const interval = setInterval(() => {
-                fetch(`/install-surface/task-status/${taskId}/`)
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.status === 'SUCCESS' || data.status === 'FAILURE') {
-                            document.getElementById("terminate_btn").classList.add("hide");
-
-                            // document.getElementById("retry_btn").classList.remove("hide");
-                            
-                            clearInterval(interval);
-                        }
-                        
-                        if (data.status === 'SUCCESS')
-                        {
-                            
-                            // document.getElementById("surface_btn").classList.remove("hide");
-
-                        }
-
-                        const outputElement = document.getElementById('output');
-
-                        outputElement.textContent = ""
-                        let progress_count = 0
-
-                        // get event stdout
-                        data.events.forEach(event => {
-                            let outputText = `${event.stdout}`;
-                            let pattern = /\[\d(;3\d)?m/g; // patterns to remove from the output text
-
-                            outputElement.textContent += outputText.replace(pattern, '');
-                            progress_count += 1
-                        });
-
-                        outputElement.textContent += '\n\nStatus: ' + data.status;
-
-                        // Check if there are at least 2 events & if time has elasped to check if process hung
-                        if (check_hang == true && data.events.length >= 2) {
-
-                            const secondToLastEvent = data.events[data.events.length - 2];
-
-                            if (/gathering facts/i.test(secondToLastEvent.stdout)) {
-                                // Simulate a click on the terminate button
-                                document.getElementById('terminate_btn').click();
-                            }
-                                                        
-                        }
-
-                        // Scroll to bottom after adding new content
-                        outputElement.scrollTop = outputElement.scrollHeight;
-
-                        // update the progress bar
-                        const progressBar = document.getElementById('progress-bar');
-                        const status = document.getElementById('status');
-                        let progress = progress_count;
-                        let percentage = 0;
-
-                        function updateProgressBar() {// Function to update progress bar
-                            if (data.status === 'FAILURE') {
-                                progressBar.style.width = '100%';
-                                progressBar.style.backgroundColor = 'red';
-                                progressBar.textContent = 'Install Failed';
-                                status.textContent = 'Install Failed';
-                            } else if (data.status === 'SUCCESS') {
-                                progressBar.style.width = '100%';
-                                progressBar.style.backgroundColor = '#4caf50';
-                                progressBar.textContent = '100%';
-                                status.textContent = 'Success! SURFACE is running. You can now access it via localhost using the port you selected during setup.';
-                            } else {
-                                // Smooth logarithmic/exponential progress curve
-                                percentage = Math.min(
-                                    94 * (1 - Math.exp(-progress_count / 70)),
-                                    94
-                                );
-
-                                progressBar.style.width = Math.floor(percentage) + '%';
-                                progressBar.textContent = Math.floor(percentage) + '%';
-                                status.textContent = 'Loading...';
-                            }
-                        }
-
-                        setTimeout(updateProgressBar, 1000); // Delay of 1000 milliseconds (1 second)
-
-                    });
-            }, 2000); // Poll every 2 seconds
-
+        const byId = id => document.getElementById(id);
+        const url = "{% url 'task-status' task_id=task_id %}";
+        byId("cancel").onsubmit = () => window.confirm(
+            "Cancel installation? Partial changes will remain on this machine."
+        );
+        async function poll() {
+            try {
+                const response = await fetch(url, {cache: "no-store"});
+                if (!response.ok) throw Error();
+                const data = await response.json();
+                const active = ["PENDING","STARTED","RUNNING","CANCELLING"].includes(data.status);
+                const success = data.status === "SUCCESS";
+                byId("cancel").hidden = !active || data.status === "CANCELLING";
+                byId("exit").hidden = active;
+                byId("open").hidden = !success;
+                if (success) byId("open").href = "http://localhost:" + data.port + "/";
+                document.querySelector("h3").textContent = active ? "SURFACE installation in progress" : "SURFACE installation result";
+                const bar = byId("progress-bar");
+                bar.style.width = "100%";
+                bar.style.backgroundColor = active ? "#536579" : success ? "#287442" : "#aa392d";
+                bar.textContent = data.status;
+                byId("status").textContent = data.message || (active ? data.current_task : "");
+                const output = byId("output");
+                const follow = output.scrollTop + output.clientHeight >= output.scrollHeight - 15;
+                output.textContent = data.events.map(e => e.stdout || "").join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+                if (follow) output.scrollTop = output.scrollHeight;
+                if (!active) return;
+            } catch {
+                byId("status").textContent = "Connection lost. Retrying…";
+            }
+            setTimeout(poll, 2000);
         }
+        byId("loader-container").style.display = "none";
+        byId("content").classList.remove("hide");
+        poll();
 
-        // $(document).ready(function() {
-        //   pollTaskStatus(task_id)
-        // });
-        
-        // Async function to handle the loading and displaying of content
-        async function handleLoading() {
-            var loaderContainer = document.getElementById('loader-container');
-            var loader = document.getElementById('loader');
-            var content = document.getElementById('content');
-
-            // Add 'hide' class to loader initially
-            content.classList.add('hide');
-
-            // get task status
-            pollTaskStatus(task_id)
-
-            // after 2 min check if the process hanged while gathering facts
-            setTimeout(() => {check_hang = true;}, 2 * 60 * 1000); // 2 minutes delay
-
-            // Wait for an additional 3 seconds before displaying the content
-            await new Promise(resolve => setTimeout(resolve, 3000));
-
-            // Remove 'hide' class from content to display it
-            content.classList.remove('hide');
-            // Hide loader by adding 'hide' class back
-            loaderContainer.classList.add('hide');
-            loaderContainer.classList.remove('loader-container');
-        }
-
-        // Wait for the DOM content to fully load
-        document.addEventListener('DOMContentLoaded', handleLoading);
-
-        // Function to toggle between light and dark mode for output
         function toggleOutputMode() {
             var outputElement = document.getElementById('output');
             outputElement.classList.toggle('dark-mode');

@@ -13,6 +13,11 @@ class InstallType(models.Model):
 class AnsibleRun(models.Model):
     task_id = models.CharField(max_length=255, unique=True)
     status = models.CharField(max_length=50, default='PENDING')
+    process_id = models.PositiveIntegerField(null=True)
+    current_task = models.TextField(blank=True, default="")
+    last_heartbeat_at = models.DateTimeField(null=True)
+    finished_at = models.DateTimeField(null=True)
+    port = models.PositiveIntegerField(default=8080)
     output = models.TextField(blank=True, null=True)
     started_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

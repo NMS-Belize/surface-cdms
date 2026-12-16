@@ -9,8 +9,6 @@ Sphinx==1.8.5
 twine==1.14.0
 Click==7.1.2
 ansible==10.1.0
-redis==3.5.3
-celery==5.4.0 
 django==4.1 
 whitenoise==6.7.0
 cryptography

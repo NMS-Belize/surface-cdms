@@ -130,8 +130,6 @@ def run_doctor() -> bool:
     installer_checks = {
         "SURFACE CDMS version found": get_surface_version() != "unknown",
         "Django package available": _check_python_package("django"),
-        "Celery package available": _check_python_package("celery"),
-        "Redis Python package available": _check_python_package("redis"),
         "Ansible package available": _check_python_package("ansible"),
         "Ansible Runner package available": _check_python_package("ansible_runner"),
         "ansible-playbook command available": ansible_playbook_path is not None,

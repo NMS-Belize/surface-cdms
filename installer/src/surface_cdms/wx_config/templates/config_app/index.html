@@ -37,6 +37,13 @@
                         {% endif %}
                         {% endfor %}
                     </form>
+                    {% if last_run %}
+                    <a href="{% url 'config-complete' task_id=last_run.task_id %}">Last installation · {{ last_run.status }}</a>
+                    {% endif %}
+                    <form method="post" action="{% url 'shutdown' %}">
+                        {% csrf_token %}
+                        <button type="submit">Exit installer</button>
+                    </form>
 
                 {% else %}
 

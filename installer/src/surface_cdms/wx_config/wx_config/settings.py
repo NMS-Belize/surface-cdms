@@ -134,9 +134,5 @@ STATICFILES_DIRS = [STATIC_DIR,]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Celery settings
-CELERY_BROKER_URL = "redis://localhost:52377/0"
-CELERY_RESULT_BACKEND = "redis://localhost:52377/0"
-
 # app versions
 APP_VERSION_LABEL = str(os.getenv('SURFACE_CDMS_VERSION'))

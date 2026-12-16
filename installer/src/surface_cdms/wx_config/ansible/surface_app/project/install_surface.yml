@@ -12,7 +12,7 @@
             msg: This host system is currently not supported.
           # when: ansible_facts['distribution'] != "Ubuntu" or ansible_facts['distribution_version'] != "22.04"
           # allow ubuntu versions greater than or equal to 22.04
-          when: ansible_facts['distribution'] != "Ubuntu" or ansible_facts['distribution_version'] not in ["20.04", "22.04", "24.04"]
+          when: ansible_facts['distribution'] != "Ubuntu" or ansible_facts['distribution_version'] not in ["22.04", "24.04"]
 
 
 
@@ -32,14 +32,12 @@
               - ca-certificates
               - curl
               - software-properties-common
-              - python3-pip
-              - virtualenv
               - git
-              - python3-setuptools
               - openjdk-11-jdk
               - gzip
               - wget
-            state: latest
+            state: present
+            install_recommends: false
 
         - name: Remove docker-ce
           become: true
@@ -108,15 +106,20 @@
           apt:
             update_cache: yes
 
-        - name: Install docker-ce
+        # Compose v2 runs via the CLI. The host needs no pip-installed Docker SDK.
+        - name: Install Docker Engine and Compose CLI plugin
           become: true
-          apt:
-            name: docker-ce
+          ansible.builtin.apt:
+            name:
+              - docker-ce
+              - docker-ce-cli
+              - docker-compose-plugin
             state: present
 
-        - name: Install Docker Module for Python
-          pip:
-            name: docker
+        - name: Confirm Docker Compose is available before SURFACE preparation
+          become: true
+          ansible.builtin.command: docker compose version
+          changed_when: false
 
         - name: Add current remote user to docker group
           become: true
@@ -241,6 +244,7 @@
           when: with_data in ['yes', 'Yes', 'YES']
 
         - name: Retrieve data dump file from FTP server
+          no_log: true
           ansible.builtin.get_url:
             url: "ftp://{{ ftp_username | urlencode }}:{{ ftp_password | urlencode }}@{{ ftp_host }}:{{ ftp_port }}/{{ ftp_data_dump | regex_replace('^/', '') }}"
             dest: "{{ surface_repo_path }}backup_restore_dumps/{{ data_file_name }}"

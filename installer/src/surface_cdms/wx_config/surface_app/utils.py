@@ -170,9 +170,6 @@ def write_out_surface_variables(form):
     # User chooses the parent directory where SURFACE should be installed.
     surface_install_parent_path = form.cleaned_data["surface_repo_path"].strip()
 
-    # User chooses the parent directory where SURFACE should be installed.
-    surface_install_parent_path = form.cleaned_data["surface_repo_path"].strip()
-
     if not surface_install_parent_path.endswith("/"):
         surface_install_parent_path += "/"
 
@@ -331,9 +328,12 @@ def write_out_surface_variables(form):
     # Safely append the variables as valid YAML
     # ------------------------------------------------------------------
 
-    with open(variable_file_path, "a", encoding="utf-8") as variable_file:
-        variable_file.write("\n")
-
+    # Keep only the two bootstrap values when retrying in the same wizard.
+    with open(variable_file_path, encoding="utf-8") as previous:
+        bootstrap = yaml.safe_load(previous) or {}
+    for key in ("surface_artifact_path", "surface_artifact_version"):
+        surface_variables_dict[key] = bootstrap[key]
+    with open(variable_file_path, "w", encoding="utf-8") as variable_file:
         yaml.safe_dump(
             surface_variables_dict,
             variable_file,

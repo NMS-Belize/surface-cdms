@@ -190,11 +190,12 @@ def install(sudo_password):
 
     if sudo_password and not validate_sudo_password(sudo_password):
         click.echo(click.style("Invalid sudo password. Installation cancelled.", fg="red"))
-        return False
+        raise SystemExit(1)
 
     click.echo(click.style("Starting SURFACE CDMS installer...", fg="green"))
 
-    wx_configuration(sudo_password)
+    if not wx_configuration(sudo_password):
+        raise SystemExit(1)
 
 
 # surface uninstall
