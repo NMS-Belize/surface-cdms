@@ -5,7 +5,7 @@ from rest_framework import routers
 
 from django.contrib.auth.decorators import login_required
 
-from wx import views
+from wx import views, custom_form_views as cf
 from wx import ftp_ingestion_views as ftp_views
 from wx import lrgs_views
 from wx import user_management_views as user_man_views
@@ -19,6 +19,11 @@ router.register(r'quality_flags', views.QualityFlagList)
 router.register(r'stations_metadata', views.StationMetadataViewSet)
 
 urlpatterns = [
+    path('wx/system/management/capture-layout/delete/', cf.remove, name='delete-capture-layout'),
+    path('wx/data/capture/custom/', cf.CustomForms.as_view(), name='custom-forms'),
+    path('wx/data/capture/custom/load/', cf.load, name='load-custom-form'),
+    path('wx/data/capture/custom/save/', cf.save, name='save-custom-form'),
+    path('wx/data/capture/custom/delete/', cf.delete, name='delete-custom-form'),
     # DRF router include (API endpoints). Must stay above routes to override them.
     path('api/stations/metadata', include(router.urls)),
 

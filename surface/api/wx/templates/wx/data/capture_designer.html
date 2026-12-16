@@ -1,0 +1,668 @@
+<script id="capture-designer-template" type="text/x-template">
+  <div class="cd-root" :class="{big:big}">
+    <div class="split formline">
+      <div class="tools">
+        <div class="cd-picker">
+          <button
+            class="btnx pickbtn"
+            :disabled="dirty || saving"
+            @click="toggleForms"
+            :aria-expanded="pop==='forms'"
+          >
+            <v-icon class="ico" small>mdi-table-large</v-icon>
+            <span>[[f.name]]</span>
+            <v-icon class="ico" small>mdi-chevron-down</v-icon>
+          </button>
+          <div v-if="pop==='forms'" class="pop">
+            <input
+              ref="formSearch"
+              class="fieldx browser-default"
+              style="margin-bottom: 10px;"
+              placeholder="Search forms"
+              v-model="fq"
+              @keydown.enter="matches.length && choose(matches[0].id)"
+            />
+            <div class="listx">
+              <button
+                v-for="a in matches"
+                :key="a.id"
+                :class="['item',{current:a.id===f.id}]"
+                @click="choose(a.id)"
+              >
+                <v-icon class="ico" small>mdi-table-large</v-icon>
+                <span>
+                  [[a.name]]
+                  <small>
+                    [[a.fixed?'Built-in':a.active?'Custom':'Inactive']] · [[a.cols.length]] columns
+                  </small>
+                </span>
+              </button>
+              <p class="empty" v-if="!matches.length">No matching forms</p>
+            </div>
+          </div>
+        </div>
+        <template v-if="canEdit">
+          <button v-if="!f.fixed" class="btnx flatx" :disabled="saving" @click="settings('edit')">
+            <v-icon class="ico" small>mdi-tune-variant</v-icon>
+            Settings
+          </button>
+          <button class="btnx flatx" :disabled="dirty||saving" @click="settings('copy')">
+            <v-icon class="ico" small>mdi-content-copy</v-icon>
+            [[f.fixed?'Copy as custom':'Duplicate']]
+          </button>
+        </template>
+        <span class="tag off" v-if="!f.active">Inactive</span>
+      </div>
+      <div class="tools">
+        <button
+          title="How to use the form creator"
+          aria-label="How to use the form creator"
+          class="icbtn flatx"
+          @click="open('help')"
+        >
+          <v-icon class="ico" small>mdi-help-circle-outline</v-icon>
+        </button>
+        <template v-if="canEdit">
+          <span v-if="dirty" class="pending">Unsaved changes</span>
+
+          <v-btn
+            color="primary"
+            depressed
+            :disabled="dirty || saving"
+            @click="settings('new')"
+          >
+            <v-icon class="ico" small>mdi-plus</v-icon>
+            Create form
+          </v-btn>
+
+          <v-btn
+            depressed
+            color="success"
+            :loading="saving"
+            @click="save"
+            :disabled="!dirty || !f.cols.length || saving"
+          >
+            <v-icon class="ico" small>mdi-check</v-icon>
+            Save changes
+          </v-btn>
+        </template>
+      </div>
+    </div>
+    <v-alert dense text type="error" v-if="error">[[error]]</v-alert>
+
+    <v-alert dense text type="warning" v-if="scheduleChanged">
+      Existing observations outside the new schedule will stay stored but will no longer appear on this
+      form.
+    </v-alert>
+
+    <v-alert dense text type="warning" v-if="missingInputs.length">
+      Manual entry only. Calculation requires [[missingInputs.join(' and ')]].
+    </v-alert>
+
+    <div class="split low" style="margin: 25px 0px;">
+
+      <small>
+        [[f.desc?f.desc:'No Description Available.']]
+      </small>
+
+      <div class="tools">
+        <button class="btnx flatx" v-if="canEdit" @click="capture" :disabled="dirty||saving||!f.active">
+          <v-icon class="ico" small>mdi-eye-outline</v-icon>
+          Open capture form
+        </button>
+
+        <button class="btnx flatx" v-if="canEdit" @click="open('discard')" :disabled="!dirty||saving">
+          <v-icon class="ico" small>mdi-undo</v-icon>
+          Discard edits
+        </button>
+
+        <button class="btnx flatx" v-if="canEdit&&f.fixed" @click="open('reset')" :disabled="saving">
+          <v-icon class="ico" small>mdi-restore</v-icon>
+          Restore defaults
+        </button>
+
+        <v-btn
+          color="error"
+          depressed
+          v-if="canDelete&&!f.fixed&&key"
+          @click="open('delete')"
+          :disabled="dirty||saving"
+        >
+          <v-icon class="ico" small>mdi-delete-outline</v-icon>
+          Delete Form
+        </v-btn>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <section class="cardx">
+        <div class="split pad headrow">
+          <div class="rowx titlewrap">
+            <span class="titleicon"><v-icon class="ico" small>mdi-table-large</v-icon></span>
+            <div>
+              <h2>Table preview</h2>
+              <small>[[f.cols.length]] [[f.cols.length===1?'column':'columns']] · [[schedule]]</small>
+            </div>
+          </div>
+          <div class="tools">
+            <div class="jump cd-picker">
+              <div class="withicon">
+                <v-icon class="ico" small>mdi-magnify</v-icon>
+                <input
+                  class="fieldx browser-default"
+                  aria-label="Jump to column"
+                  placeholder="Jump to column"
+                  @click="pop='jump'"
+                  v-model="q"
+                  @focus="pop='jump';q='';hit=0"
+                  @input="pop='jump';hit=0"
+                  @keydown.down.prevent="cycle(1)"
+                  @keydown.up.prevent="cycle(-1)"
+                  @keydown.enter.prevent="results[hit] && go(results[hit].id)"
+                />
+              </div>
+              <div class="pop" v-if="pop==='jump'">
+                <div class="listx" ref="jumpList">
+                  <button
+                    v-for="(a,k) in results"
+                    :class="['item',{current:k===hit}]"
+                    :key="a.id"
+                    @click="go(a.id)"
+                  >
+                    <span class="num">[[a.pos]]</span>
+                    <span>
+                      [[a.title]]
+                      <small>[[a.symbol]]</small>
+                    </span>
+                  </button>
+                  <p class="empty" v-if="!results.length">No matching columns</p>
+                </div>
+              </div>
+            </div>
+            <v-btn v-if="canEdit" :disabled="saving" outlined color="primary" @click="manage">
+              <v-icon class="ico" small>mdi-table-column</v-icon>
+              Manage columns
+            </v-btn>
+          </div>
+        </div>
+        <div class="preview" ref="grid" @scroll="measure">
+          <table v-if="f.cols.length">
+            <thead>
+              <tr>
+                <th>
+                  <v-icon class="ico" small>mdi-pin-outline</v-icon>
+                  <br />
+                  [[daily?'Day':'Time']]
+                </th>
+                <th v-for="(id,j) in f.cols" :key="id" :class="{sel:id===selected}">
+                  <button
+                    :tabindex="id===selected ? 0 : -1"
+                    :aria-pressed="id===selected"
+                    @click="go(id)"
+                    @keydown.left.prevent="focusColumn(j-1)"
+                    @keydown.right.prevent="focusColumn(j+1)"
+                  >
+                    <span class="ordinal">[[pad(j+1)]]</span>
+                    <span>[[title(id)]]</span>
+                    <small>[[v[id].symbol]] [[v[id].unit?'· '+v[id].unit:'']]</small>
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="t in rows" :key="t">
+                <td>[[t]]</td>
+                <td v-for="id in f.cols" :key="id" :class="{sel:id===selected}" @click="go(id)">—</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="empty" v-else>
+            <h3>No columns yet</h3>
+            <p>Open Manage columns to add variables.</p>
+          </div>
+        </div>
+        <div class="rowx rail">
+          <button class="icbtn" title="Scroll left" @click="slide(-1)" :disabled="!offset">
+            <v-icon class="ico" small>mdi-chevron-left</v-icon>
+          </button>
+          <input
+            aria-label="Scroll preview"
+            type="range"
+            min="0"
+            :max="maximum||1"
+            step="1"
+            :disabled="!maximum"
+            :value="offset"
+            @input="$refs.grid.scrollLeft=Number($event.target.value)"
+            :style="{'--thumb':thumb+'px'}"
+          />
+          <button class="icbtn" title="Scroll right" @click="slide(1)" :disabled="offset>=maximum">
+            <v-icon class="ico" small>mdi-chevron-right</v-icon>
+          </button>
+        </div>
+        <div class="rowinfo">
+          <span>
+            [[visible]]
+          </span>
+          <span class="growx"></span>
+          <span>
+            <v-icon class="ico" small>mdi-clock-outline</v-icon>
+            Station-local time
+          </span>
+          <span>Sample rows</span>
+        </div>
+      </section>
+      <aside class="cardx">
+        <div class="split headrow pad">
+          <span class="cap">Column settings</span>
+          <span v-if="col" class="counter">[[pos+1]] of [[f.cols.length]]</span>
+        </div>
+        <div class="pad" v-if="col">
+          <div class="split">
+            <span class="tag" :class="{ 'tag-warn': col.kind === 'Code' }">[[col.kind]]</span>
+            
+            <span class="tiny">[[col.symbol]]</span>
+          </div>
+          <h2 class="coltitle">[[col.name]]</h2>
+          <div class="spec">
+            <span v-if="col.unit">[[col.unit]]</span>
+            <span v-if="col.code">[[col.code]]</span>
+          </div>
+          <label class="labelx" for="heading">Display heading</label>
+          <input
+            :disabled="!canEdit||saving"
+            class="fieldx browser-default"
+            id="heading"
+            maxlength="100"
+            v-model="f.heads[selected]"
+            :placeholder="col.name"
+            @change="reveal"
+          />
+          <p class="hint">Leave blank for the default heading.</p>
+          <div class="rule"></div>
+          <label class="labelx" for="position">Column position</label>
+          <v-select
+            id="position"
+            aria-label="Column position"
+            :value="pos+1"
+            :items="positions"
+            :disabled="!canEdit||saving"
+            :menu-props="{maxHeight:260}"
+            dense
+            outlined
+            hide-details
+            @change="move($event-1)"
+          ></v-select>
+          <div class="rowx nudge" v-if="canEdit">
+            <button class="icbtn" title="Move to beginning" @click="move(0)" :disabled="saving||pos===0">
+              <v-icon class="ico" small>mdi-arrow-collapse-left</v-icon>
+            </button>
+            <button class="btnx" @click="move(pos-1)" :disabled="saving||pos===0">
+              <v-icon class="ico" small>mdi-chevron-left</v-icon>
+              Left
+            </button>
+            <button class="btnx" @click="move(pos+1)" :disabled="saving||pos===f.cols.length-1">
+              Right
+              <v-icon class="ico" small>mdi-chevron-right</v-icon>
+            </button>
+            <button
+              class="icbtn"
+              title="Move to end"
+              @click="move(f.cols.length-1)"
+              :disabled="saving||pos===f.cols.length-1"
+            >
+              <v-icon class="ico" small>mdi-arrow-collapse-right</v-icon>
+            </button>
+          </div>
+          <div class="rule"></div>
+
+          <v-btn
+            text
+            small
+            color="error"
+            v-if="canEdit"
+            @click="remove"
+            :disabled="saving||f.cols.length<2"
+          >
+            <v-icon class="ico" small>mdi-delete-outline</v-icon>
+            Remove column
+          </v-btn>
+
+        </div>
+
+        <div v-else class="empty">Select a column to edit it.</div>
+      </aside>
+    </div>
+
+    <v-dialog
+      :value="!!dialog"
+      :persistent="saving"
+      :max-width="dialog==='manage'?1050:560"
+      @input="!$event && close()"
+    >
+      <v-card class="cd-root" v-if="dialog">
+        <div class="pad headrow split">
+          <h2>[[dialogTitle]]</h2>
+          <button class="icbtn flatx" title="Close" @click="close">
+            <v-icon class="ico" small>mdi-close</v-icon>
+          </button>
+        </div>
+        <template v-if="dialog==='manage'">
+          <div class="pair pad">
+            <section>
+              <h3>
+                Available variables
+                <span class="counter">[[available.length]]</span>
+              </h3>
+              <input
+                class="fieldx browser-default"
+                type="search"
+                placeholder="Search catalogue by name or symbol"
+                v-model="aq"
+              />
+              <div class="listx">
+                <label v-for="a in available" :key="a.id" class="item">
+                  <input class="cd-check" type="checkbox" v-model="checks" :value="a.id" />
+                  <span>
+                    [[a.name]]
+                    <small>[[a.symbol]] [[a.unit]]</small>
+                  </span>
+                </label>
+                <p class="empty" v-if="!available.length">No matching variables</p>
+              </div>
+              <v-btn depressed color="primary" :disabled="!checks.length" @click="add">
+                <v-icon class="ico" small>mdi-plus</v-icon>
+                Add selected ([[checks.length]])
+              </v-btn>
+            </section>
+            <section>
+              <h3>
+                Selected columns
+                <span class="counter">[[staged.length]]</span>
+              </h3>
+              <input
+                type="search"
+                class="fieldx browser-default"
+                placeholder="Search selected columns"
+                v-model="sq"
+              />
+              <div class="listx" ref="selectedList">
+                <div
+                  v-for="a in filtered"
+                  :key="a.id"
+                  @dragstart="drag=a.id"
+                  @dragend="drag=null;over=null"
+                  @dragover.prevent="over=a.id"
+                  @drop.prevent="drop(a.pos-1)"
+                  :class="['item',{match:over===a.id && drag!==null,reorder:!sq}]"
+                >
+                  <span
+                    :draggable="!sq"
+                    title="Drag to reorder"
+                    @dragstart="$event.dataTransfer.setData('text/plain',String(a.id))"
+                  >
+                    <v-icon class="ico" small>mdi-drag-vertical</v-icon>
+                  </span>
+                  <span class="growx">
+                    [[a.title]]
+                    <small>[[a.symbol]]</small>
+                  </span>
+                  <v-select
+                    class="cd-position"
+                    :aria-label="'Position of '+a.name"
+                    :value="a.pos"
+                    :items="stagedPositions"
+                    :menu-props="{maxHeight:230}"
+                    dense
+                    outlined
+                    hide-details
+                    @change="reorder(a.id,$event-1)"
+                  ></v-select>
+                  <button
+                    class="icbtn flatx"
+                    :title="'Remove '+a.title"
+                    @click="staged.splice(a.pos-1,1)"
+                  >
+                    <v-icon class="ico" small>mdi-close</v-icon>
+                  </button>
+                </div>
+                <p v-if="!filtered.length" class="empty">
+                  [[staged.length?'No matching columns':'Add variables from the catalogue.']]
+                </p>
+              </div>
+              <small>
+                [[sq?'Clear the search to drag rows.':'Drag rows or choose a position directly.']]
+              </small>
+            </section>
+          </div>
+          <div class="pad split basebar">
+            <small>
+              [[checks.length?'Click Add selected before applying.':'Changes apply to this draft only.']]
+            </small>
+            <div class="tools">
+              <v-btn
+                depressed
+                color="red"
+                @click="close"
+                dark
+              >
+                Cancel
+              </v-btn>
+
+              <v-btn depressed color="primary" :disabled="!staged.length||!!checks.length" @click="apply">
+                Apply columns
+              </v-btn>
+            </div>
+          </div>
+        </template>
+        <template v-else-if="dialog==='settings'">
+          <div class="pad">
+            <label class="labelx" style="margin-top: 0">Form name</label>
+            <input
+              aria-label="Form name"
+              class="fieldx browser-default"
+              v-model="draft.name"
+              :disabled="draft.fixed"
+              maxlength="100"
+            />
+            <label class="labelx">Description</label>
+            <input
+              aria-label="Description"
+              class="fieldx browser-default"
+              v-model="draft.desc"
+              :disabled="draft.fixed"
+              placeholder="Optional"
+            />
+            <label class="labelx" for="cd-type">Capture type</label>
+            <v-select
+              id="cd-type"
+              v-model="draft.type"
+              :items="[{text:'Intraday', value:'hourly'}, {text:'Daily', value:'daily'}]"
+              :disabled="action==='edit' && !!key"
+              class="cd-setting"
+              dense
+              outlined
+              hide-details
+            ></v-select>
+            <div v-if="draft.type!=='daily'">
+              <div class="rowx">
+                <label class="growx">
+                  <span class="labelx">Interval</span>
+                  <input
+                    class="fieldx browser-default"
+                    type="number"
+                    min="1"
+                    step="1"
+                    v-model.number="draft.amount"
+                    :disabled="draft.fixed"
+                  />
+                </label>
+                <div class="growx">
+                  <label class="labelx" for="cd-scale">Unit</label>
+                  <v-select
+                    id="cd-scale"
+                    v-model="draft.scale"
+                    :items="[{text:'Minutes', value:1}, {text:'Hours', value:60}]"
+                    :disabled="draft.fixed"
+                    class="cd-setting"
+                    dense
+                    outlined
+                    hide-details
+                  ></v-select>
+                </div>
+              </div>
+              <label class="labelx" for="cd-range">Schedule</label>
+              <v-select
+                id="cd-range"
+                v-model="draft.range"
+                :items="[{text:'Full day', value:false}, {text:'Time range', value:true}]"
+                :disabled="draft.fixed"
+                class="cd-setting"
+                dense
+                outlined
+                hide-details
+              ></v-select>
+
+              <div v-if="draft.range" class="rowx low cd-times">
+                <v-menu
+                  v-for="k in ['start','end']"
+                  :key="k"
+                  :value="clock===k"
+                  :disabled="draft.fixed"
+                  :close-on-content-click="false"
+                  :nudge-top="12"
+                  top
+                  offset-y
+                  :right="k==='start'"
+                  :left="k==='end'"
+                  min-width="0"
+                  max-width="290"
+                  content-class="cd-clock-menu"
+                  @input="$event ? openClock(k) : (clock===k && (clock=''))"
+                >
+                  <template v-slot:activator="{on,attrs}">
+                    <v-text-field
+                      v-bind="attrs"
+                      v-on="on"
+                      :label="k==='start'?'Start (24 h)':'End (24 h)'"
+                      :value="draft[k]"
+                      :disabled="draft.fixed"
+                      append-icon="mdi-clock-outline"
+                      class="cd-setting growx"
+                      readonly
+                      dense
+                      outlined
+                      hide-details
+                      @click:append="on.click"
+                      @keydown.enter.prevent="openClock(k)"
+                    ></v-text-field>
+                  </template>
+                  <v-time-picker
+                    v-if="clock===k"
+                    v-model="clockValue"
+                    format="24hr"
+                    full-width
+                    flat
+                    scrollable
+                  >
+                    <v-spacer></v-spacer>
+                    <v-btn text @click="clock=''">Cancel</v-btn>
+                    <v-btn
+                      color="primary"
+                      text
+                      :disabled="!clockValue"
+                      @click="draft[k]=clockValue;clock=''"
+                    >
+                      Apply
+                    </v-btn>
+                  </v-time-picker>
+                </v-menu>
+              </div>
+            </div>
+            <v-switch v-if="!draft.fixed" v-model="draft.active" color="success" label="Active" inset dense hide-details></v-switch>
+            <p class="hint">
+              [[draft.fixed?'Duplicate this built-in form to customize its schedule.':draft.type==='daily'?'One reading per day at local midnight.':'Times use the station’s local clock. Both endpoints are included.']]
+            </p>
+            <p class="hint err" v-if="problem">[[problem]]</p>
+          </div>
+          <div class="pad basebar split">
+            <v-btn
+              depressed
+              color="red"
+              @click="close"
+              dark
+            >
+              Cancel
+            </v-btn>
+            
+            <v-btn depressed color="primary" :disabled="!!problem" @click="applySettings">
+              [[draft.fixed?'Duplicate as custom':action==='edit'?'Apply settings':'Create draft']]
+            </v-btn>
+          </div>
+        </template>
+        <div class="pad" v-else-if="dialog==='help'">
+          <h3>Find a column</h3>
+          <p>
+            Type 42, a name or a symbol in Jump to column. Press Enter to focus the result. Time or Day
+            stays pinned as you scroll.
+          </p>
+          <div class="rule"></div>
+          <h3>Change the layout</h3>
+          <p>
+            Select a heading and choose a new position, or use Manage columns to add and arrange several
+            variables at once. Apply columns updates the preview.
+          </p>
+          <div class="rule"></div>
+          <h3>Try a different schedule</h3>
+          <p>
+            Duplicate a form or create one from scratch. A three-hour interval from 06:00 to 18:00 gives
+            five rows.
+          </p>
+          <div class="rule"></div>
+          <h3>Save for all eligible stations</h3>
+          <p>
+            Daily forms use manual non-synoptic stations. Intraday forms use manual synoptic stations.
+            Save changes applies the layout globally. Removing a column or deleting a form keeps existing
+            observations.
+          </p>
+          <div class="split footbutton">
+            <v-spacer></v-spacer>
+
+            <v-btn depressed color="primary" @click="close">Close</v-btn>
+    
+          </div>
+        </div>
+        <div class="pad" v-else>
+          <p v-if="dialog==='discard'">
+            [[key?'Restore the last saved layout and settings?':'Discard this unsaved form?']]
+          </p>
+          <p v-else-if="dialog==='reset'">
+            Replace this draft’s columns and headings with the defaults? Choose Save changes afterwards to
+            apply them.
+          </p>
+          <p v-else>Delete [[f.name]]? All recorded observations will be retained.</p>
+          <div class="split footbutton">
+            <v-btn
+              depressed
+              color="success"
+              @click="close"
+              :disabled="saving"
+              dark
+            >
+              Cancel
+            </v-btn>
+
+            <v-btn
+              :loading="saving"
+              :color="dialog==='reset'?'primary':'error'"
+              depressed
+              @click="confirmAction"
+            >
+              [[dialog==='delete'?'Delete form':dialog==='reset'?'Restore defaults':'Discard changes']]
+            </v-btn>
+          </div>
+        </div>
+      </v-card>
+    </v-dialog>
+  </div>
+</script>
