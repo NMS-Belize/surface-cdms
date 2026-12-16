@@ -45,6 +45,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.models import Group
 from django.contrib.auth import get_user_model
 from wx.mixins import WxPermissionRequiredMixin
+from wx.capture_form_configuration import builtin_capture
 from django.contrib.messages.views import SuccessMessageMixin
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404, redirect
@@ -96,7 +97,7 @@ from wx.permissions import IsSuperUser
 
 from wx.models import AdministrativeRegion, StationFile, Decoder, QualityFlag, DataFile, DataFileStation, \
     DataFileVariable, StationImage, WMOStationType, WMORegion, WMOProgram, StationCommunication, CombineDataFile, \
-    ManualStationDataFile, SynopTableConfiguration
+    ManualStationDataFile
 from wx.models import Country, Unit, Station, Variable, DataSource, StationVariable, StationDataFileStatus,\
     StationProfile, Document, Watershed, Interval, CountryISOCode, Wis2BoxPublish, Wis2PublishOffset, LocalWisCredentials, RegionalWisCredentials,  Wis2BoxPublishLogs, Crop, Soil
 from wx.utils import get_altitude, get_watershed, get_interpolation_image, parse_float_value, \
@@ -10405,52 +10406,25 @@ ALLOWED_EXTENSIONS = {".png", ".geojson"}
 
 @method_decorator(wx_mapped_permission_required, name="dispatch")
 @method_decorator(require_http_methods(['POST']), name='dispatch')
-class SaveSynopOrderView(LoginRequiredMixin, View):
+class SaveCaptureLayoutView(LoginRequiredMixin, View):
     def post(self, request):
+        from wx.capture_form_configuration import save_layout, RevisionConflict
+        from django.core.exceptions import ValidationError
+        from django.db import IntegrityError
         try:
             payload = json.loads(request.body)
-
-            rows = payload['variables']
-
-            if not isinstance(rows, list) or not rows:
-                raise ValueError('Expected a non-empty variables array')
-
-            ids = [row['variable_id'] for row in rows]
-
-            orders = [row['order'] for row in rows]
-
-            if any(type(value) is not int or value < 0 for value in ids):
-                raise ValueError('Invalid variable ID')
-
-            if len(set(ids)) != len(ids):
-                raise ValueError('Duplicate variable IDs')
-
-            if orders != list(range(1, len(rows) + 1)):
-                raise ValueError('Order must be consecutive, beginning at 1')
-
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
-            return JsonResponse({'success': False, 'message': 'Invalid SYNOP order payload'}, status=400)
-
-        with transaction.atomic():
-            configured_ids = set(
-                SynopTableConfiguration.objects.values_list('variable_id', flat=True)
-            )
-
-            if set(ids) != configured_ids:
-                return JsonResponse({
-                    'success': False,
-                    'message': 'SYNOP configuration changed. Reload the page before saving.',
-                }, status=409)
-
-            # Delete + insert is one atomic operation; any insert failure rolls back.
-            SynopTableConfiguration.objects.all().delete()
-            
-            SynopTableConfiguration.objects.bulk_create([
-                SynopTableConfiguration(variable_id=variable_id, order=i + 1)
-                for i, variable_id in enumerate(ids)
-            ])
-
-        return JsonResponse({'success': True})
+            result = save_layout(payload['slug'], payload['revision'], payload['variables'], payload.get('settings'))
+        except ValidationError as exc:
+            return JsonResponse(dict(success=False, message=' '.join(exc.messages)), status=400)
+        except IntegrityError:
+            return JsonResponse(dict(success=False, message='Check the form name and variables.'), status=409)
+        except RevisionConflict:
+            return JsonResponse(dict(success=False, message=(
+                'Another administrator saved this layout. Your edits are still visible. '
+                'Reload the page before saving again.')), status=409)
+        except (KeyError, TypeError, ValueError):
+            return JsonResponse(dict(success=False, message='Invalid form configuration.'), status=400)
+        return JsonResponse(dict(success=True, revision=result["revision"], layout=result))
 
 
 def stat_file_info(path):
@@ -10502,20 +10476,8 @@ class SystemManagementView(WxPermissionRequiredMixin, LoginRequiredMixin,  Templ
 
         ctx["options_json"] = json.dumps(options)
 
-        # get synop form order:
-        ctx["synop_variables"] = [
-            {
-                "variable_id": row.variable_id,
-                "symbol": row.variable.symbol,
-                "name": row.variable.name,
-                "order": row.order,
-            }
-            for row in (
-                SynopTableConfiguration.objects
-                .select_related("variable")
-                .order_by("order", "pk")
-            )
-        ]
+        from wx.capture_form_configuration import editor_context
+        ctx['capture_editor'] = editor_context()
 
         return ctx
     
@@ -12248,58 +12210,10 @@ class SynopCaptureView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateVi
     
 
 def get_synop_capture_config():
-    # List of variables, in order, for synoptic station input form
-    # if a var is added/removed, do the same in the col_widths list
-
-    # # variable symbols group in order of their relationship to each other
-    # variable_symbols = [
-    #     'RH', 'VISBY-km', 'WNDDIR', 'WNDSPD', 'TDEWPNT', 'TEMPWB', 
-    #     'TEMP', 'TEMPMAX', 'TEMPMIN', 'PRESSTN', 'PRESSEA', 'BAR24C', 
-    #     'PRECIND', 'PRECIP', 'PREC24H', 'PRECDUR', 'STSKY', 'PRSWX',
-    #     'W1', 'W2', 'Nh', 'CLDTOT', 'LOWCLHFt', 'CL', 'CM', 'CH', 'DL', 
-    #     'DM', 'DH', 'N1', 'C1', 'hhFt1', 'N2', 'C2', 'hhFt2', 'N3', 'C3', 
-    #     'hhFt3', 'N4', 'C4', 'hhFt4', 'SpPhenom'
-    # ]
-
-    # # column widths in order of the variable_symbols list
-    # col_widths = [
-    #     200, 220, 200, 200, 200, 250, 250, 255, 250, 200, 
-    #     250, 250, 200, 200, 250, 250, 200, 200, 200, 200, 
-    #     250, 200, 200, 200, 200, 200, 200, 200, 200, 200, 
-    #     200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 
-    #     200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 
-    #     500, 200
-    # ]
-
-    # Get the table order (controlled by var symbol) from the DB
-    config = (
-        SynopTableConfiguration.objects
-        .select_related('variable')
-        .order_by('order')
-    )
-
-    variable_symbols = [item.variable.symbol for item in config]
-
-    # if no order present in table use the default.
-    if not variable_symbols:
-
-        # variable symbols group in order of the physical synop entry form
-        variable_symbols = [
-            'PRECIND', 'LOWCLHFt', 'VISBY-km',
-            'CLDTOT', 'WNDDIR', 'WNDSPD', 'TEMP', 'TDEWPNT', 'TEMPWB',
-            'RH', 'PRESSTN', 'PRESSEA', 'BAR24C', 'PRECIP', 'PREC24H', 'PRECDUR', 'PRSWX',
-            'W1', 'W2', 'Nh', 'CL', 'CM', 'CH', 'STSKY',
-            'DL', 'DM', 'DH', 'TEMPMAX', 'TEMPMIN', 'N1', 'C1', 'hhFt1',
-            'N2', 'C2', 'hhFt2', 'N3', 'C3', 'hhFt3', 'N4', 'C4', 'hhFt4', 'SpPhenom'
-        ]
-
-    col_widths = [
-        110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 
-        110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 
-        110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 
-        110, 110, 110, 110, 110, 110, 110, 110, 110, 110, 
-        110, 110
-    ]
+    from wx.capture_form_configuration import columns
+    configured = list(columns("synop"))
+    variable_list = [c.variable for c in configured]
+    headings = {c.variable_id: c.custom_heading for c in configured}
 
     var_class_dict = {
         "misc-cols-group": ['RH', 'VISBY-km', 'SpPhenom'],
@@ -12331,50 +12245,23 @@ def get_synop_capture_config():
             symbol_to_class[symbol] = class_name
 
     # var id's which should have a calculate action (24 hr barometric change, 24 hr precipitation)
-    calc_action = [4055, 4057]
+    available = set(headings)
+    calc_action = {target for target, source in ((4055, 0), (4057, 61)) if source in available}
 
-    # Get a variable list using the order of variable_ids list and also check for symbols which are missing of don't exist
-    variable_dict = {variable.symbol: variable for variable in Variable.objects.filter(symbol__in=variable_symbols)}
-    if missing_symbols := [
-        symbol for symbol in variable_symbols if symbol not in variable_dict
-    ]:
-        raise ValueError(f"Unable to Load the synop capture form. The following variable symbols are missing in the database: {missing_symbols}")
-    
-    variable_list = [variable_dict[variable_symbol] for variable_symbol in variable_symbols]
-
-    # loadig the context with the required information to display the headers (id, name, synoptic_code, col_width)
     context = [
         {
             "id": var.pk, 
-            "name": var.name, 
+            "name": headings[var.pk] or var.name, 
             "synoptic_code": var.synoptic_code_form, 
             "var_type": var.variable_type.lower(),
-            "col_width": col_widths[variable_list.index(var)],
-            "col_class": symbol_to_class.get(var.symbol),
+            "col_width": 110,
+            "col_class": symbol_to_class.get(var.symbol, "misc-cols-group"),
             "dropdown_codes": wmocodevalue_dict.get(var.code_table_id, []),
             "calc_action": True if var.pk in calc_action else False,
         } 
         for var in variable_list
         
     ]
-    context.extend(
-        (
-            {
-                "id": "remarks",
-                "name": "Remarks",
-                "synoptic_code": None,
-                "col_width": 200,
-                "col_class": "misc-cols-group",
-            },
-            {
-                "id": "observer",
-                "name": "Observer",
-                "synoptic_code": None,
-                "col_width": 250,
-                "col_class": "misc-cols-group",
-            },
-        )
-    )
 
     # get the id's of all variables which columns are numeric, the id's are stored as strings
     num_validate_ids = [str(var.pk) for var in variable_list if var.variable_type.lower() == "numeric"]
@@ -12425,6 +12312,7 @@ def _synop_conflict(locked, station_tz):
 # in a single request.
 @api_view(['POST'])
 @wx_mapped_permission_required
+@builtin_capture('synop', 'clear')
 def synop_capture_update_empty_col(request):
     # ---------------------------------------------------------------------
     # 1. Extract request data
@@ -13131,13 +13019,15 @@ def synop_precip_calc(request):
 
 @api_view(['POST'])
 @wx_mapped_permission_required
+@builtin_capture('synop', 'save')
 def synop_update(request):
     try:
         date_str = request.GET.get('date')
         station_id = request.GET.get('station_id')
         hours_dict = request.data.get('table')
 
-        if not date_str or not station_id or not hours_dict:
+        remark_edits = request.data.get('remark_edits', [])
+        if not date_str or not station_id or not (hours_dict or remark_edits):
             return JsonResponse({"error": "Missing required fields"}, status=400)
 
         day = datetime.datetime.strptime(date_str, '%Y-%m-%d')
@@ -13167,10 +13057,12 @@ def synop_update(request):
                 hour_data = dict(hour_data)
                 remarks = hour_data.pop('remarks', None)
                 notes = hour_data.pop('remarks_by_variable', {})
-                if not isinstance(notes, dict):
+                from wx.observation_remarks import valid_note
+                if not isinstance(notes, dict) or not valid_note(remarks) or not all(map(valid_note, notes.values())):
                     return JsonResponse({"message": "Invalid observation remarks."}, status=400)
 
-                observer = hour_data.pop('observer', None)
+                hour_data.pop('observer', None)
+                observer = f"{request.user.username} - {request.user.get_full_name()}".strip()
 
                 hour_data.pop('action', None)
 
@@ -13199,7 +13091,16 @@ def synop_update(request):
                         observer, measurement_code
                     ))
 
-        if not records_list:
+        if remark_edits:
+            from wx.observation_remarks import apply_builtin
+            from wx.capture_form_configuration import RevisionConflict
+            try:
+                apply_builtin('synop', station.id, date_str, station.utc_offset_minutes,
+                              remark_edits, records_list, preview=True)
+            except (ValueError, TypeError, KeyError, OverflowError, RevisionConflict):
+                return JsonResponse({"message":"Reading or layout changed. Check remarks and reload."}, status=409)
+
+        if not records_list and not remark_edits:
             return JsonResponse({"message": "No eligible hourly observations to save."}, status=400)
 
         # Catch stale forms before queueing. The writer's ON CONFLICT guard
@@ -13217,7 +13118,8 @@ def synop_update(request):
             records_list,
             date_str,  # safer than datetime
             station_id,
-            station.utc_offset_minutes
+            station.utc_offset_minutes,
+            remark_edits=remark_edits
         )
 
         return JsonResponse({"taskId": task.id}, status=200)
@@ -13316,6 +13218,7 @@ def synop_load(request):
 
 @api_view(['POST'])
 @wx_mapped_permission_required
+@builtin_capture('synop', 'delete')
 def synop_delete(request):
     # ---------------------------------------------------------------------
     # 1. Extract and validate request data
@@ -13817,24 +13720,10 @@ class MonthlyFormView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateVie
 
 
 def get_monthly_capture_config():
-    # variable symbols group in order of the physical monthly entry form
-    variable_symbols = [
-        'PRECIP', 'TEMPMAX', 'TEMPMIN', 'TEMPAVG', 
-        'WNDMIL', 'WINDRUN', 'SUNSHNHR', 'EVAPINI', 
-        'EVAPRES', 'EVAPPAN', 'TEMP', 'TEMPWB', 
-        'TSOIL1', 'TSOIL4', 'DYTHND', 'DYFOG', 
-        'DYHAIL', 'DYGAIL', 'TOTRAD', 'RH@TMAX', 
-        'RHMAX', 'RHMIN'
-    ]
-
-    col_widths = [
-        110, 110, 110, 110, 
-        110, 110, 110, 110, 
-        110, 110, 110, 110, 
-        110, 110, 110, 110, 
-        110, 110, 110, 110, 
-        110, 110
-    ]
+    from wx.capture_form_configuration import columns
+    configured = list(columns("monthly"))
+    variable_list = [c.variable for c in configured]
+    headings = {c.variable_id: c.custom_heading for c in configured}
 
     var_class_dict = {
         "temp-cols-group": ['TEMP', 'TEMPMAX', 'TEMPMIN', 'TEMPAVG', 'TEMPWB'],
@@ -13862,47 +13751,19 @@ def get_monthly_capture_config():
         for symbol in symbols:
             symbol_to_class[symbol] = class_name
 
-    # Get a variable list using the order of variable_ids list and also check for symbols which are missing of don't exist
-    variable_dict = {variable.symbol: variable for variable in Variable.objects.filter(symbol__in=variable_symbols)}
-    if missing_symbols := [
-        symbol for symbol in variable_symbols if symbol not in variable_dict
-    ]:
-        raise ValueError(f"Unable to Load the daily capture form. The following variable symbols are missing in the database: {missing_symbols}")
-    
-    variable_list = [variable_dict[variable_symbol] for variable_symbol in variable_symbols]
-
-    # loadig the context with the required information to display the headers (id, name, code, col_width)
     context = [
         {
             "id": var.pk, 
-            "name": var.name, 
+            "name": headings[var.pk] or var.name, 
             "synoptic_code": var.synoptic_code_form, 
             "var_type": var.variable_type.lower(),
-            "col_width": col_widths[variable_list.index(var)],
-            "col_class": symbol_to_class.get(var.symbol),
+            "col_width": 110,
+            "col_class": symbol_to_class.get(var.symbol, "misc-cols-group"),
             "dropdown_codes": wmocodevalue_dict.get(var.code_table_id, []),
         } 
         for var in variable_list
         
     ]
-    context.extend(
-        (
-            {
-                "id": "remarks",
-                "name": "Remarks",
-                "synoptic_code": None,
-                "col_width": 200,
-                "col_class": "misc-cols-group",
-            },
-            {
-                "id": "observer",
-                "name": "Observer",
-                "synoptic_code": None,
-                "col_width": 250,
-                "col_class": "misc-cols-group",
-            },
-        )
-    )
 
     # get the id's of all variables which columns are numeric, the id's are stored as strings
     num_validate_ids = [str(var.pk) for var in variable_list if var.variable_type.lower() == "numeric"]
@@ -14183,13 +14044,15 @@ def _monthly_delete_batch(station_id, targets, *, whole_days):
 
 @api_view(['POST'])
 @wx_mapped_permission_required
+@builtin_capture('monthly', 'save')
 def MonthlyFormUpdate(request):
     try:
         date_str = request.GET.get('date')          # YYYY-MM
         station_id = request.GET.get('station_id')
         days_dict = request.data.get('table')
 
-        if not date_str or not station_id or not days_dict:
+        remark_edits = request.data.get('remark_edits', [])
+        if not date_str or not station_id or not (days_dict or remark_edits):
             return JsonResponse(
                 {"error": "Missing required fields"},
                 status=status.HTTP_400_BAD_REQUEST
@@ -14249,10 +14112,12 @@ def MonthlyFormUpdate(request):
 
             day_data = dict(day_data)
             notes = day_data.pop('remarks_by_variable', {})
-            if not isinstance(notes, dict):
+            from wx.observation_remarks import valid_note
+            if not isinstance(notes, dict) or not valid_note(day_data.get('remarks')) or not all(map(valid_note, notes.values())):
                 return JsonResponse({"message": "Invalid daily remarks."}, status=400)
             remarks = day_data.pop('remarks', None)
-            observer = day_data.pop('observer', None)
+            day_data.pop('observer', None)
+            observer = f"{request.user.username} - {request.user.get_full_name()}".strip()
 
             # Remove frontend-only fields.
             day_data.pop('day', None)
@@ -14297,7 +14162,16 @@ def MonthlyFormUpdate(request):
                     measurement_code
                 ))
 
-        if not records_list:
+        if remark_edits:
+            from wx.observation_remarks import apply_builtin
+            from wx.capture_form_configuration import RevisionConflict
+            try:
+                apply_builtin('monthly', station.id, date_str, station.utc_offset_minutes,
+                              remark_edits, records_list, preview=True)
+            except (ValueError, TypeError, KeyError, OverflowError, RevisionConflict):
+                return JsonResponse({"message":"Reading or layout changed. Check remarks and reload."}, status=409)
+
+        if not records_list and not remark_edits:
             return JsonResponse(
                 {
                     "taskId": None,
@@ -14323,7 +14197,8 @@ def MonthlyFormUpdate(request):
             date_str,
             station_id,
             True,
-            station.utc_offset_minutes
+            station.utc_offset_minutes,
+            remark_edits=remark_edits
         )
 
         return JsonResponse({"taskId": task.id}, status=status.HTTP_200_OK)
@@ -14338,6 +14213,7 @@ def MonthlyFormUpdate(request):
 
 @api_view(['POST'])
 @wx_mapped_permission_required
+@builtin_capture('monthly', 'delete')
 def MonthlyFormDelete(request):
     """
     Delete one or multiple monthly capture days in a single request.
@@ -14461,6 +14337,7 @@ def MonthlyFormDelete(request):
 
 @api_view(['POST'])
 @wx_mapped_permission_required
+@builtin_capture('monthly', 'clear')
 def monthly_capture_update_empty_col(request):
     """
     Delete cells that were cleared in the monthly capture form.

@@ -511,7 +511,11 @@ ENDPOINT_PARENT_PAGE = {
     "organization_logo_details": ("system-management", "write"),
     "upload_or_delete_organization_logo": ("system-management", "write"),
     "download_organization_logo": ("system-management", "write"),
-    "save_synop_order": ("system-management", "write"),
+    "delete-capture-layout": ("system-management", "delete"),
+    "load-custom-form": ("custom-forms", "read"),
+    "save-custom-form": ("custom-forms", "write"),
+    "delete-custom-form": ("custom-forms", "delete"),
+    "save_capture_layout": ("system-management", "write"),
     # SUB PAGE Permissions
     # Backup Management
     "backup-tasks-api": ("backup-management", "read"),

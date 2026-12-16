@@ -1,0 +1,808 @@
+[
+  {
+    "model": "wx.captureform",
+    "pk": 1,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "name": "Hourly SYNOP",
+      "slug": "synop",
+      "description": "SURFACE default hourly data capture form.",
+      "form_type": "intraday",
+      "schedule_type": "full_day",
+      "interval_seconds": 3600,
+      "start_time": null,
+      "end_time": null,
+      "is_system": true,
+      "is_active": true,
+      "revision": 1
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 1,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4041,
+      "order": 1,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 2,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4062,
+      "order": 2,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 3,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4056,
+      "order": 3,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 4,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1001,
+      "order": 4,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 5,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 55,
+      "order": 5,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 6,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 50,
+      "order": 6,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 7,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 10,
+      "order": 7,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 8,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 19,
+      "order": 8,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 9,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 18,
+      "order": 9,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 10,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 30,
+      "order": 10,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 11,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 60,
+      "order": 11,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 12,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 61,
+      "order": 12,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 13,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4057,
+      "order": 13,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 14,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 0,
+      "order": 14,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 15,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4055,
+      "order": 15,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 16,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4043,
+      "order": 16,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 17,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1002,
+      "order": 17,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 18,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1003,
+      "order": 18,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 19,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1004,
+      "order": 19,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 20,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4005,
+      "order": 20,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 21,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1006,
+      "order": 21,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 22,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1007,
+      "order": 22,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 23,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1008,
+      "order": 23,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 24,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4044,
+      "order": 24,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 25,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4045,
+      "order": 25,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 26,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4046,
+      "order": 26,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 27,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4047,
+      "order": 27,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 28,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 16,
+      "order": 28,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 29,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 14,
+      "order": 29,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 30,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1009,
+      "order": 30,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 31,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1010,
+      "order": 31,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 32,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4058,
+      "order": 32,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 33,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1012,
+      "order": 33,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 34,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1013,
+      "order": 34,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 35,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4059,
+      "order": 35,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 36,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1015,
+      "order": 36,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 37,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1016,
+      "order": 37,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 38,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4060,
+      "order": 38,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 39,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1018,
+      "order": 39,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 40,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 1019,
+      "order": 40,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 41,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4061,
+      "order": 41,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 42,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 1,
+      "variable": 4006,
+      "order": 42,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureform",
+    "pk": 2,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "name": "Daily Capture",
+      "slug": "monthly",
+      "description": "SURFACE default daily data capture form.",
+      "form_type": "daily",
+      "schedule_type": "",
+      "interval_seconds": 86400,
+      "start_time": null,
+      "end_time": null,
+      "is_system": true,
+      "is_active": true,
+      "revision": 1
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 43,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 0,
+      "order": 1,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 44,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 16,
+      "order": 2,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 45,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 14,
+      "order": 3,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 46,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 12,
+      "order": 4,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 47,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 102,
+      "order": 5,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 48,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 103,
+      "order": 6,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 49,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 77,
+      "order": 7,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 50,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 4053,
+      "order": 8,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 51,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 4054,
+      "order": 9,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 52,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 40,
+      "order": 10,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 53,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 10,
+      "order": 11,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 54,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 18,
+      "order": 12,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 55,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 21,
+      "order": 13,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 56,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 23,
+      "order": 14,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 57,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 104,
+      "order": 15,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 58,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 106,
+      "order": 16,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 59,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 105,
+      "order": 17,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 60,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 4052,
+      "order": 18,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 61,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 70,
+      "order": 19,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 62,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 34,
+      "order": 20,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 63,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 33,
+      "order": 21,
+      "custom_heading": ""
+    }
+  },
+  {
+    "model": "wx.captureformvariable",
+    "pk": 64,
+    "fields": {
+      "created_at": "2026-12-15T00:00:00Z",
+      "updated_at": "2026-12-15T00:00:00Z",
+      "form": 2,
+      "variable": 32,
+      "order": 22,
+      "custom_heading": ""
+    }
+  }
+]

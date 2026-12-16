@@ -6112,7 +6112,7 @@ def interpolation_img_cleanup():
 
 @shared_task(bind=True)
 def save_monthly_form(self, records_list, first_day, station_id,
-                      override_data_on_conflict, utc_offset_minutes):
+                      override_data_on_conflict, utc_offset_minutes, remark_edits=None):
     from wx.monthly_capture import replace_monthly_cells
 
     # The capture view always sends True. Never turn an unexpected False
@@ -6120,8 +6120,17 @@ def save_monthly_form(self, records_list, first_day, station_id,
     if records_list and override_data_on_conflict is not True:
         raise ValueError("Monthly replacement requires explicit overwrite.")
     try:
-        return replace_monthly_cells(
-            records_list, first_day, station_id, utc_offset_minutes)
+        from django.db import transaction
+        from wx.capture_form_configuration import check_builtin_columns
+        with transaction.atomic():
+            check_builtin_columns('monthly', (int(r[1]) for r in records_list))
+            from wx.observation_remarks import apply_builtin
+            if remark_edits:
+                apply_builtin('monthly', station_id, first_day, utc_offset_minutes, remark_edits, records_list)
+            report = replace_monthly_cells(
+                records_list, first_day, station_id, utc_offset_minutes)
+            report['remarks_saved'] = len(remark_edits or [])
+            return report
     except Exception:
         logger.exception("Monthly save failed for station %s, month %s",
                          station_id, first_day)
@@ -6129,7 +6138,7 @@ def save_monthly_form(self, records_list, first_day, station_id,
 
 
 @shared_task(bind=True)
-def save_synop_form(self, records_list, day, station_id, station_utc_offset):
+def save_synop_form(self, records_list, day, station_id, station_utc_offset, remark_edits=None):
     from dateutil.parser import isoparse
     from django.db import connection, transaction
     from wx import capture_stations
@@ -6143,16 +6152,23 @@ def save_synop_form(self, records_list, day, station_id, station_utc_offset):
             row[3] = isoparse(row[3])
         fixed_records.append(tuple(row))
 
-    if not fixed_records:
+    if not fixed_records and not remark_edits:
         return
 
     try:
         # Hold a shared lock on the station while the existing decoder writes
         # using its own connection. This does not wrap that writer's commit.
         with transaction.atomic(using=connection.alias), connection.cursor() as cursor:
+            from wx.capture_form_configuration import check_builtin_columns
+            check_builtin_columns('synop', (int(r[1]) for r in fixed_records))
             if not capture_stations.lock_eligible(
                     cursor, station_id, station_utc_offset, synoptic=True):
                 raise ValueError("SYNOP station eligibility or UTC offset changed. Reload before saving.")
+            if remark_edits:
+                from wx.observation_remarks import apply_builtin
+                apply_builtin('synop', station_id, day, station_utc_offset, remark_edits, fixed_records)
+            if not fixed_records:
+                return
             insert_rd_synop(
                 raw_data_list=fixed_records,
                 date=day,
@@ -6483,3 +6499,11 @@ def save_qc_reviews(station_id, variable_id, rows, single=False, can_validate=Fa
 # since the LRGS retrieval adapter also uses existing decoder functions.
 # -----------------------------------------------------------------------
 from wx.lrgs_tasks import lrgs_pull_now_task
+
+@shared_task
+def save_custom_capture(payload, observer, deleting=False):
+    from wx.custom_capture import apply_changes, CaptureConflict
+    try:
+        return apply_changes(payload, observer, deleting)
+    except CaptureConflict as exc:
+        return {'conflict': str(exc)}

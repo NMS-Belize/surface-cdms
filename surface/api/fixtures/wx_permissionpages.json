@@ -1,362 +1,374 @@
 [
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 1,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Import",
-            "url_name": "manual-data-import",
-            "description": "Upload and process manually collected station data files.",
-            "category_id": 4
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 2,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Daily Capture",
-            "url_name": "monthly-form",
-            "description": "Capture and update monthly observation forms for stations.",
-            "category_id": 4
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 3,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Hourly SYNOP",
-            "url_name": "synop-capture-form",
-            "description": "Capture and update SYNOP reports and related calculations.",
-            "category_id": 4
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 4,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Export",
-            "url_name": "data-export",
-            "description": "Generate, download, combine, schedule, and delete exported data files.",
-            "category_id": 4
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 5,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Maint. Reports",
-            "url_name": "maintenance-reports",
-            "description": "Create, update, approve, view, and manage station maintenance reports.",
-		    "category_id": 3
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 6,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Equip. Inventory",
-            "url_name": "equipment-inventory",
-            "description": "View and manage equipment inventory records used in maintenance workflows.",
-		    "category_id": 3
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 7,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Stations (List, Create, Metadata, ...)",
-            "url_name": "stations-list",
-            "description": "View and manage stations, metadata, files, and station variables.",
-		    "category_id": 2
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 8,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Monitoring",
-            "url_name": "stations-monitoring",
-            "description": "Monitor station status and view monitoring map and charts.",
-		    "category_id": 2
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 9,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "WIS2 Dashboard",
-            "url_name": "wis2-dashboard",
-            "description": "View WIS2 records/logs and manage publishing and credential settings.",
-		    "category_id": 5
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 10,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Data Validation",
-            "url_name": "quality-control",
-            "description": "Validate observations and apply quality control updates.",
-		    "category_id": 6
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 14,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Yearly Average",
-            "url_name": "yearly-average",
-            "description": "View yearly average summaries and supporting data outputs.",
-		    "category_id": 7
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 15,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Spatial Analysis",
-            "url_name": "spatial-analysis",
-            "description": "Run spatial interpolation workflows and retrieve generated maps and data.",
-		    "category_id": 7
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 16,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Wave Data Analysis",
-            "url_name": "wave-data",
-            "description": "View wave data analysis outputs and retrieve related datasets.",
-		    "category_id": 7
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 17,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Summaries",
-            "url_name": "agromet-summaries",
-            "description": "View agrometeorology monthly and seasonal summaries and their data sources.",
-		    "category_id": 8
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 18,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Products",
-            "url_name": "agromet-products",
-            "description": "View agrometeorology calculated products and retrieve related datasets.",
-		    "category_id": 8
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 19,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "User Management",
-            "url_name": "user-management",
-            "description": "Create accounts, manage groups, and control page permissions.",
-		    "category_id": 9
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 20,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Inventory",
-            "url_name": "data-inventory",
-            "description": "Browse and explore the data inventory available in the system.",
-            "category_id": 4
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 21,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "OSCAR Export",
-            "url_name": "station-oscar-export",
-            "description": "Export station metadata to OSCAR compatible formats.",
-		    "category_id": 2
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 22,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Station Report",
-            "url_name": "station-report",
-            "description": "Generate and export reports based on station observations.",
-		    "category_id": 7
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 23,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Variable Report",
-            "url_name": "variable-report",
-            "description": "Generate and export reports based on variable observations.",
-		    "category_id": 7
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 24,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Product Compare",
-            "url_name": "product-compare",
-            "description": "Compare meteorological data products and export comparison results.",
-		    "category_id": 7
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 25,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Extremes & Means",
-            "url_name": "extremes-means",
-            "description": "View calculated climate extremes and mean statistics.",
-		    "category_id": 7
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 26,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "System Management",
-            "url_name": "system-management",
-            "description": "Manage organization settings, spatial resources, SYNOP configuration, and database backups.",
-		    "category_id": 9
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 27,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Reference Threshold",
-            "url_name": "reference-station",
-            "description": "Manage reference stations used in data validation.",
-		    "category_id": 6
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 28,
-        "fields": {
-            "created_at": "2026-09-24T00:00:00Z",
-            "updated_at": "2026-09-24T00:00:00Z",
-            "name": "Global Threshold",
-            "url_name": "global-threshold",
-            "description": "View and manage global threshold rules for each variable.",
-		    "category_id": 6
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 29,
-        "fields": {
-            "created_at": "2026-09-25T00:00:00Z",
-            "updated_at": "2026-09-25T00:00:00Z",
-            "name": "Custom Threshold",
-            "url_name": "custom-threshold",
-            "description": "View and manage custom threshold rules for each station.",
-		    "category_id": 6
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 30,
-        "fields": {
-            "created_at": "2026-09-25T00:00:00Z",
-            "updated_at": "2026-09-25T00:00:00Z",
-            "name": "FTP Ingestion",
-            "url_name": "ftp-ingestion",
-            "description": "View and manage FTP connections, scheduled station ingestion, and locally stored files.",
-		    "category_id": 4
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 31,
-        "fields": {
-            "created_at": "2026-09-25T00:00:00Z",
-            "updated_at": "2026-09-25T00:00:00Z",
-            "name": "LRGS Ingestion",
-            "url_name": "lrgs-ingestion",
-            "description": "View and manage GOES DCPs, station routing, incoming messages, and LRGS access.",
-		    "category_id": 4
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 32,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "System Management - Backup Management",
-            "url_name": "backup-management",
-            "description": "View, initiate and configure database backups. This is a sub page of the 'System Management' page.",
-		    "category_id": 9
-        }
-    },
-    {
-        "model": "wx.wxpermissionpages",
-        "pk": 33,
-        "fields": {
-            "created_at": "2026-03-04T00:00:00Z",
-            "updated_at": "2026-03-04T00:00:00Z",
-            "name": "Data Validation - Climatologist Validation",
-            "url_name": "quality-control-climatologist",
-            "description": "View and change final validation decisions within Data Validation. This is a sub page of the 'Data Validation' page.",
-		    "category_id": 6
-        }
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 1,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Import",
+      "url_name": "manual-data-import",
+      "description": "Upload and process manually collected station data files.",
+      "category_id": 4
     }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 2,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Daily Capture",
+      "url_name": "monthly-form",
+      "description": "Capture and update monthly observation forms for stations.",
+      "category_id": 4
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 3,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Hourly SYNOP",
+      "url_name": "synop-capture-form",
+      "description": "Capture and update SYNOP reports and related calculations.",
+      "category_id": 4
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 4,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Export",
+      "url_name": "data-export",
+      "description": "Generate, download, combine, schedule, and delete exported data files.",
+      "category_id": 4
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 5,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Maint. Reports",
+      "url_name": "maintenance-reports",
+      "description": "Create, update, approve, view, and manage station maintenance reports.",
+      "category_id": 3
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 6,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Equip. Inventory",
+      "url_name": "equipment-inventory",
+      "description": "View and manage equipment inventory records used in maintenance workflows.",
+      "category_id": 3
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 7,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Stations (List, Create, Metadata, ...)",
+      "url_name": "stations-list",
+      "description": "View and manage stations, metadata, files, and station variables.",
+      "category_id": 2
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 8,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Monitoring",
+      "url_name": "stations-monitoring",
+      "description": "Monitor station status and view monitoring map and charts.",
+      "category_id": 2
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 9,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "WIS2 Dashboard",
+      "url_name": "wis2-dashboard",
+      "description": "View WIS2 records/logs and manage publishing and credential settings.",
+      "category_id": 5
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 10,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Data Validation",
+      "url_name": "quality-control",
+      "description": "Validate observations and apply quality control updates.",
+      "category_id": 6
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 14,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Yearly Average",
+      "url_name": "yearly-average",
+      "description": "View yearly average summaries and supporting data outputs.",
+      "category_id": 7
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 15,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Spatial Analysis",
+      "url_name": "spatial-analysis",
+      "description": "Run spatial interpolation workflows and retrieve generated maps and data.",
+      "category_id": 7
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 16,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Wave Data Analysis",
+      "url_name": "wave-data",
+      "description": "View wave data analysis outputs and retrieve related datasets.",
+      "category_id": 7
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 17,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Summaries",
+      "url_name": "agromet-summaries",
+      "description": "View agrometeorology monthly and seasonal summaries and their data sources.",
+      "category_id": 8
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 18,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Products",
+      "url_name": "agromet-products",
+      "description": "View agrometeorology calculated products and retrieve related datasets.",
+      "category_id": 8
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 19,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "User Management",
+      "url_name": "user-management",
+      "description": "Create accounts, manage groups, and control page permissions.",
+      "category_id": 9
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 20,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Inventory",
+      "url_name": "data-inventory",
+      "description": "Browse and explore the data inventory available in the system.",
+      "category_id": 4
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 21,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "OSCAR Export",
+      "url_name": "station-oscar-export",
+      "description": "Export station metadata to OSCAR compatible formats.",
+      "category_id": 2
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 22,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Station Report",
+      "url_name": "station-report",
+      "description": "Generate and export reports based on station observations.",
+      "category_id": 7
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 23,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Variable Report",
+      "url_name": "variable-report",
+      "description": "Generate and export reports based on variable observations.",
+      "category_id": 7
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 24,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Product Compare",
+      "url_name": "product-compare",
+      "description": "Compare meteorological data products and export comparison results.",
+      "category_id": 7
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 25,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Extremes & Means",
+      "url_name": "extremes-means",
+      "description": "View calculated climate extremes and mean statistics.",
+      "category_id": 7
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 26,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "System Management",
+      "url_name": "system-management",
+      "description": "Manage organization settings, spatial resources, SYNOP configuration, and database backups.",
+      "category_id": 9
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 27,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Reference Threshold",
+      "url_name": "reference-station",
+      "description": "Manage reference stations used in data validation.",
+      "category_id": 6
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 28,
+    "fields": {
+      "created_at": "2026-09-24T00:00:00Z",
+      "updated_at": "2026-09-24T00:00:00Z",
+      "name": "Global Threshold",
+      "url_name": "global-threshold",
+      "description": "View and manage global threshold rules for each variable.",
+      "category_id": 6
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 29,
+    "fields": {
+      "created_at": "2026-09-25T00:00:00Z",
+      "updated_at": "2026-09-25T00:00:00Z",
+      "name": "Custom Threshold",
+      "url_name": "custom-threshold",
+      "description": "View and manage custom threshold rules for each station.",
+      "category_id": 6
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 30,
+    "fields": {
+      "created_at": "2026-09-25T00:00:00Z",
+      "updated_at": "2026-09-25T00:00:00Z",
+      "name": "FTP Ingestion",
+      "url_name": "ftp-ingestion",
+      "description": "View and manage FTP connections, scheduled station ingestion, and locally stored files.",
+      "category_id": 4
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 31,
+    "fields": {
+      "created_at": "2026-09-25T00:00:00Z",
+      "updated_at": "2026-09-25T00:00:00Z",
+      "name": "LRGS Ingestion",
+      "url_name": "lrgs-ingestion",
+      "description": "View and manage GOES DCPs, station routing, incoming messages, and LRGS access.",
+      "category_id": 4
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 32,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "System Management - Backup Management",
+      "url_name": "backup-management",
+      "description": "View, initiate and configure database backups. This is a sub page of the 'System Management' page.",
+      "category_id": 9
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 33,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Data Validation - Climatologist Validation",
+      "url_name": "quality-control-climatologist",
+      "description": "View and change final validation decisions within Data Validation. This is a sub page of the 'Data Validation' page.",
+      "category_id": 6
+    }
+  },
+  {
+    "model": "wx.wxpermissionpages",
+    "pk": 34,
+    "fields": {
+      "created_at": "2026-03-04T00:00:00Z",
+      "updated_at": "2026-03-04T00:00:00Z",
+      "name": "Custom Forms",
+      "url_name": "custom-forms",
+      "description": "Capture observations through active custom forms.",
+      "category_id": 4
+    }
+  }
 ]

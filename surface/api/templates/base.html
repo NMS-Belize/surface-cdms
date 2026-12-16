@@ -1081,7 +1081,7 @@
             {% endif %}
 
             <!-- data tab -->
-            {% if request|has_any_feature_permission:"monthly-form:read, data-export:read, ftp-ingestion:read, manual-data-import:read, synop-capture-form:read, data-inventory:read" %}
+            {% if request|has_any_feature_permission:"custom-forms:read, monthly-form:read, data-export:read, ftp-ingestion:read, manual-data-import:read, synop-capture-form:read, data-inventory:read" %}
             <li id="data-group" class="hover-item nav-dropdown-toggle">
 
               <!-- tab name -->
@@ -1105,6 +1105,9 @@
 
               {% if request|has_any_feature_permission:"monthly-form:read" %}
                 <a id="monthly-form" href="{% url 'monthly-form' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Daily Capture<i class="material-icons secondary-content">filter_center_focus</i></a>
+              {% endif %}
+              {% if request|has_any_feature_permission:"custom-forms:read" %}
+                <a id="custom-forms" href="{% url 'custom-forms' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Custom Forms<i class="material-icons secondary-content">view_list</i></a>
               {% endif %}
 
               {% if request|has_any_feature_permission:"data-export:read" %}

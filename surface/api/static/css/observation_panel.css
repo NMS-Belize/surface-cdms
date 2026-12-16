@@ -1,0 +1,27 @@
+.reading-panel {
+    margin: 10px 0;
+    padding: 6px 12px;
+    border: 1px solid #dcdcdc;
+    background-color: #f3f3f3;
+    border-radius: 8px;
+    color: #303030;
+}
+
+.reading-panel .reading-detail .v-text-field--outlined .v-input__slot {
+    background-color: #fff;
+}
+
+.reading-panel-head { display:flex; align-items:center; gap:9px; flex-wrap:wrap; font-size:13px; }
+.reading-caption { color:#505050; overflow-wrap:anywhere; }
+.reading-detail { display:grid; grid-template-columns:minmax(145px,1fr) minmax(230px,3fr) auto; align-items:center; gap:12px; padding:9px 4px 6px; }
+.reading-quote { padding:10px; background:#f5f5f5; overflow-wrap:anywhere; white-space:pre-wrap; }
+@media (max-width:760px) { .reading-detail { grid-template-columns:1fr; } }
+/* A painted icon adds no interactive element to the grid's tab order. */
+.ag-cell.reading-comment:not(.ag-cell-inline-editing) {
+    padding-right:21px !important;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%234b5563' d='M2 2h16v12H9l-5 4v-4H2z'/%3E%3Cpath stroke='white' stroke-width='1.4' d='M5 6h10M5 10h7'/%3E%3C/svg%3E") !important;
+    background-position:right 4px center !important;
+    background-repeat:no-repeat !important;
+    background-size:14px !important;
+}
+.ag-cell.reading-changed:not(.invalid-cell):not(.cf-invalid):not(.ag-cell-inline-editing) { background-color:#fff4cc !important; }

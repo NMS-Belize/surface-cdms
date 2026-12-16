@@ -2674,23 +2674,66 @@ class StagedRawDataTask(BaseModel):
         ]
 
 
-class SynopTableConfiguration(BaseModel):
-    variable = models.ForeignKey(Variable,on_delete=models.CASCADE,)
+class CaptureForm(BaseModel):
+    """Global layout. A configuration revision never versions observations."""
+    name = models.CharField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=100, unique=True, editable=False)
+    description = models.TextField(blank=True)
+    form_type = models.CharField(max_length=8, choices=[
+        ('intraday', 'Intraday'), ('daily', 'Daily')
+    ])
+    schedule_type = models.CharField(max_length=8, blank=True, choices=[
+        ('full_day', 'Full day'), ('range', 'Time range')
+    ])
+    interval_seconds = models.PositiveIntegerField()
+    start_time = models.TimeField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    is_system = models.BooleanField(default=False, editable=False)
+    is_active = models.BooleanField(default=True)
+    revision = models.PositiveIntegerField(default=1, editable=False)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(check=models.Q(revision__gte=1), name='capture_revision_positive'),
+            models.CheckConstraint(
+                check=(
+                    models.Q(form_type='daily', schedule_type='', interval_seconds=86400,
+                             start_time__isnull=True, end_time__isnull=True)
+                    | (models.Q(form_type='intraday', interval_seconds__gte=60,
+                                interval_seconds__lt=86400)
+                       & (models.Q(schedule_type='full_day', start_time__isnull=True,
+                                   end_time__isnull=True)
+                          | models.Q(schedule_type='range', start_time__isnull=False,
+                                     end_time__isnull=False, end_time__gt=models.F('start_time'))))
+                ), name='capture_schedule_shape'),
+            models.CheckConstraint(
+                check=(models.Q(is_system=False) |
+                       models.Q(is_active=True, slug='synop', form_type='intraday',
+                                interval_seconds=3600, schedule_type='full_day') |
+                       models.Q(is_active=True, slug='monthly', form_type='daily')),
+                name='capture_builtin_schedule'),
+        ]
+
+    def clean(self):
+        from .capture_schedule import observation_times
+        observation_times(self)
+
+    def __str__(self):
+        return self.name
+
+
+class CaptureFormVariable(BaseModel):
+    form = models.ForeignKey(CaptureForm, related_name='columns', on_delete=models.CASCADE)
+    variable = models.ForeignKey(Variable, on_delete=models.PROTECT)
     order = models.PositiveIntegerField()
+    custom_heading = models.CharField(max_length=100, blank=True)
 
     class Meta:
         ordering = ['order']
-        
         constraints = [
-            models.UniqueConstraint(
-                fields=['variable'],
-                name='unique_synop_table_variable'
-            ),
-            models.UniqueConstraint(
-                fields=['order'],
-                name='unique_synop_table_order'
-            ),
+            models.UniqueConstraint(fields=['form', 'variable'], name='unique_capture_form_variable'),
+            models.UniqueConstraint(fields=['form', 'order'], name='unique_capture_form_order'),
+            models.CheckConstraint(check=models.Q(order__gte=1), name='capture_order_positive'),
         ]
 
 

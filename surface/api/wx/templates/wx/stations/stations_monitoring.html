@@ -812,7 +812,7 @@
           { key: 'missing', label: 'Missing' },
         ],
         // These colors describe validation completion, not QC quality.
-        validationColors: { validated: '#673AB7', unvalidated: '#ADB5BD' },
+        validationColors: { validated: '#9C27B0', unvalidated: '#ADB5BD' },
         timezone: "{{ TIMEZONE_NAME|escapejs }}",
         surface_offset_hrs: "{{ DEFAULT_TIMEZONE_OFFSET_HRS_String|escapejs }}",
         surface_offset_min: null, // Updated from the API for the selected reporting day.
@@ -1354,7 +1354,7 @@
           }
           this.station_list = isValidationMode
             ? response.data.stations.map(station => Object.assign({}, station, {
-                color: '#673AB7',
+                color: '#9C27B0',
               }))
             : response.data.stations;
 
@@ -1719,7 +1719,7 @@
   #app.sm-root .sm-legend-name { display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
   #app.sm-root .sm-legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,.08); flex-shrink: 0; }
   #app.sm-root .sm-legend-empty { display: flex; gap: 9px; align-items: center; font-size: 12px; color: #657383; line-height: 1.5; padding: 8px 0; border-top: 1px solid #edf0f4; }
-  #app.sm-root .sm-legend-validation-dot { width: 11px; height: 11px; flex: 0 0 11px; background: #673AB7; border-radius: 50%; }
+  #app.sm-root .sm-legend-validation-dot { width: 11px; height: 11px; flex: 0 0 11px; background: #9C27B0; border-radius: 50%; }
   #app.sm-root .sm-legend-footer { margin-top: 7px; border-top: 1px solid #f0f2f4; padding-top: 8px; font-size: 10px; color: #84909e; }
 
   /* Keep map mounted and show feedback without moving controls or changing viewport. */
