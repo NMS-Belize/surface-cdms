@@ -6,74 +6,55 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta http-equiv="x-ua-compatible" content="ie=edge">
 
-        <link rel="icon" type="image/png" href="{% static 'surface_app/images/circle_logo_small.png' %}">
+        <link rel="icon" type="image/png" href="{% static 'surface_app/images/circle_logo_small.png' %}" data-fallback="{% static 'surface_app/images/circle_logo_small.png' %}">
+    <script src="{% static 'surface_app/js/tab-icon.js' %}"></script>
         <link rel="stylesheet" href="{% static 'config_app/css/style.css' %}">
-        <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
 
         <title>Surface Installer</title>
-    </head>
+    <link rel="stylesheet" href="{% static 'surface_app/css/twilight.css' %}">
+    <script defer src="{% static 'surface_app/js/atlantic-languages.js' %}?v=7"></script>
+<link rel="stylesheet" href="{% static 'surface_app/css/atlantic.css' %}?v=7">
+</head>
 
-    <body>
+    <body class="surface-landing">
         <!-- Add the accent background -->
         <div class="accent_background"></div>
+    {% include 'language.html' %}
 
         <section>
             <!-- SURFACE Logo -->
             <div class="logo"></div>
 
-            <!-- Installation type selection -->
-            <div class="option-container">
-                {% if allow_surface_install %}
-
-                    <form id="installTypeForm" method="post">
-                        {% csrf_token %}
-                        {% for radio in surface_form.install_type %}
-                        {% if not forloop.first %}
-                            {{ radio.tag }}
-                            <label class="option {{ radio.choice_label|lower }}-btn" for="{{ radio.id_for_label }}">
-                                <!-- {{ radio.choice_label }} Install -->
-                                Install
-                            </label>
-                        {% endif %}
-                        {% endfor %}
-                    </form>
-                    {% if last_run %}
-                    <a href="{% url 'config-complete' task_id=last_run.task_id %}">Last installation · {{ last_run.status }}</a>
-                    {% endif %}
-                    <form method="post" action="{% url 'shutdown' %}">
-                        {% csrf_token %}
-                        <button type="submit">Exit installer</button>
-                    </form>
-
+            <div class="entry-actions">
+              {% if allow_surface_install %}
+                {% if authenticated %}
+                <form id="installTypeForm" method="post">
+                  {% csrf_token %}
+                  <button class="entry-install" name="install_type" value="local" type="submit">Install</button>
+                </form>
                 {% else %}
-
-                    <!-- add either .local or .remote to match the selected install type -->
-                    <div class="install-progress-container" role="status" aria-live="polite">
-                        <div class="install-pulse" aria-hidden="true">
-                            <div class="pulse-circle"></div>
-                            <div class="pulse-lines">
-                            <div class="pulse-line"></div>
-                            <div class="pulse-line short"></div>
-                            </div>
-                        </div>
-
-                        <div class="install-info">
-                            <p class="install-text">Installation in progress…</p>
-                            <div class="view-progress">
-                            <a href="{% url 'config-complete' task_id=surface_task_id %}" class="btn btn-progress">View Progress</a>
-                            </div>
-                        </div>
-                    </div>
-
+                <p>Session finished. Exit and run <code>surface install</code> again to authenticate.</p>
                 {% endif %}
-
+                {% if last_run %}
+                <a class="last-run" href="{% url 'config-complete' task_id=last_run.task_id %}">
+                  <span><b>Last installation</b><time datetime="{{ last_run.started_at|date:'c' }}">{{ last_run.started_at|date:"d M Y · H:i T" }}</time></span>
+                  <span class="run-badge run-{{ last_run.status }}">{{ last_run.status|title }}</span>
+                  <span aria-hidden="true">›</span>
+                </a>
+                {% endif %}
+                <form method="post" action="{% url 'shutdown' %}">
+                  {% csrf_token %}
+                  <button type="submit" class="entry-exit">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
+                    Exit installer
+                  </button>
+                </form>
+              {% else %}
+                <div role="status" class="running-label"><span class="orbit"></span>Installation in progress…</div>
+                <a href="{% url 'config-complete' task_id=surface_task_id %}" class="entry-install">View Progress</a>
+              {% endif %}
             </div>
         </section>
-
-        <!-- <div class="credit">
-            <a href="https://www.vecteezy.com/free-vector/globe-grid" target="_blank" rel="noopener noreferrer">Globe Grid Vectors by Vecteezy</a>
-        </div>  -->
-        
         <!-- Release Version -->
         <div class="version-label">
             <a href="#" class="version-content">

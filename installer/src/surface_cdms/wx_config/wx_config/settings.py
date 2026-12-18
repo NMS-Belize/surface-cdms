@@ -11,6 +11,8 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 """
 
 import os
+from surface_cdms import runtime
+runtime.initialize()
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -22,7 +24,8 @@ STATIC_DIR = BASE_DIR / 'static' # static DIR
 # See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-5s(17$_#xt=q6y2g_4nf^6j^68*03d95qwvl3ibx51hr@j#cl5'
+import secrets
+SECRET_KEY = secrets.token_urlsafe(48)
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
@@ -84,7 +87,7 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': runtime.DATABASE,
     }
 }
 
@@ -125,7 +128,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-STATIC_ROOT = BASE_DIR / 'productionfiles'
+STATIC_ROOT = runtime.ROOT / 'static'
 
 STATICFILES_DIRS = [STATIC_DIR,]
 

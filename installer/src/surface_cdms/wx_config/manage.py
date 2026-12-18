@@ -15,6 +15,26 @@ def main():
             "available on your PYTHONPATH environment variable? Did you "
             "forget to activate a virtual environment?"
         ) from exc
+    if "runserver" in sys.argv and os.environ.get("SURFACE_WIZARD_ID"):
+        import atexit
+        import threading
+        import signal
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        from surface_cdms import runtime as rt
+
+        def expire_session():
+            # The worker owns the workspace once a form is submitted.
+            try:
+                with rt.installation_lock():
+                    if rt.authorized():
+                        rt.discard(rt.session())
+            except BlockingIOError:
+                pass
+
+        atexit.register(expire_session)
+        expiry = threading.Timer(3600, expire_session)
+        expiry.daemon = True
+        expiry.start()
     execute_from_command_line(sys.argv)
 
 

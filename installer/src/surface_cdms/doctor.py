@@ -67,7 +67,9 @@ def _print_check(label: str, passed: bool) -> None:
     Print a simple OK/FAILED check line.
     """
 
-    if passed:
+    if passed is None:
+        click.echo(f"{label}: Not installed (setup can install Docker)")
+    elif passed:
         click.echo(f"{label}: " + click.style("OK", fg="green"))
     else:
         click.echo(f"{label}: " + click.style("FAILED", fg="red"))
@@ -96,7 +98,10 @@ def read_install_metadata() -> tuple[dict | None, str | None]:
 
     try:
         with INSTALL_METADATA_PATH.open("r", encoding="utf-8") as metadata_file:
-            return json.load(metadata_file), None
+            metadata = json.load(metadata_file)
+            if not isinstance(metadata, dict):
+                return None, "Install metadata must be a JSON object"
+            return metadata, None
 
     except json.JSONDecodeError as error:
         return None, f"Install metadata is invalid JSON: {error}"
@@ -143,6 +148,9 @@ def run_doctor() -> bool:
 
     metadata, metadata_error = read_install_metadata()
 
+    if metadata is None and not metadata_error and shutil.which("docker") is None:
+        installer_checks["docker command available"] = None
+        installer_checks["docker compose available"] = None
     installation_checks = {}
 
     if metadata_error:
@@ -160,8 +168,8 @@ def run_doctor() -> bool:
         installation_checks = {
             "Install metadata found": True,
             "Install status is installed": install_status == "installed",
-            "SURFACE install path found": surface_repo_path.exists(),
-            "Docker Compose file found": compose_file.exists(),
+            "SURFACE install path found": surface_repo_path.is_absolute() and surface_repo_path.is_dir(),
+            "Docker Compose file found": compose_file.is_absolute() and compose_file.is_file(),
         }
 
     click.echo(click.style("SURFACE CDMS Doctor", fg="green", bold=True))
@@ -209,7 +217,7 @@ def run_doctor() -> bool:
         for label, passed in installation_checks.items():
             _print_check(label, passed)
 
-    installer_passed = all(installer_checks.values())
+    installer_passed = all(value is not False for value in installer_checks.values())
 
     # If SURFACE is not installed yet, do not fail doctor.
     if metadata is None and not metadata_error:

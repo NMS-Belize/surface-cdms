@@ -16,6 +16,28 @@
 
 
 
+        - name: Require explicit installation approval
+          ansible.builtin.assert:
+            that:
+              - approved_session is defined
+              - with_data in ['yes', 'no']
+              - deployment_mode in ['fresh', 'empty', 'replace']
+
+        - name: Retrieve data dump file from FTP server
+          no_log: true
+          ansible.builtin.get_url:
+            url: "ftp://{{ ftp_username | urlencode | replace('/', '%2F') }}:{{ ftp_password | urlencode | replace('/', '%2F') }}@{{ ftp_host }}:{{ ftp_port }}/{{ ftp_data_dump | regex_replace('^/+', '') | urlencode }}"
+            use_proxy: false
+            dest: "{{ restore_file }}"
+            mode: "0600"
+            force: true
+          when: dump_via_ftp in ['true', 'True', 'TRUE']
+
+        - name: Validate application, destination and PostgreSQL backup
+          ansible.builtin.command:
+            argv: ["{{ wizard_python }}", "-m", "surface_cdms.preflight", "{{ approved_session }}", "validate"]
+          changed_when: false
+
     # Prep the system for surface installation
     - name: System Prep
       block:
@@ -39,132 +61,94 @@
             state: present
             install_recommends: false
 
-        - name: Remove docker-ce
-          become: true
-          apt:
-            name: docker-ce
-            state: absent
-        
-        - name: Remove any existing Docker repo list files (avoids signed-by conflicts)
-          become: true
-          file:
-            path: "{{ item }}"
-            state: absent
-          loop:
-            - /etc/apt/sources.list.d/docker.list
-            - /etc/apt/sources.list.d/docker-ce.list
-            - /etc/apt/sources.list.d/docker-ce-stable.list
-          ignore_errors: true
+        - name: Set up Docker only on a host without Docker
+          when: not docker_present
+          block:
+            - name: Install dependencies for managing apt repositories
+              become: true
+              apt:
+                name:
+                  - ca-certificates
+                  - curl
+                  - gnupg
+                state: present
+                update_cache: true
 
-        - name: Install dependencies for managing apt repositories
-          become: true
-          apt:
-            name:
-              - ca-certificates
-              - curl
-              - gnupg
-            state: present
-            update_cache: true
+            - name: Ensure keyrings directory exists
+              become: true
+              file:
+                path: /etc/apt/keyrings
+                state: directory
+                mode: '0755'
 
-        - name: Ensure keyrings directory exists
-          become: true
-          file:
-            path: /etc/apt/keyrings
-            state: directory
-            mode: '0755'
+            - name: Download Docker GPG key (ASCII)
+              become: true
+              get_url:
+                url: https://download.docker.com/linux/ubuntu/gpg
+                dest: /etc/apt/keyrings/docker.asc
+                mode: '0644'
 
-        - name: Download Docker GPG key (ASCII)
-          become: true
-          get_url:
-            url: https://download.docker.com/linux/ubuntu/gpg
-            dest: /etc/apt/keyrings/docker.asc
-            mode: '0644'
+            - name: Convert Docker key to binary gpg keyring
+              become: true
+              command: gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg /etc/apt/keyrings/docker.asc
 
-        - name: Convert Docker key to binary gpg keyring
-          become: true
-          command: gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg /etc/apt/keyrings/docker.asc
+            - name: Ensure Docker keyring permissions
+              become: true
+              file:
+                path: /etc/apt/keyrings/docker.gpg
+                mode: '0644'
 
-        - name: Ensure Docker keyring permissions
-          become: true
-          file:
-            path: /etc/apt/keyrings/docker.gpg
-            mode: '0644'
+            - name: Add Docker apt repository
+              become: true
+              apt_repository:
+                repo: >
+                  deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg]
+                  https://download.docker.com/linux/ubuntu
+                  {{ ansible_distribution_release }} stable
+                state: present
+                filename: docker
+                update_cache: false
 
-        - name: Add Docker apt repository
-          become: true
-          apt_repository:
-            repo: >
-              deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.gpg]
-              https://download.docker.com/linux/ubuntu
-              {{ ansible_distribution_release }} stable
-            state: present
-            filename: docker
-            update_cache: false
+            - name: Update apt cache
+              become: true
+              apt:
+                update_cache: yes
 
-        - name: Update apt cache
-          become: true
-          apt:
-            update_cache: yes
-
-        # Compose v2 runs via the CLI. The host needs no pip-installed Docker SDK.
-        - name: Install Docker Engine and Compose CLI plugin
-          become: true
-          ansible.builtin.apt:
-            name:
-              - docker-ce
-              - docker-ce-cli
-              - docker-compose-plugin
-            state: present
+            # Compose v2 runs via the CLI. The host needs no pip-installed Docker SDK.
+            - name: Install Docker Engine and Compose CLI plugin
+              become: true
+              ansible.builtin.apt:
+                name:
+                  - docker-ce
+                  - docker-ce-cli
+                  - docker-compose-plugin
+                state: present
 
         - name: Confirm Docker Compose is available before SURFACE preparation
           become: true
           ansible.builtin.command: docker compose version
           changed_when: false
 
-        - name: Add current remote user to docker group
-          become: true
-          ansible.builtin.user:
-            name: "{{ ansible_user_id }}"
-            groups: docker
-            append: yes
-
-
-
-    # Retrieve neccessary files and set required permissions for SURFACE installation
-    - name: SUFACE Prep
+    - name: Prepare SURFACE
       block:
-        - name: Tear down existing Docker services (if any) remove orphans and volumes
+        - name: Recheck approved target and container ownership
+          ansible.builtin.command:
+            argv: ["{{ wizard_python }}", "-m", "surface_cdms.preflight", "{{ approved_session }}", "recheck"]
+          changed_when: false
+
+        - name: Stop only the confirmed SURFACE deployment
+          when: deployment_mode == 'replace'
           become: true
           community.docker.docker_compose_v2:
             project_src: "{{ surface_repo_path }}"
             build: never
             state: absent
-            remove_images: all
-            remove_orphans: true
-            remove_volumes: true
-          ignore_errors: true
+            remove_orphans: false
+            remove_volumes: false
 
-        - name: Remove old SUFACE directory clones
-          become: true
-          ansible.builtin.file:
-            path: "{{ surface_repo_path }}"
-            state: absent
-
-        - name: Confirm SURFACE app artifact exists
-          ansible.builtin.stat:
-            path: "{{ surface_artifact_path }}"
-          register: surface_artifact
-
-        - name: Fail if SURFACE app artifact is missing
-          ansible.builtin.fail:
-            msg: "SURFACE app artifact was not found at {{ surface_artifact_path }}"
-          when: not surface_artifact.stat.exists
-
-        - name: Ensure SURFACE parent directory exists
-          ansible.builtin.file:
-            path: "{{ surface_repo_path | dirname }}"
-            state: directory
-            mode: "0755"
+        - name: Preserve previous deployment and reserve the destination
+          ansible.builtin.command:
+            argv: ["{{ wizard_python }}", "-m", "surface_cdms.preflight", "{{ approved_session }}", "reserve"]
 
         - name: Extract SURFACE app artifact
           ansible.builtin.unarchive:
@@ -198,6 +182,7 @@
 
         - name: Add SURFACE config file (production.env)
           ansible.builtin.copy:
+            mode: "0600"
             src: "{{ prod_env_path }}"
             dest: "{{ surface_repo_path }}api/"
 
@@ -208,8 +193,25 @@
 
         - name: Add config file (.env)
           ansible.builtin.copy:
+            mode: "0600"
             src: "{{ env_path }}"
             dest: "{{ surface_repo_path }}"
+
+        - name: Create country branding directory
+          ansible.builtin.file:
+            path: "{{ surface_repo_path }}api/static/images/branding"
+            state: directory
+            mode: "0755"
+
+        - name: Store selected country branding separately
+          ansible.builtin.copy:
+            src: "{{ item.source }}"
+            dest: "{{ surface_repo_path }}api/static/images/branding/{{ item.target }}"
+            force: false
+            mode: "0644"
+          loop: "{{ country_branding | default([]) }}"
+          loop_control:
+            label: "{{ item.target }}"
 
         - name: Add shape.png (spatial analysis)
           ansible.builtin.copy:
@@ -229,38 +231,13 @@
 
 
         - name: Add fixtures unique to the country
+          when: with_data == "no"
           ansible.builtin.copy:
             src: "{{ fixtures_files_path }}/"   # / ensures contents only
             dest: "{{ surface_repo_path }}api/fixtures/"
             owner: "{{ ansible_user_id }}"
             group: "{{ ansible_user_id }}"
             mode: "0644"
-
-        - name: Create dump files dir
-          ansible.builtin.file:
-            path: "{{ surface_repo_path }}/backup_restore_dumps"
-            state: directory
-            mode: "0755"
-          when: with_data in ['yes', 'Yes', 'YES']
-
-        - name: Retrieve data dump file from FTP server
-          no_log: true
-          ansible.builtin.get_url:
-            url: "ftp://{{ ftp_username | urlencode }}:{{ ftp_password | urlencode }}@{{ ftp_host }}:{{ ftp_port }}/{{ ftp_data_dump | regex_replace('^/', '') }}"
-            dest: "{{ surface_repo_path }}backup_restore_dumps/{{ data_file_name }}"
-            force: true
-          when: dump_via_ftp in ['true', 'True', 'TRUE']
-
-        - name: Move data dump file to "backup_restore_dumps" folder
-          ansible.builtin.copy:
-            src: "{{ data_path }}"
-            dest: "{{ surface_repo_path }}backup_restore_dumps/"
-            owner: "{{ ansible_user_id }}"
-            group: "{{ ansible_user_id }}"
-            mode: "0644"
-          when: (with_data in ['yes', 'Yes', 'YES']) and (dump_via_ftp in ['false', 'False', 'FALSE'])
-
-
 
     # LRGS SETUP
     - name: LRGS setup
@@ -346,41 +323,88 @@
           when: with_data in ['yes', 'Yes', 'YES']
 
         - name: Restore data dump (This may take a while...)
-          ansible.builtin.shell: "tar -xzf {{ surface_repo_path }}backup_restore_dumps/{{ data_file_name }} -C {{ surface_repo_path }}/data/postgresql/pgdata"
+          ansible.builtin.command:
+            argv: ["tar", "-xzf", "{{ restore_file }}", "-C", "{{ surface_repo_path }}data/postgresql/pgdata"]
           when: with_data in ['yes', 'Yes', 'YES']
 
-        - name: Creating and starting Postgres, Cache, Redis and Api services (This may take a while...)
+        - name: Start database and cache services
           become: true
           community.docker.docker_compose_v2:
             project_src: "{{ surface_repo_path }}"
-            build: always
-            remove_orphans: true
             state: present
-            services:
-              - postgres
-              - cache
-              - redis
+            services: [postgres, cache, redis]
+
+        - name: Wait for PostgreSQL to accept connections
+          become: true
+          ansible.builtin.command:
+            argv: [docker, compose, exec, -T, postgres, pg_isready, -h, 127.0.0.1]
+            chdir: "{{ surface_repo_path }}"
+          changed_when: false
+          register: pg_ready
+          until: pg_ready.rc | default(1) == 0
+          retries: 180
+          delay: 5
+
+        - name: Verify database access using SURFACE credentials
+          become: true
+          no_log: true
+          ansible.builtin.command:
+            argv:
+              - docker
+              - compose
+              - run
+              - --rm
+              - --no-deps
+              - -T
               - api
-
-        - name: Wait for containers to fully start
-          ansible.builtin.pause:
-            seconds: 30
-
-        - name: Confirm data dump restoration
-          become: true
-          ansible.builtin.shell: "docker compose exec -T postgres pg_isready"
-          args:
+              - python
+              - manage.py
+              - shell
+              - -c
+              - "from django.db import connection; connection.ensure_connection()"
             chdir: "{{ surface_repo_path }}"
-          when: with_data in ['yes', 'Yes', 'YES']
+          changed_when: false
+          register: database_access
+          until: database_access.rc | default(1) == 0
+          retries: 5
+          delay: 5
 
-        - name: Start without data (loading fixtures & running migrations...this may take a while!)
+        # Run Django in a one-off API container. Keep the normal workers stopped
+        # until the extracted database has passed migration checks. Restores
+        # must never call load_initial_data.sh because it also loads fixtures.
+        - name: Check restored history and apply forward migrations
+          when: with_data == "yes"
           become: true
-          ansible.builtin.shell: docker compose exec api bash load_initial_data.sh
-          args:
+          ansible.builtin.command:
             chdir: "{{ surface_repo_path }}"
-          when: with_data in ['no', 'No', 'NO']
+            argv:
+              - docker
+              - compose
+              - run
+              - --rm
+              - --no-deps
+              - -T
+              - api
+              - python
+              - manage.py
+              - shell
+              - -c
+              - "import sys; exec(sys.stdin.read(), {'__name__': '__main__'})"
+            stdin: "{{ lookup('ansible.builtin.file', playbook_dir + '/restore_gate.py') }}"
 
+        - name: Initialise fresh database with migrations and fixtures
+          when: with_data == "no"
+          become: true
+          ansible.builtin.command:
+            argv: [docker, compose, run, --rm, --no-deps, -T, api, bash, -e, load_initial_data.sh]
+            chdir: "{{ surface_repo_path }}"
 
+        - name: Confirm all database migrations are complete
+          become: true
+          ansible.builtin.command:
+            argv: [docker, compose, run, --rm, --no-deps, -T, api, python, manage.py, migrate, --plan, --check, --noinput]
+            chdir: "{{ surface_repo_path }}"
+          changed_when: false
 
     # Verify static dir permissions and ownership
     - name: Verify static dir permissions and ownership inside api container
@@ -388,7 +412,7 @@
         - name: Verify the static dir
           become: true
           ansible.builtin.shell: |
-            docker compose exec --user root api chown -R surface:surface /surface
+            docker compose run --rm --no-deps -T --user root api chown -R surface:surface /surface
           args:
             chdir: "{{ surface_repo_path }}"
 
@@ -399,52 +423,47 @@
       block:
         - name: Collect Static Files
           become: true
-          ansible.builtin.shell: docker compose exec api python manage.py collectstatic --noinput
+          ansible.builtin.shell: docker compose run --rm --no-deps -T api python manage.py collectstatic --noinput
           args:
             chdir: "{{ surface_repo_path }}"
 
         - name: Create Admin User
+          when: create_admin | bool
           become: true
           no_log: true
           ansible.builtin.command:
             argv:
               - docker
               - compose
-              - exec
+              - run
+              - --rm
+              - --no-deps
               - -T
-              - -e
-              - DJANGO_SUPERUSER_USERNAME={{ admin }}
-              - -e
-              - DJANGO_SUPERUSER_EMAIL={{ admin_email }}
-              - -e
-              - DJANGO_SUPERUSER_PASSWORD={{ admin_password }}
               - api
               - python
               - manage.py
-              - createsuperuser
-              - --noinput
+              - shell
+              - -c
+              - |
+                import base64, json, os, sys
+                from django.core.management import call_command
+                account = json.loads(base64.b64decode(sys.stdin.buffer.read(), validate=True))
+                os.environ["DJANGO_SUPERUSER_PASSWORD"] = account.pop("password")
+                call_command("createsuperuser", interactive=False, **account)
+            stdin: "{{ admin_payload }}"
+            stdin_add_newline: false
           args:
             chdir: "{{ surface_repo_path }}"
 
 
-    # Restart all containers and services
-    - name: Restart containers
+    - name: Start verified deployment
       block:
-        # Bringing down the Postgres, Cache, Redis and Api containers 
-        - name: Bringing down all containers
-          become: true
-          community.docker.docker_compose_v2:
-            project_src: "{{ surface_repo_path }}"
-            state: absent
-
-        # Starting SURFACE
         - name: Starting up SURFACE
           become: true
           community.docker.docker_compose_v2:
             project_src: "{{ surface_repo_path }}"
             state: present
-            build: always
-            remove_orphans: true
+            remove_orphans: false
             
         # Verify file permissions and ownership
         - name: Verify file permissions and ownership inside containers
@@ -457,7 +476,42 @@
               args:
                 chdir: "{{ surface_repo_path }}"
 
-        # SUFACE installation complete
-        - name: SURFACE installation complete!
-          ansible.builtin.pause:
-            seconds: 2
+        - name: Wait for SURFACE web response
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ wizard_app_port }}/"
+            use_proxy: false
+            follow_redirects: none
+            status_code: [200, 301, 302, 303, 307, 308]
+          register: surface_http
+          until: surface_http.status | default(0) in [200, 301, 302, 303, 307, 308]
+          retries: 30
+          delay: 4
+
+        # A successful createsuperuser exit alone does not test authentication.
+        # Use the running API with the original stdin payload and suppress logs.
+        - name: Verify new administrator login in running SURFACE
+          when: create_admin | bool
+          become: true
+          no_log: true
+          changed_when: false
+          ansible.builtin.command:
+            chdir: "{{ surface_repo_path }}"
+            argv:
+              - docker
+              - compose
+              - exec
+              - -T
+              - api
+              - python
+              - manage.py
+              - shell
+              - -c
+              - |
+                import base64, json, sys
+                from django.contrib.auth.forms import AuthenticationForm
+                account = json.loads(base64.b64decode(sys.stdin.buffer.read(), validate=True))
+                form = AuthenticationForm(data=account)
+                if not form.is_valid() or not form.get_user().is_superuser or not form.get_user().is_staff:
+                    raise SystemExit("Administrator login verification failed")
+            stdin: "{{ admin_payload }}"
+            stdin_add_newline: false

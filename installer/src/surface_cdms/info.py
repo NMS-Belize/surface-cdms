@@ -77,6 +77,13 @@ def show_info() -> None:
         click.echo(click.style(metadata["metadata_error"], fg="red"))
         return
 
+    for key, label in (("installation_mode", "Mode"), ("country", "Country"),
+                       ("timezone", "Timezone"), ("installation_id", "Run ID"), ("previous_directory", "Previous deployment")):
+        if metadata.get(key):
+            click.echo(f"{label}: {metadata[key]}")
+    if metadata.get("application_port") and install_status == "installed":
+        click.echo(f"Application URL: http://localhost:{metadata['application_port']}")
+
     surface_cdms_version = metadata.get("surface_cdms_version")
     surface_repo_path = metadata.get("surface_repo_path")
     compose_file = metadata.get("compose_file")

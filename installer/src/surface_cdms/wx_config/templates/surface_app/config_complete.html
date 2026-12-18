@@ -5,25 +5,64 @@
 {% load static %}
 <html lang="en">
 <head>
+    <link rel="stylesheet" href="{% static 'surface_app/vendor/ui/vuetify.min.css' %}">
+    <script src="{% static 'surface_app/vendor/ui/vue.runtime.min.js' %}"></script>
+    <script src="{% static 'surface_app/vendor/ui/vuetify.min.js' %}"></script>
     <style>[hidden] {display:none!important}</style>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="x-ua-compatible" content="ie=edge">
   
-    <link rel="icon" type="image/png" href="{% static 'surface_app/images/circle_logo_small.png' %}">
+    <link rel="icon" type="image/png" href="{{ brand.icon }}" data-fallback="{% static 'surface_app/images/circle_logo_small.png' %}">
+    <script src="{% static 'surface_app/js/tab-icon.js' %}"></script>
     <link rel="stylesheet" href="{% static 'surface_app/css/style.css' %}">
-    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
 
 
     
     <title>Configuration</title>
 
+    <style>
+        #retained {max-width:45rem;margin:1rem auto;padding:1.2rem;border:1px solid #ccd3da;border-radius:10px;color:#252b34;background:#fafafa;line-height:1.5;text-align:left}
+        #retained p {margin:.6rem 0}
+        #retained strong {font-size:1.12rem}
+        #copies>div,#remove-copy {padding:1rem 0;border-top:1px solid #dce0e5}
+        #copies code,#selected-path {display:block;overflow-wrap:anywhere;margin:.4rem 0;color:#414854}
+        #retained button {background:#364252;color:white;border:none;border-radius:6px;padding:.65rem 1rem;font:inherit;cursor:pointer}
+        #retained .danger {background:#a52b26}
+        #retained button:disabled {opacity:.55;cursor:wait}
+        #retained label {display:block;margin:.65rem 0}
+        #retained input {display:block;box-sizing:border-box;width:100%;max-width:22rem;padding:.55rem;border:1px solid #949ba4;border-radius:5px}
+        #cleanup-note {text-align:center;color:#303844}
+        #copies {max-height:36vh;overflow:auto}
+        .run-times,.log-tools {display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+        .run-times {margin:10px 0;color:#465563;font-size:14px;font-variant-numeric:tabular-nums}
+        #recovery {margin:16px 0;padding:16px 18px;text-align:left;background:#fff6df;color:#423524;border-left:4px solid #d09121;border-radius:8px;overflow-wrap:anywhere}
+        #recovery p {margin:6px 0;line-height:1.5}
+        #recovery a,#save-log {color:#165785;font-weight:600;text-decoration:underline;cursor:pointer}
+        #save-log {font-size:14px;background:transparent;border:0;padding:6px}
+        #heartbeat {color:#966100}
+        .surface-progress .log-head {flex-wrap:wrap}
+        #cancel-card {margin:auto;width:min(440px,92vw);max-height:90dvh;overflow:auto;box-sizing:border-box;padding:26px;border:0;border-radius:12px;box-shadow:0 18px 60px #102e4a44;color:#252b34;background:white;text-align:left}
+        #cancel-card::backdrop {background:rgba(14,32,49,.54)}
+        #cancel-card h2 {font-size:21px;line-height:1.3;margin:0;font-weight:600}
+        #cancel-card p {margin:12px 0 24px;color:#455563;font-size:15px;line-height:1.55}
+        #cancel-card .cancel-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+        #keep-installing {border:1px solid #bccbd6;background:white;color:#165785;font:inherit;font-size:14px;font-weight:600;border-radius:5px;padding:8px 14px;cursor:pointer}
+        #keep-installing:focus-visible {outline:2px solid #165785;outline-offset:2px}
+        @media(max-width:480px){#cancel-card button{width:100%}}
+    </style>
+<link rel="stylesheet" href="{% static 'surface_app/css/twilight.css' %}">
+    <script defer src="{% static 'surface_app/js/atlantic-languages.js' %}?v=9.2"></script>
+<link rel="stylesheet" href="{% static 'surface_app/css/atlantic.css' %}?v=9.2">
 </head>
 <!-- <body class="accent_background"> -->
-<body>
+<body class="surface-progress">
     <!-- Add the accent background -->
     <div class="accent_background"></div>
+    <header class="wizard-head">
+        <a class="logo" href="{% url 'wx_configuration' %}" aria-label="SURFACE" style="background-image:url('{{ brand.logo }}')"></a>
+        {% include 'language.html' %}
+    </header>
 
     <!-- loader spinner -->
     <div class="loader-container" id="loader-container">
@@ -34,41 +73,78 @@
     <div id="content">
 
         <section>
-            <!-- Home button -->
-            <button class="home-button" onclick="goHome()">
-            <i class="fas fa-home"></i>
-            </button>
-
-            <!-- SURFACE Logo -->
-            <div class="logo"></div>
-
-            <!-- <h1 class="success-h1">Configuration Successful!</h1> -->
-            <p class="success-p">Your SURFACE environment variables have been saved.</p>
-        
-            <h3>Surface Installation in Progress</h3>
-            <div id="progress-container">
-                <div id="progress-bar"><span style="padding-left: 5px; padding-right: 5px;">0%</span></div>
+            <div class="run-heading" data-state="running">
+              <span class="orbit" aria-hidden="true"></span>
+              <div><h3>SURFACE installation in progress</h3><span id="run-state"></span></div>
+              <b id="percent">0%</b>
             </div>
-            <div>
-                <span id="status">Loading...</span>
+            <div id="progress-container" role="progressbar" aria-label="Installation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="progress-bar"></div>
             </div>
-        
+            <div id="status" role="status">Loading...</div>
+            <small id="progress-caption">Estimated by task count, including skipped steps.</small>
+            <div class="run-times">
+                <span><span>Elapsed</span> <b id="elapsed">00:00:00</b></span>
+                <span id="counts"><span>Tasks processed</span> <b id="task-count"></b></span>
+                <span id="heartbeat" hidden>Worker update delayed. Checking again…</span>
+            </div>
+            <aside id="recovery" hidden role="status">
+                <strong id="step-label">Last step</strong>
+                <span id="last-step"></span>
+                <p id="guidance"></p>
+                <p>Check for partial changes before retrying. Run <code>surface previous</code> <span>to locate retained installations.</span></p>
+                <p id="restart-note"><span>Exit and run</span> <code>surface install</code> <span>to authenticate again.</span></p>
+                <p>Review saved settings, re-enter credentials and repeat system checks. A retry starts from the beginning.</p>
+                <a hidden id="retry" href="{% url 'configure_surface' %}">Review settings</a>
+            </aside>
+            <p id="admin-verified" hidden>Administrator credentials verified in the running application. Sign in with your username.</p>
+            <div id="restore-result" role="status" hidden style="padding:12px 16px;background:#eef7f4;border-left:4px solid #25836c;border-radius:6px;color:#263b37;text-align:left">
+                <strong>Database restoration completed successfully</strong>
+                <div>Your database is up to date. All required migrations are complete.</div>
+                <div>Initial and country-specific fixtures were skipped to preserve your existing configuration.</div>
+                <div>Additional reference data introduced in this version may require manual installation.</div>
+            </div>
+            <div id="retained" hidden aria-labelledby="copies-title">
+                <div class="copies-heading"><strong id="copies-title">Previous installations</strong>
+                  <span><span id="copy-count"></span> <span id="copy-label"></span> · <span id="eligible-count"></span> <span>eligible for removal</span></span>
+                </div>
+                <p>Check that the new installation works before removing any copies. If you skip cleanup, SURFACE keeps them indefinitely. Nothing is removed automatically. Run <code>surface cleanup</code> later to remove them.</p>
+                <div id="copies"></div>
+                <button type="button" id="keep">Keep all for now</button>
+                <form id="remove-copy" hidden autocomplete="off">
+                    {% csrf_token %}
+                    <strong>Permanently remove this installation?</strong>
+                    <code id="selected-path"></code>
+                    <p>This deletes the database files, credentials and documents in this directory. You cannot undo this.</p>
+                    <input type="hidden" name="ticket">
+                    <label>Type REMOVE to confirm <input required name="confirm" pattern="REMOVE"></label>
+                    <label>Sudo password <input required name="password" type="password" autocomplete="off"></label>
+                    <button type="button" id="back">Cancel</button>
+                    <button class="danger" type="submit">Permanently remove</button>
+                </form>
+            </div>
+            <p id="cleanup-note" role="status"></p>
             <div class="btn-center">
-                <button id="toggleModeButton" class="button button-grey">
-                    <i id="toggleIcon" class="far fa-eye" aria-hidden="true"></i>
-                </button>
-                
                 <form id="cancel" method="post" action="{% url 'terminate_task_by_id' task_id=task_id %}" hidden>
                     {% csrf_token %}
-                    <button class="button button-orange" type="submit">Cancel installation</button>
+                    <button class="danger" type="submit">Cancel installation</button>
                 </form>
                 <a id="open" class="button button-blue" hidden>Open SURFACE</a>
                 <form id="exit" method="post" action="{% url 'shutdown' %}" hidden>
                     {% csrf_token %}
-                    <button class="button button-red" type="submit">Exit</button>
+                    <button class="button entry-exit" type="submit">Exit</button>
                 </form>
             </div>
 
+            <div class="log-head"><strong>Installation log</strong>
+                <div class="log-tools">
+                <button type="button" id="save-log" disabled>Download log</button>
+                <button type="button" id="toggleModeButton" aria-label="Toggle log theme" title="Toggle log theme" aria-pressed="false">
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button></div>
+            </div>
             <div id="outputContainer" class="output-container">
                 <pre id="output"></pre>
             </div>
@@ -77,6 +153,15 @@
         </section>
 
     </div>
+
+    <dialog id="cancel-card" aria-labelledby="cancel-title" aria-describedby="cancel-description">
+        <h2 id="cancel-title">Cancel installation?</h2>
+        <p id="cancel-description">The installer will stop. Changes already made will remain on this machine.</p>
+        <div class="cancel-actions">
+            <button type="button" id="keep-installing" autofocus>Keep installing</button>
+            <span id="confirm-cancel"></span>
+        </div>
+    </dialog>
 
     <!-- Release Version -->
     <div class="version-label">
@@ -102,32 +187,213 @@
     <!-- scripting information -->
     <script>
         const byId = id => document.getElementById(id);
+        const ui = new Vuetify();
+        function danger(label, type, click) {
+            return new Vue({vuetify:ui,render:h=>h('v-btn',{
+                props:{type,color:'error',depressed:true},class:'danger',
+                on:click?{click}:{}
+            },label)}).$mount();
+        }
+        for (const button of document.querySelectorAll('button.danger')) {
+            button.replaceWith(danger(button.textContent,'submit').$el);
+        }
+        let removalControls = [];
         const url = "{% url 'task-status' task_id=task_id %}";
-        byId("cancel").onsubmit = () => window.confirm(
-            "Cancel installation? Partial changes will remain on this machine."
-        );
+        const cancelCard = byId("cancel-card");
+        const cancelForm = byId("cancel");
+        let sendingCancel = false;
+        cancelForm.onsubmit = event => {
+            event.preventDefault();
+            if (!sendingCancel && !cancelForm.hidden && !cancelCard.open) {
+                cancelCard.showModal();
+                byId("keep-installing").focus();
+            }
+        };
+        byId("keep-installing").onclick = () => cancelCard.close();
+        byId("confirm-cancel").append(danger("Cancel installation", "button", () => {
+            if (sendingCancel || cancelForm.hidden || !cancelCard.open) return;
+            sendingCancel = true;
+            cancelCard.close();
+            cancelForm.hidden = true;
+            HTMLFormElement.prototype.submit.call(cancelForm);
+        }).$el);
+        const copiesUrl = "{% url 'retained' task_id=task_id %}";
+        const panel = byId("retained");
+        const confirmCopy = byId("remove-copy");
+        const note = byId("cleanup-note");
+        function reviewCopies() {
+            confirmCopy.reset();
+            confirmCopy.elements.ticket.value = "";
+            confirmCopy.hidden = true;
+            byId("copies").hidden = byId("keep").hidden = false;
+        }
+        byId("back").onclick = reviewCopies;
+        byId("keep").onclick = () => {
+            panel.hidden = true;
+            note.textContent = "Copies kept indefinitely. Run surface cleanup when you’re ready to remove them.";
+        };
+        async function loadCopies() {
+            try {
+                const response = await fetch(copiesUrl, {cache:"no-store"});
+                const data = await response.json();
+                if (!response.ok) throw Error(data.error);
+                reviewCopies();
+                const list = byId("copies");
+                removalControls.forEach(control=>control.$destroy());
+                removalControls = [];
+                list.replaceChildren();
+                byId('copy-count').textContent = String(data.rows.length);
+                byId("copy-label").textContent = data.rows.length === 1 ? "copy" : "copies";
+                byId('eligible-count').textContent = String(data.rows.filter(row=>row.ticket).length);
+                for (const copy of data.rows) {
+                    const item = document.createElement("div");
+                    const path = document.createElement("code");
+                    path.textContent = copy.path;
+                    item.className = "copy-card";
+                    const heading = document.createElement('div');
+                    heading.className = 'copy-heading';
+                    const date = document.createElement('time');
+                    date.textContent = copy.date;
+                    const badge = document.createElement('span');
+                    badge.className = copy.ticket ? 'copy-tag eligible' : 'copy-tag';
+                    badge.textContent = copy.ticket ? 'Eligible for removal' : copy.state;
+                    const size = document.createElement('span');
+                    size.className = 'copy-size';
+                    size.textContent = copy.size;
+                    heading.append(date, badge);
+                    item.append(heading, path, size);
+                    if (copy.state === "Released") {
+                        const explanation = document.createElement("p");
+                        explanation.textContent = "A later installation succeeded at this location. This recovery copy is now eligible for manual removal.";
+                        item.append(explanation);
+                    }
+                    if (copy.ticket) {
+                        const remove = danger("Review removal", "button", () => {
+                            byId("selected-path").textContent = copy.path;
+                            confirmCopy.elements.ticket.value = copy.ticket;
+                            list.hidden = byId("keep").hidden = true;
+                            confirmCopy.hidden = false;
+                            confirmCopy.elements.confirm.focus();
+                        });
+                        removalControls.push(remove);
+                        item.append(remove.$el);
+                    } else {
+                        const reason = document.createElement('p');
+                        reason.textContent = copy.reason;
+                        item.append(reason);
+                    }
+                    list.append(item);
+                }
+                panel.hidden = !data.rows.length;
+            } catch {
+                note.textContent = "Use surface previous to check for older installations. Cleanup is always manual.";
+            }
+        }
+        confirmCopy.onsubmit = async event => {
+            event.preventDefault();
+            const body = new FormData(confirmCopy);
+            confirmCopy.elements.password.value = "";
+            const buttons = document.querySelectorAll("#remove-copy button, #exit button");
+            buttons.forEach(btn => btn.disabled = true);
+            note.textContent = "Removing selected files…";
+            try {
+                const response = await fetch(copiesUrl, {method:"POST", body});
+                const result = await response.json();
+                if (!response.ok) {
+                    note.textContent = result.error;
+                    return;
+                }
+                note.textContent = "Selected previous installation removed.";
+                byId("status").textContent = "Installation successful.";
+                panel.hidden = true;
+                await loadCopies();
+            } catch {
+                note.textContent = "Connection lost. Run surface previous to check what remains.";
+            } finally {
+                buttons.forEach(btn => btn.disabled = false);
+            }
+        };
+        const advice = {
+            admin_create: "Check that the new administrator username is unique and the email address is valid.",
+            admin_login: "SURFACE is running, but administrator verification failed. Check the account before retrying.",
+            migration: "Check migration history and dependencies on a backup copy. Avoid forcing migrations or loading fixtures.",
+            credentials: "Check the database credentials against the original production.env file.",
+            backup: "Verify the backup, available disk space and PostgreSQL readiness.",
+            web: "Check the application port and service logs. SURFACE may already be running.",
+            docker: "Check Docker Engine and Compose before retrying.",
+            fixtures: "Check the initial data script and country fixtures.",
+            destination: "Check whether the previous services stopped and their ports are free.",
+            general: "Review the last task and the installation log."
+        };
+        let latest;
+        function showRun(data, active, success) {
+            const seconds = data.elapsed || 0;
+            byId("elapsed").textContent = [Math.floor(seconds/3600), Math.floor(seconds/60)%60, seconds%60]
+                .map(n => String(n).padStart(2,"0")).join(":");
+            byId("counts").hidden = !data.total;
+            byId("task-count").textContent = data.completed + " / " + data.total;
+            byId("heartbeat").hidden = !(active && data.heartbeat_age > 30);
+            byId("recovery").hidden = active || success;
+            byId("save-log").disabled = !data.events.length;
+            if (!active && !success) {
+                byId("step-label").textContent = data.failed_task ? "Failed step" : "Last step";
+                byId("last-step").textContent = data.failed_task || data.current_task || "—";
+                byId("guidance").textContent = advice[data.hint] || advice.general;
+                byId("retry").hidden = !data.can_retry;
+                byId("restart-note").hidden = !!data.can_retry;
+            }
+        }
+        byId("save-log").onclick = () => {
+            if (!latest) return;
+            // Only export structured events. Exclude settings, paths and runner output.
+            const lines = ["SURFACE CDMS", latest.task_id, latest.status, byId("elapsed").textContent,
+                ...latest.events.map(e=>e.stdout).filter(Boolean)];
+            const file = URL.createObjectURL(new Blob([lines.join("\n")+"\n"], {type:"text/plain"}));
+            const link = document.createElement("a");
+            link.href = file;
+            link.download = "surface-install-" + latest.task_id + ".log";
+            link.click();
+            setTimeout(()=>URL.revokeObjectURL(file), 3000);
+        };
         async function poll() {
             try {
-                const response = await fetch(url, {cache: "no-store"});
+                const controller = new AbortController();
+                const timer = setTimeout(()=>controller.abort(), 15000);
+                const response = await fetch(url, {cache:"no-store", signal:controller.signal})
+                    .finally(()=>clearTimeout(timer));
                 if (!response.ok) throw Error();
                 const data = await response.json();
                 const active = ["PENDING","STARTED","RUNNING","CANCELLING"].includes(data.status);
                 const success = data.status === "SUCCESS";
-                byId("cancel").hidden = !active || data.status === "CANCELLING";
+                latest = data;
+                showRun(data, active, success);
+                cancelForm.hidden = sendingCancel || !active || data.status === "CANCELLING";
+                if (cancelForm.hidden && cancelCard.open) cancelCard.close();
                 byId("exit").hidden = active;
+                byId("admin-verified").hidden = !(success && data.admin_verified);
+                byId("restore-result").hidden = !(success && data.restored);
                 byId("open").hidden = !success;
                 if (success) byId("open").href = "http://localhost:" + data.port + "/";
                 document.querySelector("h3").textContent = active ? "SURFACE installation in progress" : "SURFACE installation result";
                 const bar = byId("progress-bar");
-                bar.style.width = "100%";
-                bar.style.backgroundColor = active ? "#536579" : success ? "#287442" : "#aa392d";
-                bar.textContent = data.status;
-                byId("status").textContent = data.message || (active ? data.current_task : "");
+                const percent = data.progress ?? (success ? 100 : 0);
+                const state = active ? "running" : success ? "done" : "stopped";
+                document.querySelector(".run-heading").dataset.state = state;
+                byId("run-state").textContent = data.status;
+                byId("progress-container").setAttribute("aria-valuenow",percent);
+                byId("percent").textContent = percent + "%";
+                bar.style.width = percent + "%";
+                byId("progress-caption").hidden = !active;
+                byId("status").textContent = success ? (data.message || "").split(" Previous deployment retained at ")[0] || "Installation successful." : data.message || (active ? data.current_task : "");
                 const output = byId("output");
                 const follow = output.scrollTop + output.clientHeight >= output.scrollHeight - 15;
-                output.textContent = data.events.map(e => e.stdout || "").join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+                output.textContent = data.events.map(e => e.stdout || "").filter(line=>line && line!=="output").join("\n").replace(/\x1b\[[0-9;]*m/g, "");
                 if (follow) output.scrollTop = output.scrollHeight;
-                if (!active) return;
+                if (!active) {
+                    if (success) loadCopies();
+
+                    return;
+                }
             } catch {
                 byId("status").textContent = "Connection lost. Retrying…";
             }
@@ -137,26 +403,9 @@
         byId("content").classList.remove("hide");
         poll();
 
-        function toggleOutputMode() {
-            var outputElement = document.getElementById('output');
-            outputElement.classList.toggle('dark-mode');
-
-            // Toggle button text and icon based on current mode
-            var toggleButton = document.getElementById('toggleModeButton');
-            var toggleIcon = document.getElementById('toggleIcon');
-            if (outputElement.classList.contains('dark-mode')) {
-                toggleIcon.classList.remove('far', 'fa-eye');
-                toggleIcon.classList.add('fas', 'fa-eye');
-            } else {
-                toggleIcon.classList.remove('fas', 'fa-eye');
-                toggleIcon.classList.add('far', 'fa-eye');
-            }
-        }
-
-        // Event listener for the toggle mode button
-        document.getElementById('toggleModeButton').addEventListener('click', function() {
-            toggleOutputMode();
-        });
+        byId("toggleModeButton").onclick = function() {
+            this.setAttribute("aria-pressed", String(byId("output").classList.toggle("dark-mode")));
+        };
 
         // Function to scroll to the bottom of the div
         function scrollToBottom() {

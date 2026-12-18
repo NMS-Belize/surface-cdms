@@ -1,0 +1,19 @@
+#checks-panel,#replace-panel,.check-errors {
+  margin: 16px 0; padding: 18px 22px; border: 1px solid #d9dee4;
+  background: #fff; border-radius: 10px; color: #25292d; line-height: 1.45;
+}
+#checks-panel[hidden],#replace-panel[hidden]{display:none!important}
+.check-head{display:flex; justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.check-head h2{font-size:19px;margin:0}
+#check-again {padding:8px 14px;background:white;border:1px solid #b8c4d0;border-radius:6px;color:#174d83;font-weight:600;cursor:pointer}
+#check-feedback,#form-readiness{font-size:14px;margin:8px 0;color:#51565a}
+.check-row{display:grid;grid-template-columns:82px minmax(120px,1fr) 3fr;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #edf0f3;font-size:14px;overflow-wrap:anywhere}
+.check-row span:first-child{font-size:12px;text-align:center;padding:3px 0;border-radius:12px;font-weight:bold;background:#def3e6;color:#155a36}
+.check-row.warning span:first-child{background:#fff1ce;color:#784704}
+.check-row.fail span:first-child{background:#ffe5e5;color:#9d2727}
+#replace-panel,.check-errors {background:#fff8f5;border-color:#dd9486;color:#872c1a;overflow-wrap:anywhere}
+#replace-panel label{display:block;margin:10px 0;color:inherit}
+#replace-panel input[type=checkbox]{width:auto;display:inline-block}
+#replace-phrase{max-width:320px;padding:9px;border:1px solid #bb7664;border-radius:5px}
+#submitBtn:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:620px){.check-row{grid-template-columns:75px 1fr}.check-row span:last-child{grid-column:1/-1}}

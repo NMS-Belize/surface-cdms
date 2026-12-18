@@ -1,393 +1,56 @@
-# SURFACE CDMS
+# SURFACE CDMS installer
+ 
+**1.1.0-beta.1 · Local evaluation build**
 
-SURFACE CDMS is a weather and climate data management system.
+For developers see DEVELOPERS.md. From a full repository checkout run `make -C installer dev` and `bash scripts/build_surface_artifact.sh` after activating your environment. For packaging see docs/development/releases.md in the parent repository.
 
-This repository contains the SURFACE CDMS installer and management CLI, along with the SURFACE application source.
+Local setup and management for Ubuntu 22.04 and 24.04 LTS on AMD64. Use a regular user with sudo access. The installer contains the versioned application archive. Keep an independent database backup and the original environment settings before replacing an installation.
 
-THE SURFACE-CDMS user manual can be downloaded [HERE](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link)
+## Start from the source folder
 
-# INSTALLATION PROCEDURES
-
-- Install Ubuntu 22.04 desktop version on your preferred hardware.
-- Update Ubuntu and install pipx: sudo apt update && sudo apt install pipx
-- Add pipx to terminal path:  pipx ensurepath && exec $SHELL
-- Install automated installation package: pipx install surface-cdms
-- Install command and wait for installation wizard to appear: surface install
-- Follow installation wizard instructions
-
-<img width="696" height="388" alt="image" src="https://github.com/user-attachments/assets/89106300-8eac-43ca-a599-169b7a919708" />
-
-
-
-## Current Status
-
-SURFACE CDMS is currently in its first stable release.
-
-Current version: `1.0.0`
-
-This repository contains:
-
-- The `surface-cdms` installer package
-- The `surface` command-line tool
-- The SURFACE application source under `surface/`
-- A build process for packaging the SURFACE app into the installer wheel
-- CLI commands for installing, managing, inspecting, and uninstalling SURFACE
-
-## What is included?
-
-The installer provides the `surface` command:
+Use the extracted installer directory. For a new environment run the first two commands. If your existing environment is already active, start at the third command.
 
 ```bash
-surface --version
-surface info
-surface doctor
-surface install
-surface up
-surface down
-surface restart
-surface logs
-surface containers
-surface uninstall
-```
-
-The installer uses a packaged same-version SURFACE app artifact instead of cloning the SURFACE application from a separate repository.
-
-## Recommended Installation Method
-
-The recommended way to install the SURFACE CDMS CLI is with `pipx`.
-
-`pipx` installs Python CLI tools in isolated environments, which helps avoid dependency conflicts with other Python software on the system.
-
-```bash
-pipx install surface-cdms
-```
-
-After installation, check that the command is available:
-
-```bash
-surface --version
-surface info
-surface doctor
-```
-
-Then start the installer:
-
-```bash
-surface install
-```
-
-## Basic Usage
-
-### Start the installer
-
-```bash
-surface install
-```
-
-This starts the SURFACE CDMS installation/configuration process.
-
-The installer asks for the sudo password and validates it before continuing.
-
-### Show version
-
-```bash
-surface --version
-```
-
-### Show installer and installation information
-
-```bash
-surface info
-```
-
-This displays useful information such as:
-
-- Installer version
-- Python executable
-- Python version
-- Operating system
-- Installer package path
-- Install status
-- Installed SURFACE path
-- Docker Compose file
-- Install duration, when available
-
-### Check installer and installation health
-
-```bash
-surface doctor
-```
-
-This checks whether the installer environment appears healthy, including required Python packages, bundled installer assets, Docker availability, Docker Compose availability, and installation metadata when available.
-
-### Show containers
-
-```bash
-surface containers
-```
-
-This shows the Docker Compose containers for the installed SURFACE deployment.
-
-This command can be executed with escalated priviledges using the `--sudo` flag.
-
-### View logs
-
-```bash
-surface logs --tail 50
-surface logs api --tail 50
-surface logs api --follow
-```
-
-This command can be executed with escalated priviledges using the `--sudo` flag.
-
-### Start services
-
-```bash
-surface up
-```
-
-This command can be executed with escalated priviledges using the `--sudo` flag.
-
-### Stop services
-
-```bash
-surface down
-```
-
-This command can be executed with escalated priviledges using the `--sudo` flag.
-
-### Restart services
-
-```bash
-surface restart
-```
-
-This command can be executed with escalated priviledges using the `--sudo` flag.
-
-### Uninstall SURFACE CDMS
-
-```bash
-surface uninstall
-```
-
-This stops SURFACE containers, removes Docker resources used by the installation, deletes the installed SURFACE directory, and removes local install metadata.
-
-This command is destructive and requires explicit confirmation.
-
-To keep Docker images during uninstall:
-
-```bash
-surface uninstall --keep-images
-```
-
-## Local Wheel Testing
-
-During development, build the installer wheel and test it locally with `pipx`.
-
-From the repository root:
-
-```bash
-./scripts/build_installer_wheel.sh
-```
-
-Then install the built wheel with `pipx`:
-
-```bash
-pipx install installer/dist/surface_cdms-1.0.0-py3-none-any.whl
-```
-
-Then test:
-
-```bash
-surface --version
-surface info
-surface doctor
-surface install
-```
-
-If you already have an older version installed with `pipx`, uninstall it first:
-
-```bash
-pipx uninstall surface-cdms
-pipx install installer/dist/surface_cdms-1.0.0-py3-none-any.whl
-```
-
-## Development Setup
-
-For local development, use a virtual environment and install the package in editable mode.
-
-```bash
-cd installer
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip setuptools wheel
 python -m pip install -e .
-```
-
-Editable mode allows code changes in `installer/src/surface_cdms/` to take effect without reinstalling the package every time.
-
-Test the CLI:
-
-```bash
-surface --version
-surface info
-surface doctor
+surface verify-package
+surface doctor --preflight --parent "$HOME" --port 8080
 surface install
 ```
 
-## Building the SURFACE App Artifact
+Use the intended parent directory and port. Open http://127.0.0.1:52376/ on the same machine. Enter the sudo password at the hidden prompt. Do not pass passwords on command lines. Closing the browser leaves the installer worker running.
 
-The installer wheel includes a packaged SURFACE app artifact.
+## Commands
 
-The artifact is built from the top-level `surface/` directory and copied into:
+| Command | Purpose |
+| --- | --- |
+| surface status | Show recorded deployment and most recent run |
+| surface history --limit 5 | Show recent runs in UTC |
+| surface verify-package | Check the archive, required resources and country data |
+| surface info | Show paths, versions and deployment metadata |
+| surface doctor | Check local dependencies and recorded deployment files |
+| surface doctor --preflight | Check installation readiness for the specified target |
+| surface stop-wizard --check | Inspect the listener without stopping it |
+| surface stop-wizard | Close the idle wizard |
+| surface install --restart-wizard | Replace an idle wizard and discard unsubmitted edits |
+| surface containers | Inspect Docker containers |
+| surface logs --tail 100 | Read application service logs |
+| surface up / down / restart | Manage the deployed services |
+| surface previous | Review retained directories |
+| surface cleanup | Review and explicitly remove a selected copy |
+| surface uninstall | Uninstall the live deployment after confirmation |
 
-```text
-installer/src/surface_cdms/artifacts/
-```
+Status, history and verify-package accept --json. Status reflects installer records. Use surface containers to check live services. An interrupted run can still be recorded as running until the wizard reconciles it.
 
-If you modify anything inside the top-level `surface/` directory, rebuild the SURFACE app artifact before building the installer wheel:
+## Restore and recovery
 
-```bash
-./scripts/build_surface_artifact.sh
-```
+Select the dump on the server or via FTP. Prefer a local file. FTP is unencrypted. Choose the matching .env file on Security, or enter the original three settings. Restores apply forward migrations and skip fixtures. Review any required reference data manually. A new administrator is optional on restore. Creating one triggers a credential check in the running API.
 
-If you skip this step, the installer wheel may still contain an older SURFACE app artifact.
+If installation stops, inspect the failed step and download the structured log. Check surface previous before retrying. A retry starts from the beginning. Retained installations stay on disk until explicit cleanup. Protect independent backups, especially before uninstalling or removing a retained directory.
 
-## Building the Installer Package
+## Building and testing
 
-The recommended development build command is:
+See PHASE_10.md for the local build commands. Install a tested wheel with python -m pip install followed by its exact path. Older PHASE files record the changes in each iteration. The application user manual is [available here](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link).
 
-```bash
-./scripts/build_installer_wheel.sh
-```
-
-This script does three required build steps:
-
-1. Copies the root `README.md` into `installer/README.md`
-2. Rebuilds the SURFACE app artifact from `surface/`
-3. Builds the installer wheel from `installer/`
-
-The installer wheel is created in:
-
-```text
-installer/dist/
-```
-
-If you want to run the steps manually:
-
-```bash
-cp README.md installer/README.md
-
-./scripts/build_surface_artifact.sh
-
-cd installer
-rm -rf build dist *.egg-info src/*.egg-info src/surface_cdms.egg-info
-python -m build
-```
-
-## Testing
-
-Testing documents are available under:
-
-```text
-docs/testing/
-```
-
-Important validation checklists include:
-
-```text
-docs/testing/install-lifecycle-smoke-test.md
-docs/testing/surface-application-validation-test.md
-```
-
-The install lifecycle smoke test validates that SURFACE CDMS can be installed, managed, uninstalled, and reinstalled on a clean machine.
-
-The SURFACE application validation test validates that the installed SURFACE application itself works correctly after installation.
-
-## Versioning
-
-SURFACE CDMS follows Semantic Versioning.
-
-Example versions:
-
-```text
-0.7.0-alpha.2
-0.8.0-beta.1
-1.0.0-rc.1
-1.0.0
-```
-
-The root `VERSION` file controls the platform version.
-
-The installer package version and the packaged SURFACE app artifact version should always match.
-
-Git tags include the leading `v`, for example:
-
-```text
-v1.0.0
-```
-
-Python package versions do not include the leading `v`, for example:
-
-```text
-1.0.0
-```
-
-Python packaging may normalize prerelease versions. For example:
-
-```text
-1.0.0-rc.1
-```
-
-may appear as:
-
-```text
-1.0.0rc1
-```
-
-Release notes are tracked in `CHANGELOG.md`.
-
-## Repository Layout
-
-Current structure:
-
-```text
-surface-cdms/
-├── surface/
-│   ├── api/
-│   ├── nginx/
-│   ├── docker-compose.yml
-│   └── pg_hba.custom.conf
-├── installer/
-│   ├── src/
-│   │   └── surface_cdms/
-│   │       ├── artifacts/
-│   │       ├── wx_config/
-│   │       └── wx_playbook/
-│   ├── pyproject.toml
-│   ├── MANIFEST.in
-│   └── requirements.txt
-├── scripts/
-│   ├── build_surface_artifact.sh
-│   └── build_installer_wheel.sh
-├── docs/
-│   └── testing/
-├── AUTHORS.md
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── LICENSE
-├── README.md
-└── VERSION
-```
-
-## License
-
-SURFACE CDMS is licensed under the GNU General Public License v3.0.
-
-See `LICENSE` for details.
-
-## Notes
-
-This is the first stable SURFACE CDMS release.
-
-Future feature work, including backup optimization and additional management commands, should continue in later releases.
+Installer license is GPL-3.0-only. See LICENSE.

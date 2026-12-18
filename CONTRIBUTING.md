@@ -2,7 +2,7 @@
 
 Contributions are welcome.
 
-SURFACE CDMS is currently in early alpha development. The project structure, installer, and release process are still being organized.
+See [installer development](installer/DEVELOPERS.md) for the execution flow and country files.
 
 ## Reporting issues
 
@@ -44,13 +44,4 @@ Pull requests should include a clear summary, the type of change, what was teste
 
 ## Versioning
 
-SURFACE CDMS follows Semantic Versioning.
-
-Early releases use alpha versions such as:
-
-```text
-0.1.0-alpha.1
-0.1.0-alpha.2
-```
-
-Release notes should be added to `CHANGELOG.md`.
+Follow [the release guide](docs/development/releases.md). Record changes in CHANGELOG.md.

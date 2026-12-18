@@ -1,5 +1,6 @@
 import os
 import signal
+from surface_cdms import runtime as rt
 from django.http import HttpResponse
 from django.shortcuts import render, redirect
 from django.views.decorators.http import require_POST
@@ -13,11 +14,11 @@ from .forms import InstallTypeForm
 def index(request):
     run = active_run()
     form = InstallTypeForm(request.POST if request.method == "POST" else None)
-    if not run and request.method == "POST" and form.is_valid():
+    if not run and rt.authorized() and request.method == "POST" and form.is_valid():
         form.save()
         return redirect("configure_surface")
     return render(request, "config_app/index.html", {
-        "surface_form": form, "allow_surface_install": not run,
+        "authenticated": rt.authorized(), "surface_form": form, "allow_surface_install": not run,
         "surface_task_id": run.task_id if run else None,
         "last_run": AnsibleRun.objects.last(),
     })
@@ -33,7 +34,18 @@ def terminate_task(request, task_id):
 
 @require_POST
 def shutdown(request):
-    if active_run():
+    try:
+        with rt.installation_lock():
+            rt.discard(rt.session())
+    except BlockingIOError:
         return HttpResponse("Installation active. Close this tab to leave it running.", status=409)
-    os.kill(os.getpid(), signal.SIGINT)
-    return HttpResponse("Server shutting down...")
+    # Deliver the response first, even when the parent ignored SIGINT.
+    response = HttpResponse("SURFACE installer closed. You can close this tab.")
+    close = response.close
+
+    def stop_after_response():
+        close()
+        os.kill(os.getpid(), signal.SIGTERM)
+
+    response.close = stop_after_response
+    return response

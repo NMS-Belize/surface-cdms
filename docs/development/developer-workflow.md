@@ -1,3 +1,5 @@
+For current build commands, prerelease numbering and package testing, see [the release guide](releases.md). For country setup and code ownership, see [the installer guide](../../installer/DEVELOPERS.md).
+
 # SURFACE CDMS Developer Workflow Guide
 
 This guide explains how developers should set up SURFACE CDMS locally, develop new features, test their changes, and submit pull requests.
@@ -163,9 +165,9 @@ The most important script for release-style testing is:
 
 This script:
 
-1. Copies the root `README.md` into `installer/README.md`.
+1. Checks the development tools and matching versions.
 2. Rebuilds the SURFACE app artifact from `surface/`.
-3. Builds the installer wheel from `installer/`.
+3. Runs smoke tests and builds and verifies the wheel and source distribution.
 
 ## 4. Clone the repository
 
@@ -246,8 +248,8 @@ From the repository root:
 cd installer
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip setuptools wheel
-python -m pip install -e .
+make dev
+make artifact
 ```
 
 Then check that the CLI works:
@@ -719,7 +721,7 @@ git merge main
 
 ```bash
 cd installer
-python3 -m twine check dist/*
+python -m twine check --strict dist/*.whl dist/*.tar.gz
 ```
 
 8. Push your branch.
@@ -764,7 +766,7 @@ Describe what this pull request changes.
 - [ ] Relevant Celery task tested
 - [ ] Relevant decoder/ingestion workflow tested
 - [ ] Installer wheel built
-- [ ] `twine check dist/*` passed
+- [ ] `twine check --strict dist/*.whl dist/*.tar.gz` passed
 
 ## Screenshots or logs
 
@@ -812,7 +814,7 @@ If a change affects the packaged SURFACE application, run:
 
 This ensures the app artifact inside the installer wheel is updated.
 
-For releases, update:
+Use the root version helper as described in [releases.md](releases.md). Review these files before tagging a release.
 
 ```text
 VERSION

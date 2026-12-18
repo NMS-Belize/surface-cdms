@@ -26,17 +26,9 @@ SURFACE_DIR="${REPO_ROOT}/surface"
 DIST_DIR="${REPO_ROOT}/dist"
 PACKAGE_ARTIFACTS_DIR="${REPO_ROOT}/installer/src/surface_cdms/artifacts"
 
-if [ ! -f "${VERSION_FILE}" ]; then
-    echo "ERROR: VERSION file not found at ${VERSION_FILE}"
-    exit 1
-fi
-
-VERSION="$(cat "${VERSION_FILE}" | tr -d '[:space:]')"
-
-if [ -z "${VERSION}" ]; then
-    echo "ERROR: VERSION file is empty"
-    exit 1
-fi
+# Validate both spellings before using the version in a path.
+"${PYTHON:-python}" "$REPO_ROOT/scripts/version.py"
+VERSION="$(tr -d '[:space:]' < "$VERSION_FILE")"
 
 if [ ! -d "${SURFACE_DIR}" ]; then
     echo "ERROR: surface/ directory not found at ${SURFACE_DIR}"
@@ -55,10 +47,13 @@ echo "Version: ${VERSION}"
 echo "Source:  ${SURFACE_DIR}"
 echo "Output:  ${ARTIFACT_PATH}"
 
-# Remove existing artifact with the same version.
-rm -f "${ARTIFACT_PATH}"
-
-tar \
+# Prepare a complete archive before replacing any previous build. A failed
+# tar invocation leaves the existing installer package usable.
+work="$(mktemp -d "$DIST_DIR/.artifact.XXXXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 \
+    --exclude='*.env' --exclude='*.sqlite3*' --exclude='*.log' \
+    --exclude='*.pem' --exclude='*.key' --exclude='*.dump' \
     --exclude="surface/.git" \
     --exclude="surface/.gitignore" \
     --exclude="surface/data" \
@@ -85,21 +80,22 @@ tar \
     --exclude="surface/api/static/ckeditor" \
     --exclude="surface/api/staticfiles" \
     --exclude="surface/api/productionfiles" \
-    -czf "${ARTIFACT_PATH}" \
-    -C "${REPO_ROOT}" \
-    surface
+    -czf "$work/$ARTIFACT_NAME" \
+    -C "$REPO_ROOT" surface
 
-echo ""
-echo "Artifact created successfully:"
-echo "${ARTIFACT_PATH}"
+# The installer verifies the basename and bytes. Always regenerate this
+# manifest, including when application code changed without a version bump.
+(cd "$work" && sha256sum "$ARTIFACT_NAME" > SHA256SUMS)
+mv "$work/$ARTIFACT_NAME" "$ARTIFACT_PATH"
+cp "$work/SHA256SUMS" "$ARTIFACT_PATH.sha256"
+cp "$ARTIFACT_PATH" "$PACKAGE_ARTIFACT_PATH"
+cp "$work/SHA256SUMS" "$PACKAGE_ARTIFACTS_DIR/SHA256SUMS"
+(cd "$PACKAGE_ARTIFACTS_DIR" && sha256sum -c SHA256SUMS)
 
-echo ""
-echo "Copying artifact into Python package..."
-
-# Keep only the current matching app artifact inside the package.
-rm -f "${PACKAGE_ARTIFACTS_DIR}"/surface-app-v*.tar.gz
-
-cp "${ARTIFACT_PATH}" "${PACKAGE_ARTIFACT_PATH}"
-
-echo "Packaged artifact copied to:"
-echo "${PACKAGE_ARTIFACT_PATH}"
+# Keep earlier versions in root dist, never in the installer wheel.
+for old in "$PACKAGE_ARTIFACTS_DIR"/surface-app-v*.tar.gz; do
+    if [[ -f "$old" && "$old" != "$PACKAGE_ARTIFACT_PATH" ]]; then
+        if [[ ! -e "$DIST_DIR/${old##*/}" ]]; then cp "$old" "$DIST_DIR/"; fi
+        rm -- "$old"
+    fi
+done

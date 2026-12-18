@@ -161,6 +161,9 @@ def uninstall_surface(sudo: str, remove_images: bool = True) -> int:
 
     if METADATA_PATH.exists():
         METADATA_PATH.unlink()
+    from surface_cdms import runtime
+    runtime.DRAFT.unlink(missing_ok=True)
+    runtime.log("Uninstalled deployment. History retained.")
 
     click.echo(click.style("SURFACE CDMS has been uninstalled.", fg="green"))
 

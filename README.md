@@ -6,24 +6,15 @@ This repository contains the SURFACE CDMS installer and management CLI, along wi
 
 THE SURFACE-CDMS user manual can be downloaded [HERE](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link)
 
-# INSTALLATION PROCEDURES
+## Testing the 1.1 beta
 
-- Install Ubuntu 22.04 desktop version on your preferred hardware.
-- Update Ubuntu and install pipx: sudo apt update && sudo apt install pipx
-- Add pipx to terminal path:  pipx ensurepath && exec $SHELL
-- Install automated installation package: pipx install surface-cdms
-- Install command and wait for installation wizard to appear: surface install
-- Follow installation wizard instructions
+This checkout contains a local prerelease. The last stable release in this project history is 1.0.0. Use the local wheel to test the beta. The public installation instructions below concern published versions.
 
-<img width="696" height="388" alt="image" src="https://github.com/user-attachments/assets/89106300-8eac-43ca-a599-169b7a919708" />
+- [Build and release guide](docs/development/releases.md)
+- [Installer developer guide](installer/DEVELOPERS.md)
+- [CLI and recovery](installer/README.md)
 
-
-
-## Current Status
-
-SURFACE CDMS is currently in its first stable release.
-
-Current version: `1.0.0`
+Supported installer hosts are Ubuntu 22.04 and 24.04 LTS on AMD64.
 
 This repository contains:
 
@@ -40,6 +31,193 @@ The installer provides the `surface` command:
 ```bash
 surface --version
 surface info
+surface status
+surface history
+surface verify-package
+surface doctor
+surface install
+surface up
+surface down
+surface restart
+surface logs
+surface containers
+surface uninstall
+```
+
+The installer uses a packaged same-version SURFACE app artifact instead of cloning the SURFACE application from a separate repository.
+
+## Recommended Installation Method
+
+The recommended way to install the SURFACE CDMS CLI is with `pipx`.
+
+`pipx` installs Python CLI tools in isolated environments, which helps avoid dependency conflicts with other Python software on the system.
+
+```bash
+pipx install surface-cdms
+```
+
+After installation, check that the command is available:
+
+```bash
+surface --version
+surface info
+surface doctor
+```
+
+Then start the installer:
+
+```bash
+surface install
+```
+
+## Basic Usage
+
+### Start the installer
+
+```bash
+surface install
+```
+
+This starts the SURFACE CDMS installation/configuration process.
+
+The installer asks for the sudo password and validates it before continuing.
+
+### Show version
+
+```bash
+surface --version
+```
+
+### Show installer and installation information
+
+```bash
+surface info
+```
+
+This displays useful information such as:
+
+- Installer version
+- Python executable
+- Python version
+- Operating system
+- Installer package path
+- Install status
+- Installed SURFACE path
+- Docker Compose file
+- Install duration, when available
+
+### Check installer and installation health
+
+```bash
+surface doctor
+```
+
+This checks whether the installer environment appears healthy, including required Python packages, bundled installer assets, Docker availability, Docker Compose availability, and installation metadata when available.
+
+### Show containers
+
+```bash
+surface containers
+```
+
+This shows the Docker Compose containers for the installed SURFACE deployment.
+
+This command can be executed with escalated priviledges using the `--sudo` flag.
+
+### View logs
+
+```bash
+surface logs --tail 50
+surface logs api --tail 50
+surface logs api --follow
+```
+
+This command can be executed with escalated priviledges using the `--sudo` flag.
+
+### Start services
+
+```bash
+surface up
+```
+
+This command can be executed with escalated priviledges using the `--sudo` flag.
+
+### Stop services
+
+```bash
+surface down
+```
+
+This command can be executed with escalated priviledges using the `--sudo` flag.
+
+### Restart services
+
+```bash
+surface restart
+```
+
+This command can be executed with escalated priviledges using the `--sudo` flag.
+
+### Uninstall SURFACE CDMS
+
+```bash
+surface uninstall
+```
+
+This stops SURFACE containers, removes Docker resources used by the installation, deletes the installed SURFACE directory, and removes local install metadata.
+
+This command is destructive and requires explicit confirmation.
+
+To keep Docker images during uninstall:
+
+```bash
+surface uninstall --keep-images
+```
+
+## Build a local test wheel
+
+From the repository root run the following. Skip the first command if you already have a virtual environment.
+
+```bash
+python3 -m venv installer/.venv
+source installer/.venv/bin/activate
+make -C installer dev
+bash scripts/build_installer_wheel.sh
+(cd installer/dist && sha256sum -c SHA256SUMS)
+```
+
+The wrapper runs the same full build as `make -C installer release`. It refreshes the application archive and checksum, runs isolated tests, builds both Python distributions and checks the outputs. It leaves the two README files separate. For installer-only iterations with a current application archive use `make -C installer package`.
+
+See [the release guide](docs/development/releases.md) for wheel installation, version changes, Git tags and publication steps.
+
+## Testing the 1.1 beta
+
+This checkout contains a local prerelease. The last stable release in this project history is 1.0.0. Use the local wheel to test the beta. The public installation instructions below concern published versions.
+
+- [Build and release guide](docs/development/releases.md)
+- [Installer developer guide](installer/DEVELOPERS.md)
+- [CLI and recovery](installer/README.md)
+
+Supported installer hosts are Ubuntu 22.04 and 24.04 LTS on AMD64.
+
+This repository contains:
+
+- The `surface-cdms` installer package
+- The `surface` command-line tool
+- The SURFACE application source under `surface/`
+- A build process for packaging the SURFACE app into the installer wheel
+- CLI commands for installing, managing, inspecting, and uninstalling SURFACE
+
+## What is included?
+
+The installer provides the `surface` command:
+
+```bash
+surface --version
+surface info
+surface status
+surface history
+surface verify-package
 surface doctor
 surface install
 surface up
@@ -306,79 +484,7 @@ The SURFACE application validation test validates that the installed SURFACE app
 
 ## Versioning
 
-SURFACE CDMS follows Semantic Versioning.
-
-Example versions:
-
-```text
-0.7.0-alpha.2
-0.8.0-beta.1
-1.0.0-rc.1
-1.0.0
-```
-
-The root `VERSION` file controls the platform version.
-
-The installer package version and the packaged SURFACE app artifact version should always match.
-
-Git tags include the leading `v`, for example:
-
-```text
-v1.0.0
-```
-
-Python package versions do not include the leading `v`, for example:
-
-```text
-1.0.0
-```
-
-Python packaging may normalize prerelease versions. For example:
-
-```text
-1.0.0-rc.1
-```
-
-may appear as:
-
-```text
-1.0.0rc1
-```
-
-Release notes are tracked in `CHANGELOG.md`.
-
-## Repository Layout
-
-Current structure:
-
-```text
-surface-cdms/
-├── surface/
-│   ├── api/
-│   ├── nginx/
-│   ├── docker-compose.yml
-│   └── pg_hba.custom.conf
-├── installer/
-│   ├── src/
-│   │   └── surface_cdms/
-│   │       ├── artifacts/
-│   │       ├── wx_config/
-│   │       └── wx_playbook/
-│   ├── pyproject.toml
-│   ├── MANIFEST.in
-│   └── requirements.txt
-├── scripts/
-│   ├── build_surface_artifact.sh
-│   └── build_installer_wheel.sh
-├── docs/
-│   └── testing/
-├── AUTHORS.md
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── LICENSE
-├── README.md
-└── VERSION
-```
+Run `python scripts/version.py` to check the repository and Python versions. Use the version helper described in the release guide when preparing another build. Record release changes in CHANGELOG.md.
 
 ## License
 
@@ -386,8 +492,3 @@ SURFACE CDMS is licensed under the GNU General Public License v3.0.
 
 See `LICENSE` for details.
 
-## Notes
-
-This is the first stable SURFACE CDMS release.
-
-Future feature work, including backup optimization and additional management commands, should continue in later releases.

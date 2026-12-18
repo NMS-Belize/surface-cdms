@@ -1,14 +1,14 @@
 [build-system]
-requires = ["setuptools>=69", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "surface-cdms"
-version = "1.0.0"
+version = "1.1.0b1"
 description = "Installer and management CLI for SURFACE CDMS"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "GPL-3.0-only" }
+license = "GPL-3.0-only"
 
 
 authors = [
@@ -37,7 +37,6 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Atmospheric Science",
   "Topic :: System :: Installation/Setup",
   "Natural Language :: English",
-  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
   "Operating System :: POSIX :: Linux",
@@ -45,6 +44,8 @@ classifiers = [
 
 dependencies = [
   "click>=8.1.0",
+  "cryptography>=41",
+  "PyYAML>=6",
   "ansible==10.7.0",
   "ansible-runner==2.4.0",
   "django==4.1",

@@ -2,28 +2,31 @@
 {% load static %}
 <html lang="en">
   <head>
+    <link rel="stylesheet" href="{% static 'surface_app/vendor/ui/vuetify.min.css' %}">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="x-ua-compatible" content="ie=edge">
 
-    <link rel="icon" type="image/png" href="{% static 'surface_app/images/circle_logo_small.png' %}">
+    <link rel="icon" type="image/png" href="{% static 'surface_app/images/circle_logo_small.png' %}" data-fallback="{% static 'surface_app/images/circle_logo_small.png' %}">
+    <script src="{% static 'surface_app/js/tab-icon.js' %}"></script>
     <link rel="stylesheet" href="{% static 'surface_app/css/style.css' %}">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
-    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.15.4/css/all.css">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+    <link rel="stylesheet" href="{% static 'surface_app/vendor/maps/leaflet.css' %}">
+    <link rel="stylesheet" href="{% static 'surface_app/vendor/maps/MarkerCluster.css' %}">
+    <link rel="stylesheet" href="{% static 'surface_app/css/countries.css' %}">
+    <script src="{% static 'surface_app/vendor/maps/leaflet.js' %}"></script>
+    <script src="{% static 'surface_app/vendor/maps/leaflet.markercluster.js' %}"></script>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment-timezone/0.5.34/moment-timezone-with-data.min.js"></script>
-
+    <link rel="stylesheet" href="{% static 'surface_app/css/checks.css' %}">
+    <link rel="stylesheet" href="{% static 'surface_app/css/restore.css' %}">
     <title>Configure Surface</title>
 
-  </head>
+  <link rel="stylesheet" href="{% static 'surface_app/css/twilight.css' %}">
+    <script defer src="{% static 'surface_app/js/atlantic-languages.js' %}?v=9.2"></script>
+<link rel="stylesheet" href="{% static 'surface_app/css/atlantic.css' %}?v=9.2">
+</head>
 
   <!-- <body class="accent_background"> -->
-  <body>
+  <body class="surface-wizard">
     <!-- Add the accent background -->
     <div class="accent_background"></div>
 
@@ -39,37 +42,24 @@
         <i class="fas fa-chevron-down"></i>
       </button> -->
       
-      <section>
-        <!-- Home button -->
-        <button class="home-button" onclick="goHome()">
-          <i class="fas fa-home"></i>
-        </button>
-
-        <!-- SURFACE Logo -->
-        <div class="logo"></div>
-
-        <!-- tab options -->
-        <div class="tab-container">
-          <div class="tab-center">
-            <button class="tablinks" id="defaultOpen" onclick="selectTab(0)">Installation & Startup</button>
-            <button class="tablinks" onclick="selectTab(1)">Admin Account & Security</button>
-            <button class="tablinks" onclick="selectTab(2)">Country Configuration</button>
-            <button class="tablinks" onclick="selectTab(3)">LRGS Access</button>
-            <button class="tablinks" onclick="selectTab(4)">Summary</button>
-          </div>
-        </div>
-        
-        <form method="post">
+      <header class="wizard-head">
+        <a href="{% url 'wx_configuration' %}" aria-label="SURFACE" id="wizard-brand" class="logo"></a>
+        {% include 'language.html' %}
+      </header>
+      <section class="wizard-panel">
+        <div id="wizard-steps"></div>
+        <form method="post" id="installation" data-checks="{% url 'installer-preflight' %}">
+          {% if form.errors %}<div class="check-errors" role="alert">{{ form.errors }}</div>{% endif %}
           {% csrf_token %}
 
+          <div class="step-scroll" tabindex="-1">
           <!-- Installation Details -->
           <div id="tab0" class="tabcontent">
             <!-- info header -->
             <div class="info-section">
               <label style="font-size: 20px;">Installation & Startup Configuration</label>
               <p>
-                Configure the installation settings required by the system. This includes specifying 
-                the installation path and selecting whether to initialize using backup data.
+                Submit within one hour of starting the wizard. Running installations will continue after this period. Choose your installation directory and whether to restore a backup.
               </p>
             </div>
 
@@ -82,13 +72,13 @@
                   <label for="{{ form.remote_connect_password.id_for_label }}"><span class="required"></span>{{ form.remote_connect_password.label }}</label>
                   <div class="password-field">
                     {{ form.remote_connect_password }}
-                    <span class="password-toggle-icon"><i class="fas fa-eye"> Show Password</i></span>
+                    <span class="password-toggle-icon"><button type="button" class="visibility-toggle">Show Password</button></span>
                   </div>
 
                   <label for="{{ form.root_password.id_for_label }}"><span class="required"></span>{{ form.root_password.label }}</label>
                   <div class="password-field">
                     {{ form.root_password }}
-                    <span class="password-toggle-icon"><i class="fas fa-eye"> Show Password</i></span>
+                    <span class="password-toggle-icon"><button type="button" class="visibility-toggle">Show Password</button></span>
                   </div>
                 {% endif %}
 
@@ -106,13 +96,7 @@
 
               <div id="backup-data-path"  class="form-group" style="display:none;">
 
-                <div style="background-color: #fff5f5; border-left: 4px solid #f56565; padding: 16px; border-radius: 6px; font-family: sans-serif; margin-top: 10px; margin-bottom: 10px;">
-                  <p style="color: #c53030; font-weight: bold; margin: 0 0 4px 0;">Matching Credentials Required</p>
-                  <p style="color: #742a2a; margin: 0; font-size: 0.95rem; line-height: 1.5;">
-                    Please ensure the password for your database dump matches the one set in your <strong>Admin Account & Security</strong> settings.
-                  </p>
-                </div>
-
+                <div class="restore-note">Choose a PostgreSQL 13 physical backup (.tar.gz) outside the installation directory. Have the original <code>.env</code> ready for the Security tab.</div>
                 <!-- retrieve dump via ftp toggle -->
                 <div class="toggle-btn-container">
                   <label style="margin-right: 10px;">Retrieve via FTP</label>
@@ -125,14 +109,11 @@
                 <div id="manual-dump-details">
                   <label for="{{ form.data_path.id_for_label }}"><span class="required"></span>{{ form.data_path.label }}</label>
                   {{ form.data_path }}
+                  <button class="browse" id="browse-local" type="button">Browse this server</button>
                 </div>
 
                 <div id="ftp-details" style="display:none;">
-                  <p> 
-                    <strong>Note:</strong>
-
-                    "Test the Connection" by clicking the button below before saving. This will prevent any errors retrieving the dump files.
-                  </p>
+                  <p>Use a trusted network. FTP sends credentials and data without encryption. Paths start in the FTP account’s login directory.</p>
 
                   <label for="{{ form.dump_ftp_host.id_for_label }}"><span class="required"></span>{{ form.dump_ftp_host.label }}</label>
                   {{ form.dump_ftp_host }}
@@ -146,11 +127,12 @@
                   <label for="{{ form.dump_ftp_password.id_for_label }}"><span class="required"></span>{{ form.dump_ftp_password.label }}</label>
                   <div class="password-field">
                     {{ form.dump_ftp_password }}
-                    <span class="password-toggle-icon"><i class="fas fa-eye"> Show Password</i></span>
+                    <span class="password-toggle-icon"><button type="button" class="visibility-toggle">Show Password</button></span>
                   </div>
                   
                   <label for="{{ form.dump_ftp_dump_path.id_for_label }}"><span class="required"></span>{{ form.dump_ftp_dump_path.label }}</label>
                   {{ form.dump_ftp_dump_path }}
+                  <button class="browse" id="browse-ftp" type="button">Browse FTP server</button>
 
                   <div id="test-connection-container">
                     <button type="button" id="test-ftp-button" class="btn btn-submit">Test FTP Connection</button>
@@ -160,7 +142,6 @@
                     <p id="test-ftp-result"></p>  <!-- Placeholder for the result -->
                   </div>
                 </div>
-
               </div>
 
             </div>
@@ -169,7 +150,19 @@
           <!-- SURFACE Admin Details -->
           <div id="tab1" class="tabcontent">
             <!-- info header -->
-            <div class="info-section">
+            <div class="restore-note" id="restore-security" hidden>
+              <strong>Restore access to your existing data</strong>
+              <p>Select the original .env file for this backup or enter the three values below. Only the database password, secret key and encryption key are imported.</p>
+              <div class="env-actions">
+                <button class="browse" id="browse-env" type="button">Browse this server</button>
+                <button class="browse" id="local-env" type="button">Choose from this computer</button>
+                <input type="file" aria-label="Original .env file" id="import-env" hidden>
+              </div>
+              <p id="import-note" role="status"></p>
+              <label>{{ form.new_admin }} Create an additional administrator with a new username</label>
+              <p>Existing users and passwords are restored with the database.</p>
+            </div>
+            <div class="info-section" id="fresh-security">
               <label style="font-size: 20px;">Administrative User & Security Setup</label>
               <p>
                 Set up the administrative account and security configuration. Define the primary admin credentials 
@@ -179,6 +172,7 @@
             </div>
 
             <div class="form-group">
+              <div id="admin-fields">
               <!-- admin username -->
               <label for="{{ form.admin.id_for_label }}"><span class="required"></span>{{ form.admin.label }}</label>
               {{ form.admin }}
@@ -187,14 +181,14 @@
               <label for="{{ form.admin_password.id_for_label }}"><span class="required"></span>{{ form.admin_password.label }}</label>
               <div class="password-field">
                 {{ form.admin_password }} 
-                <span class="password-toggle-icon"><i class="fas fa-eye"> Show Password</i></span>
+                <span class="password-toggle-icon"><button type="button" class="visibility-toggle">Show Password</button></span>
               </div>
 
               <!-- admin password confirmation -->
               <label for="{{ form.confirm_admin_password.id_for_label }}"><span class="required"></span>{{ form.confirm_admin_password.label }}</label>
               <div class="password-field">
                 {{ form.confirm_admin_password }} 
-                <span class="password-toggle-icon"><i class="fas fa-eye"> Show Password</i></span>
+                <span class="password-toggle-icon"><button type="button" class="visibility-toggle">Show Password</button></span>
 
                 <!-- passwords validation -->
                 <p id="password-match-message"></p>
@@ -204,6 +198,8 @@
               <label for="{{ form.admin_email.id_for_label }}"><span class="required"></span>{{ form.admin_email.label }}</label>
               {{ form.admin_email }}
 
+              </div>
+              <button class="browse" id="reveal" type="button" aria-pressed="false">Show security values</button>
               <!-- Database Password generate button -->
               <label for="{{ form.surface_database_password.id_for_label }}"><span class="required"></span>{{ form.surface_database_password.label }}</label>
               <div>
@@ -228,155 +224,86 @@
             </div>
           </div>
 
-          <!-- Country Configurations -->
           <div id="tab2" class="tabcontent">
-            <!-- info header -->
-            <div class="info-section">
-              <label style="font-size: 20px;">Country Selection & Map Configuration</label>
-              <p>
-                Choose a country to load its default settings. The system will automatically fill in the topic hierarchy, 
-                timezone information, and location details. You may adjust only the latitude, longitude, and zoom level as required
-                by clicking on the map.
-              </p>
-            </div>
-
-            <!-- Country selecter -->
-            <div class="form-group">
-              <label for="{{ form.selected_country.id_for_label }}"><span class="required"></span>{{ form.selected_country.label }}</label>
-              {{ form.selected_country }}
-            </div>
-
-            <!-- country configuration main items -->
-            <div id="country_config">
-              <!-- topic heirarchy option -->
-              <label for="{{ form.wis2box_topic_hierarchy.id_for_label }}"><span class="required"></span>{{ form.wis2box_topic_hierarchy.label }}</label>
-              {{ form.wis2box_topic_hierarchy }}
-
-              <!-- Timezone name -->
-              <label for="{{ form.timezone_name.id_for_label }}"><span class="required"></span>{{ form.timezone_name.label }}</label>
-              {{ form.timezone_name }}
-
-              <!-- Timezone offset -->
-              <label for="{{ form.timezone_offset.id_for_label }}"><span class="required"></span>{{ form.timezone_offset.label }}</label>
-              {{ form.timezone_offset }}
-
-              <!-- Map Coords options -->
-              <div class="map-container" id="mapContainer">
-                <!-- overlay sits on top of the map -->
-                <div class="map-overlay" id="mapOverlay" aria-hidden="false" role="button" tabindex="0">
-                <div class="hint">Click to edit the map</div>
+            {{ default_brand|json_script:"default-brand" }}
+            {{ countries|json_script:"country-data" }}
+            <div class="geo">
+              <div class="geo-heading">
+                <div><h2>Country configuration</h2>
+                  <p>Choose a marker or use the list. Select a numbered group to zoom in.</p>
                 </div>
-
-
-                <!-- the map -->
-                <div id="initial-map"></div>
-
-
-                <!-- close button appears while editing so user can re-enable overlay -->
-                <button class="close-edit" id="closeEdit" aria-hidden="true" title="Close edit (re-enable overlay)">Close edit</button>
+                <div class="country-views" hidden>
+                  <button type="button" id="overview" aria-controls="country-map">Show all {{ countries|length }} locations</button>
+                  <button type="button" id="focus-country" aria-controls="country-map">Selected country</button>
+                </div>
               </div>
-              
-              <div class="form-group">
-                <!-- latitude option -->
-                <label for="{{ form.map_latitude.id_for_label }}"><span class="required"></span>{{ form.map_latitude.label }}</label>
-                {{ form.map_latitude }}
-
-                <!-- longitude option -->
-                <label for="{{ form.map_longitude.id_for_label }}"><span class="required"></span>{{ form.map_longitude.label }}</label>
-                {{ form.map_longitude }}
-
-                <!-- zoom option -->
-                <label for="{{ form.map_zoom.id_for_label }}"><span class="required"></span>{{ form.map_zoom.label }} (between 0 - 15)</label>
-                {{ form.map_zoom }}
-
-                <!-- spatial analysis initial lat -->
-                <label for="{{ form.spatial_analysis_initial_latitude.id_for_label }}"><span class="required"></span>{{ form.spatial_analysis_initial_latitude.label }}</label>
-                {{ form.spatial_analysis_initial_latitude }}
-
-                <!-- spatial analysis initial lng -->
-                <label for="{{ form.spatial_analysis_initial_longitude.id_for_label }}"><span class="required"></span>{{ form.spatial_analysis_initial_longitude.label }}</label>
-                {{ form.spatial_analysis_initial_longitude }}
-
-                <!-- spatial analysis final lat -->
-                <label for="{{ form.spatial_analysis_final_latitude.id_for_label }}"><span class="required"></span>{{ form.spatial_analysis_final_latitude.label }}</label>
-                {{ form.spatial_analysis_final_latitude }}
-
-                <!-- spatial analysis initial lng -->
-                <label for="{{ form.spatial_analysis_final_longitude.id_for_label }}"><span class="required"></span>{{ form.spatial_analysis_final_longitude.label }}</label>
-                {{ form.spatial_analysis_final_longitude }}
+              <div class="geo-layout">
+                <div class="geo-map">
+                  <div id="country-map" data-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-land="{% static 'surface_app/vendor/maps/world.geojson' %}" aria-label="Map of supported countries"></div>
+                  <div id="map-note" role="status"></div>
+                </div>
+                <aside>
+                  <label for="id_selected_country">{{ form.selected_country.label }}</label>
+                  {{ form.selected_country }}
+                  <div id="country-picker"></div>
+                  <div id="geo-empty">
+                      <p>Your selection sets the time zone, map centre, spatial boundaries and WIS2 topic.</p>
+                      <div id="geo-list">
+                      {% for code, item in countries.items %}
+                        <button type="button" data-country="{{ code }}"><span>{{ code }}</span> {{ item.name }}</button>
+                      {% endfor %}
+                      </div>
+                  </div>
+                  <div id="geo-selection" hidden>
+                    <img id="country-logo" alt="">
+                    <div id="geo-location" aria-live="polite"></div>
+                    <div class="geo-label">Time zone</div><div id="geo-zone"></div>
+                    <div class="geo-label">Map centre · Zoom</div><div id="geo-centre"></div>
+                    <div class="geo-actions">
+                      <button type="button" id="geo-edit">Edit centre &amp; zoom</button>
+                      <button type="button" id="geo-reset">Reset</button>
+                    </div>
+                  </div>
+                </aside>
               </div>
+              <details id="geo-settings" hidden>
+                <summary>Spatial boundaries and WIS2 settings</summary>
+                <div class="geo-grid">
+                  <div><label for="{{ form.timezone_name.id_for_label }}">{{ form.timezone_name.label }}</label>{{ form.timezone_name }}</div>
+                  <div><label for="{{ form.timezone_offset.id_for_label }}">{{ form.timezone_offset.label }}</label>{{ form.timezone_offset }}</div>
+                  <div><label for="{{ form.spatial_analysis_initial_latitude.id_for_label }}">{{ form.spatial_analysis_initial_latitude.label }}</label>{{ form.spatial_analysis_initial_latitude }}</div>
+                  <div><label for="{{ form.spatial_analysis_initial_longitude.id_for_label }}">{{ form.spatial_analysis_initial_longitude.label }}</label>{{ form.spatial_analysis_initial_longitude }}</div>
+                  <div><label for="{{ form.spatial_analysis_final_latitude.id_for_label }}">{{ form.spatial_analysis_final_latitude.label }}</label>{{ form.spatial_analysis_final_latitude }}</div>
+                  <div><label for="{{ form.spatial_analysis_final_longitude.id_for_label }}">{{ form.spatial_analysis_final_longitude.label }}</label>{{ form.spatial_analysis_final_longitude }}</div>
+                  <div><label for="{{ form.wis2box_topic_hierarchy.id_for_label }}">{{ form.wis2box_topic_hierarchy.label }}</label>{{ form.wis2box_topic_hierarchy }}</div>
+                </div>
+              </details>
+              <div hidden>{{ form.map_latitude }}{{ form.map_longitude }}{{ form.map_zoom }}</div>
             </div>
           </div>
 
-          <!-- LRGS Details -->
           <div id="tab3" class="tabcontent">
-            <div class="info-section">
-              <label style="font-size: 20px;">Setup LRGS capabilities</label>
-              <p>
-                LRGS (Local Readout Ground Station) is a system that enables the reception of messages from satellite stations, 
-                which is crucial for receiving and processing weather data. By configuring LRGS in SURFACE, you can ensure 
-                seamless communication with satellite stations.
-              </p>
-            
-              <p style="color: red;">
-                <strong>Note:</strong> This option can be modified after installation. 
-                <!-- You can apply for an LRGS account through the following organizations: -->
-              </p>
-              
-              <!-- <ul>
-                <li>
-                  <strong>NOAA NESDIS (U.S.):</strong> Visit 
-                  <a href="https://www.nesdis.noaa.gov" target="_blank">NOAA NESDIS User Services</a> to request access to LRGS 
-                  services for satellite data reception.
-                </li>
-                <li>
-                  <strong>USGS EROS Center:</strong> Visit 
-                  <a href="https://eros.usgs.gov" target="_blank">USGS EROS</a> to explore satellite data reception services 
-                  and request an LRGS account.
-                </li>
-                <li>
-                  <strong>International Users:</strong> Contact the World Meteorological Organization (WMO) for satellite data access. 
-                  Visit <a href="https://community.wmo.int/site/knowledge-hub/programmes-and-initiatives/wmo-space-programme-wsp" target="_blank">WMO Satellite User Resources</a> 
-                  for more information.
-                </li>
-              </ul> -->
-
-
-              <!-- The toggle button -->
-              <div class="toggle-btn-container">
-                <label style="font-size: 20px; margin-right: 10px;">Enter LRGS Credentials</label>
-                <label class="switch">
-                  <input type="checkbox" id="toggle-lrgs">
-                  <span class="slider"></span>
-                </label>
-              </div>
-            
+          <div id="checks-panel">
+            <div class="check-head">
+              <h2>System checks</h2>
+              <button type="button" id="check-again">Run checks again</button>
             </div>
-      
-            <div class="form-group" id="lrgs-details">
-        
-              <label for="{{ form.lrgs_user.id_for_label }}"><span class="required"></span>{{ form.lrgs_user.label }}</label>
-              {{ form.lrgs_user }}
-
-              <label for="{{ form.lrgs_password.id_for_label }}"><span class="required"></span>{{ form.lrgs_password.label }}</label>
-              <div class="password-field">
-                {{ form.lrgs_password }}
-                <span class="password-toggle-icon"><i class="fas fa-eye"> Show Password</i></span>
-              </div>
-            </div>
+            <p id="check-feedback" aria-live="polite">Checking this computer…</p>
+            <div id="check-results"></div>
+            <input type="hidden" name="approval">
           </div>
-
-          <!-- Summary -->
+          </div>
           <div id="tab4" class="tabcontent">
             <label style="font-size: 20px;">Configuration Summary</label>
             <p>
-              If satisfied with the SURFACE configuration settings, click the 'Save Configuration' 
+              If satisfied with the SURFACE configuration settings, click the installation 
               button to proceed.
 
               <span class="required"></span>These values make up the production variables for 
               this installation.
             </p>
 
+            <div id="mode-summary" class="restore-note"></div>
             <div class="summary-container">
               <!-- {% if install_type == 'remote'  %}
                 <div class="summary-item">
@@ -417,7 +344,7 @@
 
               <div class="summary-item">
                 <label for="{{ form.admin_password.id_for_label }}"><span class="required"></span>{{ form.admin_password.label }}</label>
-                <input type="text" id="summary7" class="summary-input" value="" disabled>
+                <input type="password" id="summary7" class="summary-input" value="" disabled>
               </div>
               
               <div class="summary-item">
@@ -467,7 +394,7 @@
 
               <div class="summary-item">
                 <label for="{{ form.surface_encryption_key.id_for_label }}"><span class="required"></span>{{ form.surface_encryption_key.label }}</label>
-                <input type="text" id="summary17" class="summary-input" value="" disabled>
+                <input type="password" id="summary17" class="summary-input" value="" disabled>
               </div>
 
               <div class="summary-item">
@@ -477,29 +404,33 @@
 
               <div class="summary-item">
                 <label for="{{ form.surface_database_password.id_for_label }}"><span class="required"></span>{{ form.surface_database_password.label }}</label>
-                <input type="text" id="summary20" class="summary-input" value="" disabled>
+                <input type="password" id="summary20" class="summary-input" value="" disabled>
               </div>
 
               <div class="summary-item">
                 <label for="{{ form.surface_secret_key.id_for_label }}"><span class="required"></span>{{ form.surface_secret_key.label }}</label>
-                <input type="text" id="summary21" class="summary-input" value="" disabled>
+                <input type="password" id="summary21" class="summary-input" value="" disabled>
               </div>
 
             </div>
 
-            <p style="font-weight: bold;">
-              Note: Submission is not allow until all required options are completed. Fields beginning with 
-              <span class="required"></span> 
-              are required and must be filled out!
-            </p>
-
+            <button type="button" id="review-checks" onclick="selectTab(3)">System checks</button>
+            <div id="replace-panel" hidden>
+              <strong>Replace the existing SURFACE installation?</strong>
+              <p id="replace-details"></p>
+              <p>Services will stop. The old directory will be moved into a private .surface-previous-… folder beside the new installation. Its data will stay on disk. This does not upgrade or merge the old database. Keep a verified external backup and .env before proceeding.</p>
+              <label><input type="checkbox" name="confirm_replace" value="yes"> I understand and approve this reinstall.</label>
+              <label for="replace-phrase">Type <b>REINSTALL SURFACE</b> to confirm</label>
+              <input id="replace-phrase" name="replace_phrase" autocomplete="off">
+            </div>
+            <p id="form-readiness" role="status"></p>
           </div>
 
+          </div>
           <!-- prev, next & submit -->
           <div id="next-continue-btn" class="btn-continue-class">
-            <button type="button" class="btn btn-primary btn-back" onclick="prevTab()">Back</button>
-            <button type="button" class="btn btn-primary btn-continue" onclick="nextTab()">Continue</button>
-            <button type="submit" id="submitBtn" class="btn btn-submit">Save Configuration</button>
+            <div id="wizard-buttons"></div>
+            <button type="submit" id="submitBtn" class="btn btn-submit">Install SURFACE</button>
           </div>
         </form>
 
@@ -510,6 +441,38 @@
         <i class="fas fa-chevron-up"></i>
       </button> -->
     </div>
+
+    <dialog id="picker" aria-labelledby="picker-title">
+      <div class="picker-top">
+        <h2 id="picker-title">Choose a backup</h2>
+        <div class="source-options">
+          <button type="button" id="local-source">This server</button>
+          <button type="button" id="ftp-source">FTP server</button>
+        </div>
+      </div>
+      <div id="roots">
+        <button type="button" data-folder="">Home</button>
+        <button type="button" data-folder="/mnt">/mnt</button>
+        <button type="button" data-folder="/media">/media</button>
+        <button type="button" data-folder="/srv">/srv</button>
+      </div>
+      <div class="folder-line">
+        <button type="button" id="up-folder" hidden>Up one folder</button>
+        <code id="folder-name"></code>
+      </div>
+      <label for="filter-backups">Find a folder or backup</label>
+      <input type="search" id="filter-backups" autocomplete="off" autofocus>
+      <div class="picker-list">
+        <p id="browser-note" role="status"></p>
+        <button id="configure-ftp" type="button" hidden>Enter FTP details</button>
+        <div id="backup-items"></div>
+      </div>
+      <div class="picker-end">
+        <span id="picked-file" aria-live="polite"></span>
+        <button type="button" id="close-picker">Cancel</button>
+        <button type="button" id="use-backup" disabled>Use backup</button>
+      </div>
+    </dialog>
 
     <!-- Release Version -->
     <div class="version-label">
@@ -535,15 +498,15 @@
     <!-- script information -->
     <script type="text/javascript">
       // Automatically populate surface_repo_path with users home directory only on local installs
-      {% if install_type != 'remote'  %}
-        document.querySelector('[name="surface_repo_path"]').value = "{{ user_home_dir }}";
+      {% if install_type != 'remote' and not form.surface_repo_path.value %}
+        document.querySelector('[name="surface_repo_path"]').value = "{{ user_home_dir|escapejs }}";
       {% endif %}
 
       // log alert that an alert if passwords do not match
       {% if form.non_field_errors %}
           console.log("{{ form.non_field_errors.as_text|escapejs }}");
 
-          alert("{{ form.non_field_errors.as_text|escapejs }}");
+
       {% endif %}
 
       // Async function to handle the loading and displaying of content
@@ -551,9 +514,6 @@
         var loaderContainer = document.getElementById('loader-container-id');
         var loader = document.getElementById('loader');
         var content = document.getElementById('content');
-
-        // Wait for an additional 1 seconds before displaying the content
-        await new Promise(resolve => setTimeout(resolve, 2000));
 
         // Remove 'hide' class from content to display it
         content.classList.remove('hide');
@@ -565,38 +525,6 @@
       // Wait for the DOM content to fully load
       document.addEventListener('DOMContentLoaded', handleLoading);
 
-      // hide the country config items
-      document.addEventListener("DOMContentLoaded", () => {
-
-          // Get the <select> element using Django’s generated ID
-          const select = document.getElementById("{{ form.selected_country.id_for_label }}");
-
-          // Get the country_config div
-          const infoDiv = document.getElementById("country_config");
-
-          // Safety check (prevents console errors if elements not found)
-          if (!select || !infoDiv) return;
-
-          // Hide info div initially (if placeholder is selected)
-          infoDiv.style.display = select.value === '###' ? 'none' : 'block';
-
-          // Listen for user selecting something
-          select.addEventListener("change", () => {
-              // If current value is the empty placeholder -> hide the div
-              if (select.value === '###') {
-                  infoDiv.style.display = 'none';
-                  reset_populate_details() // reset the country details
-              }
-              // If user selected a real country -> show the div
-              else {
-                
-                infoDiv.style.display = 'block'; // displaty country details
-                
-                retrieve_populate_details(select.value) // retrieve and populate country details (passed in the iso3 code)
-              }
-          });
-      });
-
       // redirect to the home page
       function goHome() {
         // Redirects the current window to Google's homepage
@@ -604,8 +532,13 @@
       }
     </script>
 
-    <!-- Including js file -->
-    <script src="{% static 'surface_app/js/script.js' %}"></script>
+    <script src="{% static 'surface_app/vendor/ui/vue.runtime.min.js' %}"></script>
+    <script src="{% static 'surface_app/vendor/ui/vuetify.min.js' %}"></script>
+    <script src="{% static 'surface_app/js/slate.js' %}?v=7"></script>
+    <script src="{% static 'surface_app/js/slate-checks.js' %}"></script>
+    <script src="{% static 'surface_app/js/slate-wizard.js' %}"></script>
+    <script src="{% static 'surface_app/js/atlantic-restore.js' %}?v=9.2"></script>
 
+    <script src="{% static 'surface_app/js/country-map.js' %}?v=7"></script>
   </body>
 </html>
