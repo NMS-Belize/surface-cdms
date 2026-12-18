@@ -1,862 +1,477 @@
-For current build commands, prerelease numbering and package testing, see [the release guide](releases.md). For country setup and code ownership, see [the installer guide](../../installer/DEVELOPERS.md).
+# SURFACE CDMS developer workflow
 
-# SURFACE CDMS Developer Workflow Guide
+Use this guide to change the installer or application, build the Python package and share a tested release. Run Bash commands from the **repository root** unless a step says otherwise. The examples use the 1.1 release cycle.
 
-This guide explains how developers should set up SURFACE CDMS locally, develop new features, test their changes, and submit pull requests.
+| I want to… | Start here |
+| --- | --- |
+| Adjust the wizard or add a country | [Develop locally](#2-develop-locally) |
+| Push my changes to GitHub for review | [Submit a pull request](#4-submit-a-pull-request) |
+| Build a new beta, RC or stable version | [Choose a version](#5-choose-a-version) |
+| Test the actual wheel | [Test the package](#7-test-the-package) |
+| Rehearse an upload | [TestPyPI](#9-rehearse-on-testpypi) |
+| Share a tagged release | [GitHub Releases](#10-publish-a-github-release) |
+| Make the package available through pip | [PyPI](#11-publish-to-pypi) |
 
-The goal of this document is to make development predictable and safe. SURFACE CDMS contains both the install/management tooling and the SURFACE application itself, so developers need to understand which part they are changing and which testing workflow is appropriate.
+## 1. Understand the repository
 
-## 1. Project overview
+| Path | Purpose |
+| --- | --- |
+| `surface/` | Deployed application, including the Django API, templates, decoders, workers, Docker Compose and nginx |
+| `installer/src/surface_cdms/` | Python CLI, local wizard, installation worker, preflight checks and deployment management |
+| `installer/src/surface_cdms/wx_config/` | Wizard templates, static files, country assets, Django apps and Ansible deployment playbooks |
+| `scripts/build_surface_artifact.sh` | Makes a compressed snapshot of the application and refreshes its checksum |
+| `scripts/build_installer_wheel.sh` | Runs the full installer release target |
+| `scripts/version.py` | Keeps the root `VERSION` and `installer/pyproject.toml` in sync |
+| `installer/Makefile`, `installer/scripts/` | Developer setup, smoke tests, build checks and Python packaging |
+| `installer/MANIFEST.in`, `installer/pyproject.toml` | Distribution contents, Python requirements, metadata and CLI entry point |
 
-SURFACE CDMS contains two major parts:
+The Python project is called `surface-cdms`. Its import package is `surface_cdms`, and its terminal command is `surface`. The wheel carries a snapshot of the application inside it. Installing the wheel gives you the CLI. Running `surface install` opens the separate deployment workflow.
 
-1. The SURFACE application source in the top-level `surface/` directory.
-2. The SURFACE CDMS installer and management CLI in the `installer/` directory.
+For more detail see the [installer code and country guide](../../installer/DEVELOPERS.md) and [release reference](releases.md).
 
-The installer package is published as:
+## 2. Develop locally
 
-```text
-surface-cdms
-```
+### Start or resume a branch
 
-It provides the command:
-
-```bash
-surface
-```
-
-For example:
-
-```bash
-surface install
-surface doctor
-surface info
-surface logs
-surface containers
-```
-
-## 2. Repository layout
-
-The repository is organized roughly like this:
-
-```text
-surface-cdms/
-├── surface/
-│   ├── api/
-│   ├── nginx/
-│   ├── docker-compose.yml
-│   └── pg_hba.custom.conf
-├── installer/
-│   ├── src/
-│   │   └── surface_cdms/
-│   │       ├── artifacts/
-│   │       ├── wx_config/
-│   │       ├── wx_playbook/
-│   │       ├── cli.py
-│   │       ├── doctor.py
-│   │       ├── info.py
-│   │       ├── install.py
-│   │       ├── manage.py
-│   │       └── version.py
-│   ├── pyproject.toml
-│   ├── MANIFEST.in
-│   └── README.md
-├── scripts/
-│   ├── build_surface_artifact.sh
-│   └── build_installer_wheel.sh
-├── docs/
-│   ├── development/
-│   └── testing/
-├── AUTHORS.md
-├── CHANGELOG.md
-├── CONTRIBUTING.md
-├── LICENSE
-├── README.md
-└── VERSION
-```
-
-## 3. What each major directory is for
-
-### `surface/`
-
-This is the actual SURFACE application.
-
-Most application development happens here.
-
-Examples of work in `surface/` include:
-
-- Django model changes
-- Django views
-- templates and frontend pages
-- station metadata features
-- decoders
-- data ingestion
-- quality control
-- Celery tasks
-- exports
-- backup and restore logic
-- Docker Compose changes for the application
-
-Important paths include:
-
-```text
-surface/api/
-surface/api/wx/
-surface/api/wx/decoders/
-surface/api/wx/tasks.py
-surface/api/wx/views.py
-surface/api/wx/models.py
-surface/api/templates/
-surface/docker-compose.yml
-surface/nginx/
-```
-
-### `installer/`
-
-This contains the Python package that gets installed through `pipx`.
-
-Examples of work in `installer/` include:
-
-- `surface install`
-- `surface info`
-- `surface doctor`
-- `surface logs`
-- `surface containers`
-- `surface up`
-- `surface down`
-- `surface restart`
-- `surface uninstall`
-- packaged Ansible playbooks
-- installer GUI/configuration app
-- package metadata
-- PyPI/TestPyPI packaging
-
-Important paths include:
-
-```text
-installer/src/surface_cdms/cli.py
-installer/src/surface_cdms/install.py
-installer/src/surface_cdms/info.py
-installer/src/surface_cdms/doctor.py
-installer/src/surface_cdms/manage.py
-installer/src/surface_cdms/version.py
-installer/src/surface_cdms/wx_config/
-installer/src/surface_cdms/wx_playbook/
-installer/pyproject.toml
-installer/MANIFEST.in
-```
-
-### `scripts/`
-
-This contains build helper scripts.
-
-Important scripts:
-
-```text
-scripts/build_surface_artifact.sh
-scripts/build_installer_wheel.sh
-```
-
-The most important script for release-style testing is:
-
-```bash
-./scripts/build_installer_wheel.sh
-```
-
-This script:
-
-1. Checks the development tools and matching versions.
-2. Rebuilds the SURFACE app artifact from `surface/`.
-3. Runs smoke tests and builds and verifies the wheel and source distribution.
-
-## 4. Clone the repository
-
-Developers should begin by cloning the repository:
+For a new checkout, use Git to preserve executable permissions.
 
 ```bash
 git clone https://github.com/NMS-Belize/surface-cdms.git
 cd surface-cdms
+git switch main
+git pull --ff-only origin main
+git switch -c feature/installer-polish
 ```
 
-Always start new work from an updated `main` branch:
+If you are already on `feature/installer-redesign-update`, stay there and check `git status -sb`. Use focused branch names such as `fix/backup-picker`, `docs/release-guide` or `test/country-assets`.
+
+### Set up the editable installer
+
+Use Python 3.10 or newer, venv, Git, GNU Make and Bash. The supported deployment targets are Ubuntu 22.04 and 24.04 LTS on AMD64. On a new machine install missing prerequisites first.
 
 ```bash
-git checkout main
-git pull origin main
+sudo apt update
+sudo apt install git make python3 python3-venv
 ```
 
-## 5. Create a feature branch
-
-Developers should not work directly on `main`.
-
-Create a branch for each change:
+Create the development environment once. In later terminals, activate the existing environment.
 
 ```bash
-git checkout -b feature/short-description
-```
-
-Examples:
-
-```bash
-git checkout -b feature/add-new-decoder
-git checkout -b fix/station-delete-redirect
-git checkout -b docs/update-install-guide
-git checkout -b refactor/backup-task-cleanup
-```
-
-Recommended branch prefixes:
-
-```text
-feature/   new functionality
-fix/       bug fixes
-docs/      documentation updates
-refactor/  internal cleanup without changing behavior
-test/      tests or validation updates
-release/   release preparation work
-```
-
-Good branch names are short but clear.
-
-Good examples:
-
-```text
-feature/add-davis-decoder
-fix/delete-cancel-redirect
-docs/add-developer-workflow
-```
-
-Avoid vague branch names:
-
-```text
-changes
-updates
-work
-stuff
-```
-
-## 6. Installer/CLI development setup
-
-Use this workflow when changing code inside:
-
-```text
-installer/src/surface_cdms/
-```
-
-From the repository root:
-
-```bash
-cd installer
-python3 -m venv .venv
-source .venv/bin/activate
-make dev
-make artifact
-```
-
-Then check that the CLI works:
-
-```bash
+python3 -m venv installer/.venv
+source installer/.venv/bin/activate
+make -C installer dev
+python -m pip check
+python scripts/version.py
+make -C installer artifact
 surface --version
 surface info
 surface doctor
+surface verify-package
 ```
 
-### What editable install means
+`make -C installer dev` runs Make inside the installer directory. It installs `requirements_dev.txt`, including the editable package and build tools. An editable install reads Python code from the checkout. Restart long-running processes to pick up changes. Rerun the dev target when package metadata or dependencies change.
 
-This command:
+### Choose the shortest useful test
+
+| Change | Local workflow |
+| --- | --- |
+| CLI command or validation | Edit the relevant module, rerun the command and test invalid input |
+| Wizard CSS, Vue, templates or translations | Restart the idle wizard to refresh collected assets. Check English, Spanish and French, then hard-refresh the browser |
+| Countries and logos | Follow the country checklist below and run the country smoke test |
+| Application code under `surface/` | Test in a development Docker deployment, then rebuild the embedded archive |
+| Anything shared with testers | Run the full build in section 6 and test the resulting wheel |
+
+Check wizard ownership before restarting. Restarting discards unsubmitted settings. Leave an active installation running.
 
 ```bash
-python -m pip install -e .
+surface stop-wizard --check
 ```
 
-installs the `surface-cdms` package in editable mode.
+Use `surface install` when the wizard is stopped. Use `surface install --restart-wizard` only to replace your own idle wizard.
 
-That means changes inside:
+### Add a country or replace branding
 
-```text
-installer/src/surface_cdms/
-```
+Work under `installer/src/surface_cdms/wx_config/static/surface_app/`. Use the same three-letter country code throughout.
 
-are reflected immediately when you run the `surface` command from that virtual environment.
+1. Update `spatial_analysis/countries.json` and `spatial_analysis/spatial_analysis_coords.json`. Check the map bounds, centre, zoom and time zone.
+2. Add the basemap and shape image under `spatial_analysis/ISO3_spatial_analysis/` and the matching data under `fixtures/ISO3_fixtures/`. Replace `ISO3` with the country code.
+3. Supply `logo.png`, `sidebar.png`, `icon.png`, `flag.png`, `agency.png` and `organization.png` in `branding/ISO3/`. Keep the two permanent footer logos unchanged.
+4. Run `(cd installer && python tests/country_smoke.py)`. Preview the map, defaults, logos and browser tab icon. Check that Git includes the new GeoJSON files and PNGs.
+5. Confirm a fresh installation copies the selected files directly into `surface/api/static/images/branding/` without an extra country folder. Existing default images should remain intact.
 
-For example, if you edit:
+### Work on the main application
 
-```text
-installer/src/surface_cdms/cli.py
-```
+An editable installer does not update a running Docker deployment. For rapid iteration, use a separate development Compose project with explicit bind mounts for the source you are editing. Inspect the effective mounts with `docker compose config` in that project. Keep its output private because it may include credentials. Restart the relevant API or worker process as needed. Changes to image dependencies may require rebuilding the image.
 
-then rerun:
+**Keep the deployment destination outside the checkout.** The installer manages that destination and can move an existing deployment during replacement. Selecting a source directory in the wizard is unsafe as a shortcut for configuring bind mounts.
+
+After changing `surface/`, run `make -C installer artifact` to refresh the snapshot for editable tests. A wheel you built earlier still contains its original snapshot.
+
+## 3. Test the affected workflows
 
 ```bash
-surface --help
+make -C installer test
 ```
 
-your CLI changes should be visible.
+The smoke tests simulate failures, timeouts, cancellations and uninstall. Check the final exit status. A simulated failure reported as expected is a passing case. Use an isolated test deployment for real lifecycle checks.
 
-If you edit:
+| Area | What to verify |
+| --- | --- |
+| Models and migrations | Review and commit required Django migrations. Test both an empty database and an older supported backup. Check existing records after the migration |
+| Backup restore | Check local and FTP selection, imported settings, encrypted data and administrator login. Confirm compatible migrations run and initial and country fixtures are skipped. Review new reference data manually |
+| Station metadata and permissions | Create, edit, cancel and test protected operations with different user roles |
+| Decoders, QC and summaries | Ingest representative readings, verify flags and inspect hourly and daily totals |
+| Exports, backups and WIS2Box | Open generated files, test recovery and check publish and cleanup tasks |
+| Installer lifecycle | Check progress after reopening the browser, cancellation, retry, previous installations and explicit cleanup |
 
-```text
-installer/src/surface_cdms/doctor.py
-```
-
-then rerun:
+The wizard has its own SQLite history and background process. The main application uses PostgreSQL and Celery. For task changes, verify the correct queue, registration, results, error handling and worker logs. Replace the service name with the relevant worker from the deployed Compose file.
 
 ```bash
-surface doctor
-```
-
-your doctor command changes should be visible.
-
-### What editable install does not do
-
-Editable install does not make changes inside:
-
-```text
-surface/
-```
-
-appear inside an installed SURFACE deployment.
-
-That is because `surface install` installs SURFACE from a packaged artifact. It does not run directly from your repository's `surface/` folder.
-
-So:
-
-```text
-installer/src/surface_cdms/ changes = reflected by editable install
-surface/ changes = not reflected by editable install
-```
-
-This distinction is very important.
-
-
-
-## 7. SURFACE app development workflows
-
-There are two main workflows for developing and testing the SURFACE application.
-
-### Option A: Packaged artifact workflow
-
-This is the release-style workflow.
-
-Use this workflow when you want to test the same installation process that end users will experience.
-
-From the repository root:
-
-```bash
-./scripts/build_installer_wheel.sh
-pipx uninstall surface-cdms
-pipx install installer/dist/*.whl
-surface uninstall --keep-images
-surface install
-```
-
-This workflow is slower because both the installer and SURFACE application are used as packaged artifacts, but it validates the real release process.
-
-It tests:
-
-- the installer wheel
-- the packaged SURFACE application artifact
-- artifact extraction
-- generated environment and configuration files
-- Ansible playbook execution
-- Docker Compose startup
-- installation metadata
-- the end-user installation flow
-
-Use this workflow before releases or when testing installer, packaging, or installation-related behavior.
-
-### Option B: Local Docker bind mount workflow
-
-This is the recommended workflow for day-to-day SURFACE application development.
-
-It allows the running SURFACE containers to use the `surface/` directory directly from your local repository instead of relying on the packaged SURFACE application artifact.
-
-1. Clone the repository and set up the `surface-cdms` package in editable mode by following **Section 6: Installer/CLI development setup**.
-
-2. Run:
-
-```bash
-surface install
-```
-
-During installation, set the SURFACE install path to the repository's local:
-
-```text
-surface/
-```
-
-directory.
-
-3. Complete the installation normally.
-
-4. The running Docker containers will now use the SURFACE application files from your local repository through bind mounts.
-
-Changes made inside:
-
-```text
-surface/
-```
-
-will therefore be available to the running development environment without rebuilding and reinstalling the packaged SURFACE artifact.
-
-Depending on the type of change, a container or service restart may still be required.
-
-### Which workflow should I use?
-
-For normal SURFACE application development:
-
-```text
-Local Docker bind mount workflow
-```
-
-For release testing, packaging changes, or installer-related testing:
-
-```text
-Packaged artifact workflow
-```
-
-The key distinction is:
-
-```text
-Packaged artifact workflow = test what users will install
-Local bind mount workflow   = develop directly from repository source
-```
-
-## 8. Making SURFACE application changes
-
-Most SURFACE app changes happen inside:
-
-```text
-surface/
-```
-
-Examples:
-
-```text
-surface/api/wx/views.py
-surface/api/wx/tasks.py
-surface/api/wx/models.py
-surface/api/wx/decoders/
-surface/api/templates/
-surface/api/static/
-```
-
-If you are using the bind mount workflow, changes may be visible in the running containers depending on the Docker Compose setup.
-
-If you are using the packaged artifact workflow, changes will not appear until you rebuild the artifact:
-
-```bash
-./scripts/build_surface_artifact.sh
-```
-
-or run the full build:
-
-```bash
-./scripts/build_installer_wheel.sh
-```
-
-Then reinstall/redeploy through the installer flow.
-
-## 9. Making installer or CLI changes
-
-Installer and CLI changes happen inside:
-
-```text
-installer/src/surface_cdms/
-```
-
-Examples:
-
-```text
-installer/src/surface_cdms/cli.py
-installer/src/surface_cdms/install.py
-installer/src/surface_cdms/info.py
-installer/src/surface_cdms/doctor.py
-installer/src/surface_cdms/manage.py
-installer/src/surface_cdms/version.py
-```
-
-For quick testing during development:
-
-```bash
-cd installer
-source .venv/bin/activate
-python -m pip install -e .
-surface --version
-surface info
-surface doctor
-```
-
-For full package testing:
-
-```bash
-cd ..
-./scripts/build_installer_wheel.sh
-pipx uninstall surface-cdms
-pipx install installer/dist/*.whl
-surface --version
-surface info
-surface doctor
-```
-
-## 10. Database migrations
-
-If a developer changes Django models inside the SURFACE app, they may need to create migrations.
-
-Model changes usually happen in:
-
-```text
-surface/api/wx/models.py
-```
-
-Developers should create and review migrations carefully.
-
-A migration should be committed if it is needed for the application to run correctly.
-
-Do not ignore required migrations.
-
-Before opening a pull request involving model changes, confirm:
-
-- migrations were created if needed
-- migrations apply successfully
-- the app starts after migration
-- existing data is not unintentionally damaged
-
-## 11. Celery and background tasks
-
-SURFACE uses Celery workers for background processing.
-
-If changing task logic, check the relevant worker logs.
-
-Examples:
-
-```bash
-surface logs celery_worker_default --tail 100
-surface logs celery_worker_ingest --tail 100
-surface logs celery_worker_summary --tail 100
-surface logs celery_worker_maintenance --tail 100
-surface logs celery_worker_export --tail 100
-```
-
-When testing task changes, confirm:
-
-- the task is registered
-- the task runs on the expected queue
-- the task does not crash the worker
-- errors are logged clearly
-- task status is updated correctly, if applicable
-
-## 12. Testing changes
-
-Before opening a pull request, developers should test the workflow affected by their change.
-
-At minimum:
-
-```bash
-surface --version
-surface info
-surface doctor
-```
-
-For installer changes:
-
-```bash
-surface install
 surface containers
-surface logs --tail 50
-surface restart
-surface down
-surface up
+surface logs celery_worker_ingest --tail 100
 ```
 
-For uninstall changes:
+Use the [installation lifecycle checklist](../testing/install-lifecycle-smoke-test.md) and [application validation checklist](../testing/surface-application-validation-test.md). Reserve restart, down, uninstall and cleanup tests for disposable deployments. Uninstall can remove the installation directory and Docker volumes even when images are retained.
+
+## 4. Submit a pull request
+
+Write small, focused changes. Use meaningful names and explain non-obvious decisions in comments. Review the diff before staging. Stage new files by their exact paths after checking their contents.
 
 ```bash
-surface uninstall --keep-images
+git status --short
+git diff --stat
+git diff --summary -- surface/
+git add -p -- installer/
+git diff --cached --check
+git diff --cached
 ```
 
-For SURFACE application changes, test the relevant workflow.
-
-Examples:
-
-| Change area | Suggested testing |
-|---|---|
-| Station metadata | Create, edit, delete, cancel, protected delete |
-| Decoders | Upload and ingest sample files |
-| QC | Confirm flags are applied correctly |
-| Summaries | Confirm hourly/daily summaries generate |
-| Exports | Test CSV and XLSX export |
-| Backups | Test manual backup and restore |
-| WIS2Box | Test config save, publish task, cleanup task |
-| Celery tasks | Check worker logs and task results |
-| Permissions | Test pages with expected roles/users |
-
-## 13. Validation checklists
-
-Formal validation documents are stored in:
-
-```text
-docs/testing/
-```
-
-Important checklists:
-
-```text
-docs/testing/clean-machine-lifecycle-test.md
-docs/testing/surface-application-validation-test.md
-```
-
-Use the clean-machine lifecycle test when validating:
-
-- install
-- info
-- doctor
-- containers
-- logs
-- restart
-- down/up
-- uninstall
-- reinstall
-
-Use the SURFACE application validation test when validating:
-
-- authentication
-- database setup
-- core UI
-- ingestion
-- summaries
-- exports
-- Celery
-- backups
-- restore
-- WIS2Box
-- operational behavior
-
-## 14. Code style expectations
-
-Developers should aim for:
-
-- clear code
-- readable names
-- small focused commits
-- simple logic where possible
-- comments when behavior is not obvious
-- safe error handling
-- no hard-coded secrets
-- no machine-specific paths unless required and documented
-
-Before committing:
+The example stages selected edits to tracked installer files. Use `git add -- path/to/new-file` for each reviewed new file, substituting its actual path. Keep credentials, environment files, database dumps, local histories, virtual environments and generated distributions out of the commit.
 
 ```bash
-git status
+git commit -m "Refine installer layout and country selection"
+git fetch origin
+git merge origin/main
 ```
 
-Check that you are not committing:
-
-- generated files
-- runtime files
-- local databases
-- Docker volumes
-- passwords
-- environment files containing secrets
-- local editor files
-
-## 15. Commit guidelines
-
-Use clear commit messages.
-
-Good examples:
+Resolve conflicts, run the relevant checks again and confirm the current branch before pushing.
 
 ```bash
-git commit -m "Fix station delete redirect"
-git commit -m "Add Davis decoder validation"
-git commit -m "Update install documentation"
-git commit -m "Improve backup error handling"
+git branch --show-current
+git push -u origin HEAD
 ```
 
-Avoid vague messages:
+Open a pull request into `main`. Later commits on the same branch can use `git push`. This updates the branch on GitHub. Tags and downloadable releases are separate steps.
 
-```text
-fix stuff
-updates
-changes
-work
-```
-
-A commit should usually do one focused thing.
-
-## 16. Pull request process
-
-Before opening a pull request:
-
-1. Update your local `main`.
-
-```bash
-git checkout main
-git pull origin main
-```
-
-2. Return to your branch.
-
-```bash
-git checkout your-branch-name
-```
-
-3. Merge or rebase from `main`.
-
-```bash
-git merge main
-```
-
-4. Resolve conflicts if there are any.
-
-5. Run relevant tests.
-
-6. Build the installer wheel if your change affects packaging or the SURFACE app artifact.
-
-```bash
-./scripts/build_installer_wheel.sh
-```
-
-7. Check the package if relevant.
-
-```bash
-cd installer
-python -m twine check --strict dist/*.whl dist/*.tar.gz
-```
-
-8. Push your branch.
-
-```bash
-git push origin your-branch-name
-```
-
-9. Open a pull request into `main`.
-
-## 17. Pull request description template
-
-Each pull request should include:
+### Pull request template
 
 ```md
 ## Summary
+Describe the problem and the change.
 
-Describe what this pull request changes.
+## Scope
+- [ ] Installer or packaging
+- [ ] Application or migrations
+- [ ] Countries or branding
+- [ ] Documentation or tests
 
-## Type of change
+## Verification
+List commands, tested Ubuntu versions, relevant user roles and outcomes.
+Attach screenshots or redacted logs when useful.
 
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Documentation update
-- [ ] Refactor
-- [ ] Test/validation update
-- [ ] Installer/packaging change
-
-## What was changed?
-
--
--
--
-
-## How was it tested?
-
-- [ ] `surface --version`
-- [ ] `surface info`
-- [ ] `surface doctor`
-- [ ] `surface install`
-- [ ] Relevant UI workflow tested
-- [ ] Relevant Celery task tested
-- [ ] Relevant decoder/ingestion workflow tested
-- [ ] Installer wheel built
-- [ ] `twine check --strict dist/*.whl dist/*.tar.gz` passed
-
-## Screenshots or logs
-
-Add screenshots or logs if useful.
-
-## Notes for reviewers
-
-Mention anything reviewers should pay special attention to.
+## Review notes
+Describe migration risks, new dependencies and anything still untested.
 ```
 
-## 18. Review expectations
+Reviewers should check correctness, edge cases, readability, security, documentation and packaging impact. Resolve required changes and confirm the checks pass before merging. Delete the feature branch after merging if it is no longer needed.
 
-Reviewers should check:
+## 5. Choose a version
 
-- Does the change solve the stated problem?
-- Is the code readable?
-- Are edge cases handled?
-- Are errors handled clearly?
-- Are secrets or generated files accidentally included?
-- Was the relevant workflow tested?
-- Does the change affect installation, packaging, or releases?
-- Does documentation need to be updated?
+Use one number for the application snapshot and installer. GitHub tags take a leading `v`. Python uses [PEP 440](https://packaging.python.org/en/latest/specifications/version-specifiers/) to order prereleases before the corresponding stable release.
 
-Review comments should be clear and actionable.
+| Stage | Root VERSION | GitHub tag | Python version |
+| --- | --- | --- | --- |
+| Initial beta | 1.1.0-beta.1 | v1.1.0-beta.1 | 1.1.0b1 |
+| Countries and application updates | 1.1.0-beta.2 | v1.1.0-beta.2 | 1.1.0b2 |
+| Feature-complete candidate | 1.1.0-rc.1 | v1.1.0-rc.1 | 1.1.0rc1 |
+| Corrected candidate | 1.1.0-rc.2 | v1.1.0-rc.2 | 1.1.0rc2 |
+| Stable | 1.1.0 | v1.1.0 | 1.1.0 |
+| Maintenance fix | 1.1.1 | v1.1.1 | 1.1.1 |
 
-## 19. Merging
+Use a new beta while adding features. Move to an RC once the scope is settled. If a shared build changes, issue a new number. For future releases, a compatible feature could become 1.2.0 and a breaking interface change could become 2.0.0.
 
-Only merge when:
+### Prepare beta 2
 
-- the pull request has been reviewed
-- required changes have been addressed
-- relevant tests/checks have passed
-- the branch is up to date enough with `main`
-- the change is safe to include in the next release
-
-After merging, delete the feature branch if it is no longer needed.
-
-## 20. Release-related changes
-
-If a change affects the packaged SURFACE application, run:
+Start from the reviewed changes. On a release branch, update both version declarations in one operation.
 
 ```bash
-./scripts/build_installer_wheel.sh
+git switch main
+git pull --ff-only origin main
+git switch -c release/1.1.0-beta.2
+source installer/.venv/bin/activate
+python scripts/version.py --set 1.1.0-beta.2
+python scripts/version.py
+make -C installer dev
+git diff -- VERSION installer/pyproject.toml
 ```
 
-This ensures the app artifact inside the installer wheel is updated.
+The helper prints `Repository 1.1.0-beta.2 | Python 1.1.0b2 | Git tag v1.1.0-beta.2`. It edits the version files only. Update `CHANGELOG.md` manually with features, supported countries, migration notes and known limitations. Review the README and public configuration defaults.
 
-Use the root version helper as described in [releases.md](releases.md). Review these files before tagging a release.
-
-```text
-VERSION
-installer/pyproject.toml
-CHANGELOG.md
-README.md if needed
+```bash
+git add -- VERSION installer/pyproject.toml CHANGELOG.md
+git diff --cached
+git commit -m "Prepare SURFACE CDMS 1.1.0-beta.2"
+git push -u origin HEAD
 ```
 
-Git tags should include the leading `v`:
+Use section 4 for review. For a release from merged code, switch back to `main` and pull with `--ff-only` after the merge. For a team beta from a reviewed branch, use that branch's agreed commit. Check that the checkout contains the intended application updates before building.
 
-```text
-v1.0.0
+## 6. Build the release
+
+Use a clean checkout of the exact commit you intend to tag. Check for untracked files too. The archive builder reads the filesystem, so local files can enter a build even if Git ignores them. Review any workflows in `.github/workflows/` for automatic publishing before pushing a tag or publishing a release.
+
+```bash
+git status --short
+git log -1 --oneline
+source installer/.venv/bin/activate
+make -C installer dev
+python scripts/version.py
+RELEASE_COMMIT=$(git rev-parse HEAD)
+bash scripts/build_installer_wheel.sh
 ```
 
-Python package versions should not include the leading `v`:
+Stop if any command fails. The last command delegates to `make -C installer release`. Run either one. It checks the tools, rebuilds the application archive and checksum, runs smoke tests, builds both Python distributions in temporary staging, compares their contents and runs strict Twine metadata checks.
 
-```text
-1.0.0
+| Command from the root | When to use it |
+| --- | --- |
+| `make -C installer check-build` | Diagnose missing build dependencies |
+| `make -C installer artifact` | Refresh the application archive for local development |
+| `make -C installer package` | Test and package the existing archive when only the installer changed |
+| `make -C installer release` | Rebuild everything for a shared version |
+
+The package target cannot detect application edits made since the last archive. Use the full release target for the final build. Neither command publishes anything.
+
+### Identify the files
+
+| Beta 2 output | Use |
+| --- | --- |
+| `dist/surface-app-v1.1.0-beta.2.tar.gz` | Application snapshot also copied into the installer's artifacts directory |
+| `installer/dist/surface_cdms-1.1.0b2-py3-none-any.whl` | Installable Python wheel with the embedded application |
+| `installer/dist/surface_cdms-1.1.0b2.tar.gz` | Python source distribution, also called the sdist |
+| `installer/dist/SHA256SUMS` | Checksums for the wheel and sdist |
+
+### Select and verify the exact build
+
+Keep the following variables in the same Bash terminal through publication. On a new terminal, restore the recorded commit and paths for the tested release. Run from the repository root. These commands derive both version spellings from the checkout.
+
+```bash
+TAG="v$(cat VERSION)"
+PYVER=$(sed -n 's/^version = "\(.*\)"$/\1/p' installer/pyproject.toml)
+DIST="$PWD/installer/dist"
+WHEEL="$DIST/surface_cdms-$PYVER-py3-none-any.whl"
+SDIST="$DIST/surface_cdms-$PYVER.tar.gz"
+printf '%s\n' "$RELEASE_COMMIT" "$TAG" "$PYVER" "$WHEEL" "$SDIST"
+(cd "$DIST" && sha256sum -c SHA256SUMS)
+python -m twine check --strict "$WHEEL" "$SDIST"
+surface verify-package
 ```
 
-## 21. Security and secrets
+Confirm both checksum lines show **OK** for the chosen version. Record the full commit hash and keep the two files and their manifest together outside the checkout before building again. The next build replaces the manifest and older distributions can remain in the directory. Avoid wildcard uploads such as `dist/*`.
 
-Never commit:
+## 7. Test the package
 
-- passwords
-- tokens
-- `.env` files containing secrets
-- `production.env`
-- database dumps with sensitive data
-- local database files
-- Docker volumes or runtime data
-- generated password files
+An editable install can hide missing templates or assets. Test the built wheel in a fresh virtual environment outside the repository. The subshell below leaves your developer environment active when it finishes.
 
-If a secret is accidentally committed, notify the project maintainer immediately so it can be rotated and removed properly.
+```bash
+TEST_DIR=$(mktemp -d)
+(
+  set -e
+  python3 -m venv "$TEST_DIR/venv"
+  source "$TEST_DIR/venv/bin/activate"
+  cd "$TEST_DIR"
+  python -m pip install "$WHEEL"
+  python -m pip check
+  command -v surface
+  surface --version
+  surface verify-package
+  surface info
+)
+```
 
-## 22. Summary
+The command path should point inside the test environment. Check the reported version against section 5. A virtual environment isolates Python packages only. It shares the host's Docker services, filesystem and user-level SURFACE history.
 
-A good contribution should be:
+### Test a real deployment
 
-- focused
-- tested
-- documented when needed
-- safe to review
-- safe to merge
-- free of secrets and generated runtime files
+On a disposable Ubuntu test host, copy the wheel, sdist and manifest into an empty directory. Run the following there, substituting the actual wheel filename.
+
+```bash
+sha256sum -c SHA256SUMS
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install ./surface_cdms-1.1.0b2-py3-none-any.whl
+surface verify-package
+surface doctor --preflight --parent "$HOME" --port 8080
+surface install
+```
+
+Review the destination and any replacement warnings before approving. Test fresh installation and restoration separately. Check login, country assets, worker status and migration results. Record what was tested on Ubuntu 22.04 and 24.04. A successful Python build alone cannot establish that Docker deployment works.
+
+## 8. Upgrade an existing tester's CLI
+
+In the environment containing beta 1, install the new file after any running installation completes. Close the idle wizard before changing versions.
+
+```bash
+python -m pip install --upgrade ./surface_cdms-1.1.0b2-py3-none-any.whl
+python -m pip check
+surface --version
+surface verify-package
+```
+
+For an existing pipx installation, use `pipx upgrade surface-cdms` for a published stable upgrade. Check `command -v surface` if multiple installations exist.
+
+The Python upgrade changes the CLI and the embedded application available for the next deployment. The running application and PostgreSQL data remain in place. Plan a separate deployment with verified backups and the matching settings file. Routine package testing never requires `surface uninstall`.
+
+## 9. Rehearse on TestPyPI
+
+TestPyPI is a separate public package index. It has separate accounts, permissions and tokens. The project name may already belong to someone else there. Confirm ownership before uploading. Keep a build local if its contents are private.
+
+### Set up publishing access
+
+1. Sign in to [TestPyPI](https://test.pypi.org/account/login/) and [PyPI](https://pypi.org/account/login/) separately. Verify email, configure two-factor authentication and confirm maintainer access to the relevant project on each service.
+2. Create a token under [TestPyPI account settings](https://test.pypi.org/manage/account/token/). Scope it to `surface-cdms` where possible. A first upload to a new project may require an account-wide token. Replace that token with a project-scoped one after creation and revoke the broad token.
+3. Store tokens in a password manager. Use the literal username `__token__` and paste the entire matching token, including `pypi-`, at Twine's password prompt. Never put a token in a command, Git commit, screenshot or release note.
+4. Check the actual wheel, sdist and embedded archive for credentials, private dumps and local configuration. Review `production.env.template` too. A successful metadata check cannot detect every secret.
+
+### Upload the tested pair
+
+Use the development terminal from section 6. Check that no stale Twine credentials are configured for another account. The explicit URL selects the test service.
+
+```bash
+(cd "$DIST" && sha256sum -c SHA256SUMS) &&
+python -m twine upload --repository-url https://test.pypi.org/legacy/ \
+  --username __token__ "$WHEEL" "$SDIST"
+```
+
+Open [the TestPyPI project](https://test.pypi.org/project/surface-cdms/) and check the version, description, filenames and SHA-256 values. Only the two Python distributions go to Twine.
+
+### Verify the download
+
+TestPyPI may lack runtime dependencies. Download only the exact wheel from TestPyPI, compare it byte for byte with the tested file, then install that local download with dependencies from PyPI.
+
+```bash
+(
+  set -e
+  CHECK_DIR=$(mktemp -d)
+  python3 -m venv "$CHECK_DIR/venv"
+  source "$CHECK_DIR/venv/bin/activate"
+  cd "$CHECK_DIR"
+  python -m pip download --no-cache-dir --no-deps --only-binary=:all: \
+    --index-url https://test.pypi.org/simple/ "surface-cdms==$PYVER"
+  DOWNLOADED="$CHECK_DIR/$(basename "$WHEEL")"
+  cmp "$WHEEL" "$DOWNLOADED"
+  python -m pip install --index-url https://pypi.org/simple/ "$DOWNLOADED"
+  python -m pip check
+  surface --version
+  surface verify-package
+)
+```
+
+A successful `cmp` is silent. If verification fails, stop and investigate before sharing. TestPyPI does not automatically transfer files to PyPI.
+
+## 10. Publish a GitHub release
+
+A branch push shares commits. A tag identifies a specific commit. A GitHub release adds notes and downloadable files to a tag. Check for an existing tag locally and on GitHub before creating one.
+
+```bash
+git fetch origin --tags
+git remote -v
+git status --short
+git show -s --oneline "$RELEASE_COMMIT"
+git tag --list "$TAG"
+git ls-remote --tags origin "refs/tags/$TAG"
+```
+
+Confirm the remote is the intended repository, the tested commit has been pushed and both tag queries are empty. If a tag already exists, verify where it points. Reuse it only for the same intended release. Never force-move a published tag.
+
+```bash
+git tag -a "$TAG" "$RELEASE_COMMIT" -m "SURFACE CDMS $TAG"
+git push origin "refs/tags/$TAG"
+git rev-parse "$TAG^{commit}"
+```
+
+The printed hash should equal the one recorded in section 6. Pushing only the named tag avoids publishing unrelated local tags.
+
+1. Open [SURFACE CDMS releases](https://github.com/NMS-Belize/surface-cdms/releases) and choose **Draft a new release**.
+2. Select the existing tag, for example `v1.1.0-beta.2`. Give it a clear title such as **SURFACE CDMS 1.1.0 Beta 2**.
+3. Summarize the changes, supported countries, tested systems, install command, restoration behaviour and known issues. Include the tested commit and identify any tests still pending.
+4. Attach the exact wheel, Python sdist and `installer/dist/SHA256SUMS`. GitHub's generated source archives are repository snapshots and may omit generated assets.
+5. Select **This is a pre-release** for betas and RCs. Keep it off for an approved stable version. Save a draft for review, then publish when ready.
+6. Download the three assets into an empty directory and run `sha256sum -c SHA256SUMS`. Confirm the release points to the tested tag.
+
+For a GitHub-only beta, stop here. A GitHub release does not itself publish to PyPI unless repository automation does so.
+
+## 11. Publish to PyPI
+
+Use this step when public Python distribution is approved. Check [the existing project](https://pypi.org/project/surface-cdms/) and any publishing automation first. If a workflow already uploaded this version, verify it instead of uploading again.
+
+For a stable release after an RC, start again at section 5 with `python scripts/version.py --set 1.1.0`. Rebuild and retest because the version is embedded in package metadata and filenames. Renaming an RC wheel leaves the old metadata inside.
+
+Create a separate project-scoped token in [PyPI account settings](https://pypi.org/manage/account/token/). Use the production token at the prompt. Upload the exact files tested for this version. A beta upload to this endpoint is public even though pip usually prefers stable versions.
+
+```bash
+printf '%s\n' "$TAG" "$WHEEL" "$SDIST"
+(cd "$DIST" && sha256sum -c SHA256SUMS) &&
+python -m twine check --strict "$WHEEL" "$SDIST" &&
+python -m twine upload --repository-url https://upload.pypi.org/legacy/ \
+  --username __token__ "$WHEEL" "$SDIST"
+```
+
+Check the public project page and compare both file hashes to the manifest. Verify a fresh installation from the published index.
+
+```bash
+(
+  set -e
+  PUBLIC_DIR=$(mktemp -d)
+  python3 -m venv "$PUBLIC_DIR/venv"
+  source "$PUBLIC_DIR/venv/bin/activate"
+  cd "$PUBLIC_DIR"
+  python -m pip install --no-cache-dir --index-url https://pypi.org/simple/ \
+    "surface-cdms==$PYVER"
+  python -m pip check
+  surface --version
+  surface verify-package
+)
+```
+
+After publication, users can select a release with pip.
+
+| Goal | Command |
+| --- | --- |
+| Latest compatible stable release | `python -m pip install --upgrade surface-cdms` |
+| Specific published beta | `python -m pip install "surface-cdms==1.1.0b2"` |
+| Allow prereleases during upgrade | `python -m pip install --upgrade --pre surface-cdms` |
+| Pin the approved stable release | `python -m pip install "surface-cdms==1.1.0"` |
+
+Pin the exact version for reproducible tests. The `--pre` flag permits newer candidates too.
+
+## 12. Troubleshooting and recovery
+
+| Symptom | Action |
+| --- | --- |
+| `No module named build` | Activate `installer/.venv`, run `make -C installer dev` and `make -C installer check-build`. The builder uses `--no-isolation`, so this interpreter needs the build tools |
+| Git reports unexpected application changes after a ZIP transfer | Inspect `git diff --summary -- surface/` and `git diff -- surface/`. A change from 100755 to 100644 removes the executable bit. Restore permissions on confirmed files with `chmod +x path/to/file` while preserving content edits |
+| Wrong version or stale wizard | Check `command -v surface`, `python -m pip show surface-cdms` and `python scripts/version.py`. Refresh editable metadata and restart only an idle wizard |
+| Checksums fail or the wrong files appear | Stop. Check the version and manifest from the same build. Recover the verified files or build and test a fresh version |
+| Twine returns 403 | Confirm the destination, token scope, account permissions and project ownership. Use the token issued by that index |
+| Upload interrupted or filename already exists | Inspect the index first. If one identical file arrived, upload only the missing file from the verified pair. If contents changed, increment the version and rebuild. Deleting a PyPI file does not free its filename |
+| A secret was included | Stop distribution, notify maintainers and revoke or rotate the secret immediately. Coordinate cleanup of Git history, release assets and affected packages |
+
+For a release issue, record the commit, tag, package version, file hashes, operating system and redacted error. Keep tokens and private configuration out of the report.
+
+## References
+
+- [Building Python distributions](https://packaging.python.org/en/latest/tutorials/packaging-projects/)
+- [TestPyPI guide](https://packaging.python.org/en/latest/guides/using-testpypi/)
+- [Twine upload options](https://twine.readthedocs.io/en/stable/)
+- [Managing GitHub releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+- [PyPI publishing with trusted workflows](https://docs.pypi.org/trusted-publishers/)

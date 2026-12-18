@@ -25,7 +25,7 @@ body>.surface-language {position:absolute;right:4%;top:22px;z-index:2}
   font-size:15px;background:transparent;border:none;padding:14px;border-radius:9px;margin:0 0 10px;
 }
 .twilight .tablinks:hover {background:#ffffff15}
-.twilight button.tablinks.active {background:#ffffff29;box-shadow:inset 3px 0 #a4f3eb;font-weight:700}
+.twilight button.tablinks.active {background:#ffffff29; font-weight:700}
 .twilight i {display:grid;place-items:center;width:28px;height:28px;flex:none;border:1px solid #ffffffaa;border-radius:50%;font:600 13px Arial}
 .twilight .active i {color:#1e4158;background:white}
 .twilight button:focus-visible {outline:2px solid white}

@@ -241,7 +241,7 @@ label {
   color: white;
   border: none;
   border-radius: 4px;
-  padding: 0.75rem 1.5rem;
+  padding: 0.75rem;
   font-size: 1rem;
   cursor: pointer;
   transition: background-color 0.2s ease-in-out, transform 0.2s ease-in-out;
@@ -517,7 +517,7 @@ div.summary-container input {
 /* Styling for the result message */
 #test-ftp-result {
     display: inline-block;
-    margin-left: 10px;
+    padding-left: 30px !important;
     font-weight: bold;
 }
 
@@ -530,7 +530,7 @@ div.summary-container input {
     border-top: 3px solid #4d4d4d;
     border-radius: 50%;
     animation: spin 1s linear infinite;
-    margin-left: 10px; /* Space between button and spinner */
+    margin-left: 30px; /* Space between button and spinner */
 }
 
 @keyframes spin {

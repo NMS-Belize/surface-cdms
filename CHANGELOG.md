@@ -10,7 +10,6 @@ This project follows Semantic Versioning.
 - Added the local installer worker, preflight and retention controls, restore migration checks, country branding and the multilingual Atlantic wizard.
 - Added administrator verification, CLI history and package checks.
 - Unified the repository and installer build commands.
-- Country artwork, additional countries and full deployment testing are in progress.
 
 ## [1.0.0] - 2026-05-27
 
