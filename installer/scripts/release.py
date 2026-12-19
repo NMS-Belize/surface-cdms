@@ -48,8 +48,8 @@ def build():
         stage = Path(scratch) / "installer"
         stage.mkdir()
         for item in ROOT.iterdir():
-            if item.is_file() and (item.name.startswith("PHASE_") or item.name.startswith("requirements")
-                                    or item.name in {"README.md","DEVELOPERS.md","LICENSE","pyproject.toml","Makefile","tox.ini","MANIFEST.in"}):
+            if item.is_file() and (item.name.startswith("requirements")
+                                    or item.name in {"README.md","LICENSE","pyproject.toml","Makefile","tox.ini","MANIFEST.in"}):
                 shutil.copy2(item,stage)
         for folder in ("tests","scripts"):
             for item in (ROOT/folder).glob("*.py"):
@@ -82,7 +82,11 @@ def build():
         for path in (wheel,source):
             shutil.copy2(path,DIST/path.name)
         (DIST/"SHA256SUMS").write_text("".join(f"{digest(p)}  {p.name}\n" for p in (wheel,source)))
-        print(f"Verified {len(expected)} package files in both distributions. See {DIST}")
+        print(f"Verified {len(expected)} package files in both distributions.")
+        print(f"Local build complete for v{info['version']}. GitHub release assets:")
+        for path in (wheel, source, DIST / "SHA256SUMS"):
+            print(f"  {DIST / path.name}")
+        print("Twine takes only the wheel and Python source archive. Nothing was published.")
 
 
 if __name__ == "__main__":

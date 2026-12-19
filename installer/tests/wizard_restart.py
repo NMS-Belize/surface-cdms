@@ -141,6 +141,19 @@ with tempfile.TemporaryDirectory() as tmp:
             assert result.exit_code == 0, (result.output, result.exception)
         assert first.wait(timeout=2) == -signal.SIGTERM and not old.exists()
         print("Override replaced idle wizard and removed old session")
+        normal = children[-1]
+        assert b"SURFACE_WIZARD_DEV=1" not in Path(f"/proc/{normal.pid}/environ").read_bytes()
+        with patch("surface_cdms.preflight.supported", return_value=True), patch.object(install, "get_packaged_surface_artifact_path", return_value="test"), \
+             patch.object(install.ansible_runner, "run") as bootstrap, \
+             patch("click.launch"), patch("subprocess.Popen",side_effect=capture), \
+             patch("surface_cdms.cli.validate_sudo_password",return_value=True):
+            bootstrap.return_value.status = "successful"
+            result = command("install","--dev","--override","--sudo-password","dummy")
+            assert result.exit_code == 0, (result.output, result.exception)
+        assert normal.wait(timeout=2) == -signal.SIGTERM
+        assert b"SURFACE_WIZARD_DEV=1" in Path(f"/proc/{children[-1].pid}/environ").read_bytes()
+        assert command("stop-wizard","--check").exit_code == 0
+        print("Development override and listener verification passed")
         with opener.open(wizard.URL,timeout=3) as page:
             page.read()
         token = next(c.value for c in cookies if c.name == "csrftoken")

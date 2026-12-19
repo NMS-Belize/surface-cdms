@@ -120,7 +120,7 @@ def preview_path(code, name):
     # A previous collectstatic run may have no copy of a newly added logo.
     if name not in PREVIEWS or not re.fullmatch("[A-Z]{3}", code):
         raise Http404
-    path = BASE / "branding" / code / (name + ".png")
+    path = BASE / "branding" / code / PREVIEWS[name]
     try:
         if valid_png(path):
             return path

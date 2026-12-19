@@ -32,7 +32,14 @@ def main():
                 pass
 
         atexit.register(expire_session)
-        expiry = threading.Timer(3600, expire_session)
+        lifetime = 3600
+        if os.environ.get("SURFACE_WIZARD_DEV") == "1":
+            import time
+            from surface_cdms import dev_reload
+            deadline = float(os.environ["SURFACE_WIZARD_DEADLINE"])
+            lifetime = max(0, min(lifetime, deadline - time.monotonic()))
+            dev_reload.start()
+        expiry = threading.Timer(lifetime, expire_session)
         expiry.daemon = True
         expiry.start()
     execute_from_command_line(sys.argv)

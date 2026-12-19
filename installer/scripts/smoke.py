@@ -6,3 +6,4 @@ import sys
 root = Path(__file__).resolve().parents[1]
 for suite in ("cli", "preflight", "migration", "restore", "country", "previous", "worker"):
     subprocess.run([sys.executable, str(root / "tests" / (suite + "_smoke.py"))], cwd=root, check=True)
+subprocess.run([sys.executable, str(root / "tests/dev_wizard.py")], cwd=root, check=True)

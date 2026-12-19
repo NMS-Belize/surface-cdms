@@ -139,3 +139,15 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # app versions
 APP_VERSION_LABEL = str(os.getenv('SURFACE_CDMS_VERSION'))
+# Keep DEBUG disabled even during development. Resolve the current source
+# on each request without exposing debug pages or stale collected assets.
+if os.environ.get("SURFACE_WIZARD_DEV") == "1":
+    STATIC_ROOT = None
+    WHITENOISE_AUTOREFRESH = True
+    WHITENOISE_USE_FINDERS = True
+    WHITENOISE_MAX_AGE = 0
+    TEMPLATES[0]["APP_DIRS"] = False
+    TEMPLATES[0]["OPTIONS"]["loaders"] = [
+        "django.template.loaders.filesystem.Loader",
+        "django.template.loaders.app_directories.Loader",
+    ]

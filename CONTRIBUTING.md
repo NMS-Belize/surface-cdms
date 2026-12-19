@@ -2,7 +2,7 @@
 
 Contributions are welcome.
 
-See [installer development](installer/DEVELOPERS.md) for the execution flow and country files.
+See [installer development](docs/development/developer-workflow.md) for the execution flow and country files.
 
 ## Reporting issues
 
@@ -44,4 +44,4 @@ Pull requests should include a clear summary, the type of change, what was teste
 
 ## Versioning
 
-Follow [the release guide](docs/development/releases.md). Record changes in CHANGELOG.md.
+Follow [the release guide](docs/development/developer-workflow.md#6-build-the-release). Record changes in CHANGELOG.md.

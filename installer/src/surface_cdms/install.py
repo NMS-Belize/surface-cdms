@@ -24,7 +24,7 @@ WEBAPP_PROJECT_PATH = PACKAGE_DIR / "wx_config"
 ARTIFACTS_DIR = PACKAGE_DIR / "artifacts"
 
 
-def wx_configuration(sudo_password, restart_wizard=False):
+def wx_configuration(sudo_password, restart_wizard=False, dev=False):
     """Hold the lock during bootstrap. The Django wizard hands deployment to a separate worker."""
     try:
         with installation_lock():
@@ -60,9 +60,18 @@ def wx_configuration(sudo_password, restart_wizard=False):
                 subprocess.run([sys.executable, "manage.py", "prepare_history"],
                                cwd=WEBAPP_PROJECT_PATH, check=True)
                 url = "http://127.0.0.1:52376/"
+                # Only the HTTP process needs live assets. Bootstrap and the
+                # deployment playbooks continue to use their regular settings.
+                environment = os.environ.copy()
+                environment.pop("SURFACE_WIZARD_DEV", None)
+                environment.pop("SURFACE_WIZARD_DEADLINE", None)
+                if dev:
+                    environment["SURFACE_WIZARD_DEV"] = "1"
+                    environment["SURFACE_WIZARD_DEADLINE"] = str(time.monotonic() + 3600)
+                    click.echo("Development wizard enabled. Refresh the browser after editing.")
                 server = subprocess.Popen(
                     [sys.executable, "manage.py", "runserver", "127.0.0.1:52376", "--noreload"],
-                    cwd=WEBAPP_PROJECT_PATH, start_new_session=True,
+                    cwd=WEBAPP_PROJECT_PATH, start_new_session=True, env=environment,
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 )
                 for _ in range(60):

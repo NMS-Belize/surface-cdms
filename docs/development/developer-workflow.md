@@ -12,6 +12,23 @@ Use this guide to change the installer or application, build the Python package 
 | Share a tagged release | [GitHub Releases](#10-publish-a-github-release) |
 | Make the package available through pip | [PyPI](#11-publish-to-pypi) |
 
+### Quick command reference
+
+From the repository root, create the virtual environment once with `python3 -m venv installer/.venv` and activate it with `source installer/.venv/bin/activate`.
+
+| Goal | Command |
+| --- | --- |
+| Install the editable CLI and build tools | `make dev` |
+| Refresh the embedded application for local tests | `make artifact` |
+| Edit the wizard | `surface install --dev` |
+| Run smoke tests | `make test` |
+| Check version labels | `make version` |
+| Set the next version when ready | `make version-set VERSION=1.1.0-beta.2` then `make dev` |
+| Create GitHub release files | `make release` then `make verify` |
+| Remove generated installer distributions and build metadata | `make clean` |
+
+The build is local. Push reviewed commits using section 4, tag the tested commit and attach the printed files using section 10. Publishing to a Python index is separate.
+
 ## 1. Understand the repository
 
 | Path | Purpose |
@@ -27,7 +44,23 @@ Use this guide to change the installer or application, build the Python package 
 
 The Python project is called `surface-cdms`. Its import package is `surface_cdms`, and its terminal command is `surface`. The wheel carries a snapshot of the application inside it. Installing the wheel gives you the CLI. Running `surface install` opens the separate deployment workflow.
 
-For more detail see the [installer code and country guide](../../installer/DEVELOPERS.md) and [release reference](releases.md).
+### Follow a wizard request
+
+Paths below start at `installer/src/surface_cdms/`.
+
+| Question | Where to start | Invariant |
+| --- | --- | --- |
+| What happens after surface install? | cli.py → install.py → wx_playbook/project/wx_configuration.yml | Bootstrap prepares the wizard database and static assets. |
+| How is port 52376 managed? | wizard.py, runtime.py | Validate process ownership before replacing an idle wizard. |
+| Where is the form? | wx_config/templates/surface_app/configuration.html and wx_config/static/surface_app/js/ | Follow the script tags for the active assets. Translate new visible text in atlantic-languages.js. |
+| What validates user choices? | wx_config/surface_app/forms.py, backups.py, countries.py | Validate on the server even if the browser has already checked. |
+| What protects the existing deployment? | preflight.py and wx_config/surface_app/checks.py | Recheck the approved target before shutdown and reservation. |
+| What starts the install? | wx_config/surface_app/views.py → tasks.py → utils.py | A single child owns the lock. Closing the browser leaves it running. |
+| What actually deploys SURFACE? | wx_config/ansible/surface_app/project/install_surface.yml | Fresh installs load fixtures. Restores use restore_gate.py and skip fixtures. |
+| What supplies progress and history? | tasks.py, models.py, config_complete.html, inspection.py | The status API reads structured events. Changing task names may affect progress, hints and completion notices. |
+| What protects retained copies? | previous.py, preflight.py, runtime.py | Record identity before moving a directory. Cleanup is explicit. |
+
+The installer uses Django with its own SQLite history. The application uses PostgreSQL. The wizard bootstrap migration command only changes the installer database. Application migrations run in the API image. Never use the installer SQLite database to test application migrations against production.
 
 ## 2. Develop locally
 
@@ -59,31 +92,44 @@ Create the development environment once. In later terminals, activate the existi
 ```bash
 python3 -m venv installer/.venv
 source installer/.venv/bin/activate
-make -C installer dev
+make dev
 python -m pip check
 python scripts/version.py
-make -C installer artifact
+make artifact
 surface --version
 surface info
 surface doctor
 surface verify-package
 ```
 
-`make -C installer dev` runs Make inside the installer directory. It installs `requirements_dev.txt`, including the editable package and build tools. An editable install reads Python code from the checkout. Restart long-running processes to pick up changes. Rerun the dev target when package metadata or dependencies change.
+`make dev` delegates to the installer Makefile. It installs `requirements_dev.txt`, including the editable package and build tools. An editable install reads Python code from the checkout. Restart long-running processes to pick up changes. Rerun the dev target when package metadata or dependencies change.
 
 ### Choose the shortest useful test
 
 | Change | Local workflow |
 | --- | --- |
 | CLI command or validation | Edit the relevant module, rerun the command and test invalid input |
-| Wizard CSS, Vue, templates or translations | Restart the idle wizard to refresh collected assets. Check English, Spanish and French, then hard-refresh the browser |
+| Wizard CSS, Vue, templates or translations | Use `surface install --dev` and reload the browser. Check English, Spanish and French, then hard-refresh the browser |
 | Countries and logos | Follow the country checklist below and run the country smoke test |
 | Application code under `surface/` | Test in a development Docker deployment, then rebuild the embedded archive |
 | Anything shared with testers | Run the full build in section 6 and test the resulting wheel |
 
-### Why wizard edits sometimes appear only after a restart
+### Live wizard development
 
-Both `make -C installer dev` from the repository root and `python -m pip install -e .` from `installer/` install the CLI in editable mode. The Make target reads `installer/requirements_dev.txt`, whose first line is `-e .`. It also installs the development tools. Choose the Make target for a full development environment.
+Activate the editable environment and run `surface install --dev`. To switch an existing idle wizard into development mode, use `surface install --override --dev`. Restarting discards any unsubmitted settings. To return to normal mode use `surface install --override`.
+
+| Edit | What happens in development mode |
+| --- | --- |
+| HTML, CSS, JavaScript or translations | Save, then refresh the browser. Django reads templates from source and WhiteNoise checks static files per request |
+| Installer Python files | The idle wizard checks the source every second and restarts in the same process. Wait briefly, then refresh. Avoid submitting a form while saving Python |
+| CLI startup, Ansible or package metadata | Restart the wizard explicitly. Rerun `make dev` for package metadata changes |
+| Main application under `surface/` | Follow the application workflow below. Wizard reload has no effect on Docker |
+
+Use a development checkout for this mode. The wizard stays on loopback with Django debug pages disabled. Reloads respect the installation lock, stop after submission and keep the original one-hour credential deadline. If a Python syntax error stops startup, correct the source and start the wizard again. This mode does not refresh browser tabs automatically.
+
+### How normal wizard startup works
+
+Both `make dev` from the repository root and `python -m pip install -e .` from `installer/` install the CLI in editable mode. The Make target reads `installer/requirements_dev.txt`, whose first line is `-e .`. It also installs the development tools. Choose the Make target for a full development environment.
 
 Editable mode tells Python where to find the source. A new CLI invocation can read a saved edit, while an already running wizard can keep using its earlier code and assets.
 
@@ -93,7 +139,7 @@ Editable mode tells Python where to find the source. A new CLI invocation can re
 | CSS, JavaScript, translations or images | The startup playbook runs `collectstatic`. WhiteNoise serves the collected copies under `~/.surface-cdms/static/`. A hard refresh alone cannot update those copies |
 | Text displayed by Vue | A translation in `atlantic-languages.js` can supply the visible label even after you edit the HTML |
 
-**During cosmetic work**, edit the source under `installer/src/surface_cdms/wx_config/templates/` or `installer/src/surface_cdms/wx_config/static/`. Leave the collected copies alone. Save a batch of changes, then follow these steps.
+**In normal mode**, edit the source under `installer/src/surface_cdms/wx_config/templates/` or `installer/src/surface_cdms/wx_config/static/`. Leave the collected copies alone. Save a batch of changes, then follow these steps.
 
 1. Run `surface stop-wizard --check` to verify the listener. Wait for any installation to finish. Restarting an idle wizard discards unsubmitted form settings.
 2. If the wizard is already running and idle, run the following command. If it is stopped, use `surface install` instead.
@@ -122,7 +168,7 @@ Work under `installer/src/surface_cdms/wx_config/static/surface_app/`. Use the s
 
 1. Update `spatial_analysis/countries.json` and `spatial_analysis/spatial_analysis_coords.json`. Check the map bounds, centre, zoom and time zone.
 2. Add the basemap and shape image under `spatial_analysis/ISO3_spatial_analysis/` and the matching data under `fixtures/ISO3_fixtures/`. Replace `ISO3` with the country code.
-3. Supply `logo.png`, `sidebar.png`, `icon.png`, `flag.png`, `agency.png` and `organization.png` in `branding/ISO3/`. Keep the two permanent footer logos unchanged.
+3. Supply `logo.png`, `logo_stripped.png`, `circle_logo_small.png`, `flag.png`, `agency.png` and `org_logo.png` in `branding/ISO3/`. Keep the two permanent footer logos unchanged.
 4. Run `(cd installer && python tests/country_smoke.py)`. Preview the map, defaults, logos and browser tab icon. Check that Git includes the new GeoJSON files and PNGs.
 5. Confirm a fresh installation copies the selected files directly into `surface/api/static/images/branding/` without an extra country folder. Existing default images should remain intact.
 
@@ -139,7 +185,7 @@ This workflow lets Git track application files while Docker runs them. Use a ded
 
 **First installation in a fresh clone**
 
-1. Complete the editable setup above. Run `make -C installer artifact` **while the original source directory is still present**. The installer needs this snapshot to recreate the application. Confirm `surface verify-package` succeeds.
+1. Complete the editable setup above. Run `make artifact` **while the original source directory is still present**. The installer needs this snapshot to recreate the application. Confirm `surface verify-package` succeeds.
 2. Start `surface install`. Before running the destination checks, open another terminal in the repository root and inspect the original directory.
 
 ```bash
@@ -185,8 +231,12 @@ For a new file, review its contents and stage its exact path. Avoid `git add .`,
 
 ## 3. Test the affected workflows
 
+The env/production.env.template under the Ansible project is a package input. Use placeholders only. The wizard writes a private runtime production.env per run. Do not log form bodies, Runner payloads or encoded account values. Base64 is reversible. Add only known-safe diagnostic phrases to tasks.py. Never commit a real environment file.
+
+Run `make test` from installer/. The SUCCESS, FAILURE, TIMEOUT and CANCELLED cases are intentional. The uninstall test uses a fake deployment in a temporary directory. Run `python tests/wizard_restart.py` separately with port 52376 free. Browser coverage is in tests/twilight_smoke.py and needs Playwright plus Chromium. These checks do not prove that a real database can be upgraded. Follow the repository's docs/testing checklists on disposable Ubuntu hosts.
+
 ```bash
-make -C installer test
+make test
 ```
 
 The smoke tests simulate failures, timeouts, cancellations and uninstall. Check the final exit status. A simulated failure reported as expected is a passing case. Use an isolated test deployment for real lifecycle checks.
@@ -285,9 +335,9 @@ git switch main
 git pull --ff-only origin main
 git switch -c release/1.1.0-beta.2
 source installer/.venv/bin/activate
-python scripts/version.py --set 1.1.0-beta.2
+make version-set VERSION=1.1.0-beta.2
 python scripts/version.py
-make -C installer dev
+make dev
 git diff -- VERSION installer/pyproject.toml
 ```
 
@@ -310,22 +360,29 @@ Use a clean checkout of the exact commit you intend to tag. Check for untracked 
 git status --short
 git log -1 --oneline
 source installer/.venv/bin/activate
-make -C installer dev
+make dev
 python scripts/version.py
 RELEASE_COMMIT=$(git rev-parse HEAD)
-bash scripts/build_installer_wheel.sh
+make release
+make verify
 ```
 
-Stop if any command fails. The last command delegates to `make -C installer release`. Run either one. It checks the tools, rebuilds the application archive and checksum, runs smoke tests, builds both Python distributions in temporary staging, compares their contents and runs strict Twine metadata checks.
+Stop if any command fails. The root release target delegates to `make -C installer release`. The existing `bash scripts/build_installer_wheel.sh` wrapper remains available. The release target checks the tools, rebuilds the application archive and checksum, runs smoke tests, builds both Python distributions in temporary staging, compares their contents and runs strict Twine metadata checks.
 
 | Command from the root | When to use it |
 | --- | --- |
-| `make -C installer check-build` | Diagnose missing build dependencies |
-| `make -C installer artifact` | Refresh the application archive for local development |
-| `make -C installer package` | Test and package the existing archive when only the installer changed |
-| `make -C installer release` | Rebuild everything for a shared version |
+| `make check-build` | Diagnose missing build dependencies |
+| `make artifact` | Refresh the application archive for local development |
+| `make package` | Test and package the existing archive when only the installer changed |
+| `make release` | Rebuild everything for a shared version |
 
 The package target cannot detect application edits made since the last archive. Use the full release target for the final build. Neither command publishes anything.
+
+### What gets copied automatically?
+
+`make artifact` creates the application archive and its adjacent `.sha256` file under the root `dist/`. It copies the archive to `installer/src/surface_cdms/artifacts/`, writes the same checksum there as `SHA256SUMS` and verifies it. No manual move is required. This step alone creates no Python distributions.
+
+`make release` includes that step. For GitHub use only the three printed files under `installer/dist/`.
 
 ### Identify the files
 
@@ -534,7 +591,7 @@ Pin the exact version for reproducible tests. The `--pre` flag permits newer can
 
 | Symptom | Action |
 | --- | --- |
-| `No module named build` | Activate `installer/.venv`, run `make -C installer dev` and `make -C installer check-build`. The builder uses `--no-isolation`, so this interpreter needs the build tools |
+| `No module named build` | Activate `installer/.venv`, run `make dev` and `make check-build`. The builder uses `--no-isolation`, so this interpreter needs the build tools |
 | Git reports unexpected application changes after a ZIP transfer | Inspect `git diff --summary -- surface/` and `git diff -- surface/`. A change from 100755 to 100644 removes the executable bit. Restore permissions on confirmed files with `chmod +x path/to/file` while preserving content edits |
 | Wrong version or stale wizard | Check `command -v surface`, `python -m pip show surface-cdms` and `python scripts/version.py`. Refresh editable metadata and restart only an idle wizard |
 | Checksums fail or the wrong files appear | Stop. Check the version and manifest from the same build. Recover the verified files or build and test a fresh version |

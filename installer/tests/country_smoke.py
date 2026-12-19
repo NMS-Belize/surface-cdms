@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert url == f"/install-surface/branding/{code}/{kind}.png"
             response = client.get(url)
             assert response.status_code == 200 and response["Content-Type"] == "image/png"
-            assert b"".join(response.streaming_content) == countries.branding(code)[kind + ".png"].read_bytes()
+            assert b"".join(response.streaming_content) == countries.branding(code)[countries.PREVIEWS[kind]].read_bytes()
             response.close()
         assert set(profiles[code]["brand"]) == {"logo","icon"}
         assert set(countries.branding(code)) == set(countries.BRANDING), code

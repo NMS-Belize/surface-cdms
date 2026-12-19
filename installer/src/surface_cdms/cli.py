@@ -223,13 +223,15 @@ def stop_wizard(check, pid):
 
 # surface install
 @main.command()
+@click.option("--dev", is_flag=True,
+              help="Refresh source assets and reload Python in an idle local wizard.")
 @click.option("--restart-wizard", "--override", is_flag=True,
               help="Replace this user's idle wizard. Discards unsubmitted settings.")
 @click.option(
     "--sudo-password",
     help="Sudo password to install required packages.",
 )
-def install(sudo_password, restart_wizard):
+def install(sudo_password, restart_wizard, dev):
     """Start the SURFACE CDMS install/configuration process."""
     from .preflight import supported
     if not supported():
@@ -243,7 +245,7 @@ def install(sudo_password, restart_wizard):
 
     click.echo(click.style("Starting SURFACE CDMS installer...", fg="green"))
 
-    if not wx_configuration(sudo_password, restart_wizard=restart_wizard):
+    if not wx_configuration(sudo_password, restart_wizard=restart_wizard, dev=dev):
         raise SystemExit(1)
 
 

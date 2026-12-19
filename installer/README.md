@@ -1,8 +1,8 @@
 # SURFACE CDMS installer
  
-**1.1.0-beta.1 · Local evaluation build**
+**Local installation and recovery**
 
-For developers see DEVELOPERS.md. From a full repository checkout run `make -C installer dev` and `bash scripts/build_surface_artifact.sh` after activating your environment. For packaging see docs/development/releases.md in the parent repository.
+See the [developer handbook](https://github.com/NMS-Belize/surface-cdms/blob/main/docs/development/developer-workflow.md) for editable setup, live wizard development and release instructions.
 
 Local setup and management for Ubuntu 22.04 and 24.04 LTS on AMD64. Use a regular user with sudo access. The installer contains the versioned application archive. Keep an independent database backup and the original environment settings before replacing an installation.
 
@@ -49,8 +49,6 @@ Select the dump on the server or via FTP. Prefer a local file. FTP is unencrypte
 
 If installation stops, inspect the failed step and download the structured log. Check surface previous before retrying. A retry starts from the beginning. Retained installations stay on disk until explicit cleanup. Protect independent backups, especially before uninstalling or removing a retained directory.
 
-## Building and testing
-
-See PHASE_10.md for the local build commands. Install a tested wheel with python -m pip install followed by its exact path. Older PHASE files record the changes in each iteration. The application user manual is [available here](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link).
+The application user manual is [available here](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link).
 
 Installer license is GPL-3.0-only. See LICENSE.

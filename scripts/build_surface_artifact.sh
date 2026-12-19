@@ -99,3 +99,7 @@ for old in "$PACKAGE_ARTIFACTS_DIR"/surface-app-v*.tar.gz; do
         rm -- "$old"
     fi
 done
+
+echo "Embedded application: $PACKAGE_ARTIFACT_PATH"
+echo "Verified checksum: $PACKAGE_ARTIFACTS_DIR/SHA256SUMS"
+echo "No manual copy needed. Run make release from the repository root for GitHub assets."

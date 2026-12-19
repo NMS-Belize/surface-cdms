@@ -13,23 +13,9 @@ exclude src/surface_cdms/wx_config/db.sqlite3
 recursive-exclude src/surface_cdms/wx_config/productionfiles *
 recursive-exclude src/surface_cdms/wx_config/ansible/surface_app/artifacts *
 recursive-exclude src/surface_cdms/wx_playbook/artifacts *
-include PHASE_3.md
-include PHASE_4.md
-include PHASE_5.md
-include PHASE_6.md
-include PHASE_6_SLATE.md
-include PHASE_6_ATLANTIC.md
-include PHASE_7.md
-include PHASE_8.md
-include PHASE_9.md
-include PHASE_9_1.md
-include PHASE_9_2.md
 
-include PHASE_10.md
-include PHASE_2.md
 include Makefile tox.ini requirements*.txt requirements.in
 recursive-include tests *.py
 recursive-include scripts *.py
 recursive-exclude * become_password connection_password extravars *.sqlite3 *.log
 recursive-exclude * *.env
-include DEVELOPERS.md
