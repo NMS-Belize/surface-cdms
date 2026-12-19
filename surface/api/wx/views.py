@@ -4717,26 +4717,51 @@ def last24_summary_list(request):
         'messages': [],
     }
 
-    if search_type is not None and search_type == 'variable':
-        query = """
-            SELECT last24h.datetime,
-                   var.name,
-                   var.symbol,
-                   var.sampling_operation_id,
-                   unit.name,
-                   unit.symbol,
-                   last24h.min_value,
-                   last24h.max_value,
-                   last24h.avg_value,
-                   last24h.sum_value,
-                   last24h.latest_value,
-                   last24h.station_id,
-                   last24h.num_records
-            FROM last24h_summary last24h
-            JOIN wx_variable var ON last24h.variable_id=var.id
-            JOIN wx_unit unit ON var.unit_id=unit.id
-            WHERE last24h.variable_id=%s
-        """
+    # Validate the requested search type.
+    if search_type != 'variable':
+        logger.warning(
+            "Invalid last24_summary_list search type: %s",
+            request.get_full_path()
+        )
+
+        response['messages'].append(
+            'A valid search_type of variable is required.'
+        )
+        return JsonResponse(response, status=400)
+
+    # Validate the variable ID.
+    try:
+        search_value = int(search_value)
+    except (TypeError, ValueError):
+        logger.warning(
+            "Invalid last24_summary_list variable ID: %s",
+            request.get_full_path()
+        )
+
+        response['messages'].append(
+            'A valid integer search_value is required.'
+        )
+        return JsonResponse(response, status=400)
+
+    query = """
+        SELECT last24h.datetime,
+                var.name,
+                var.symbol,
+                var.sampling_operation_id,
+                unit.name,
+                unit.symbol,
+                last24h.min_value,
+                last24h.max_value,
+                last24h.avg_value,
+                last24h.sum_value,
+                last24h.latest_value,
+                last24h.station_id,
+                last24h.num_records
+        FROM last24h_summary last24h
+        JOIN wx_variable var ON last24h.variable_id=var.id
+        JOIN wx_unit unit ON var.unit_id=unit.id
+        WHERE last24h.variable_id=%s
+    """
 
     with connection.cursor() as cursor:
 
@@ -4780,12 +4805,12 @@ def last24_summary_list(request):
                     'unit_symbol': row[5]
                 }
             }
+            
             response['results'].append(obj)
 
-        if response['results']:
-            return JsonResponse(response, status=status.HTTP_200_OK)
-
-    return JsonResponse(data={"message": "No data found."}, status=status.HTTP_404_NOT_FOUND)
+    # Return a successful response even when no observations
+    # are available for the requested variable.
+    return JsonResponse(response, status=status.HTTP_200_OK)
 
 
 # #########################################################################################################################
@@ -7470,7 +7495,7 @@ def get_maintenance_report_view(request, id, source): # Maintenance report view
 
     context['equipment_records'] = maintenance_report_station_equipment_list
 
-    logo_path = os.path.join(get_static_assets_dir(), "images/org_logo.png")
+    logo_path = os.path.join(get_static_assets_dir(), "images/branding/org_logo.png")
     context["org_logo_mtime"] = int(os.path.getmtime(logo_path)) if os.path.exists(logo_path) else 1
 
     return HttpResponse(template.render(context, request))
@@ -10208,7 +10233,7 @@ def get_static_assets_dir():
 
 # Mapping keys -> file names in the static folder (whitelist) - ORG LOGO
 ORGANIZATION_LOGO_FILES = {
-    "organization_logo": "images/org_logo.png",
+    "organization_logo": "images/branding/org_logo.png",
 }
 
 ALLOWED_LOGO_EXTENSIONS = {".png"}

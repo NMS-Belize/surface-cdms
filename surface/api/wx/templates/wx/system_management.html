@@ -1300,7 +1300,7 @@
               this.logo.hasFile = true;
               this.logo.filename = data.filename || file.name;
               this.logo.uploadDate = data.uploadDate || new Date().toLocaleString();
-              this.logo.previewUrl = `/static/images/org_logo.png?ts=${Date.now()}`;
+              this.logo.previewUrl = `/static/images/branding/org_logo.png?ts=${Date.now()}`;
               this.logoLoadError = false;
               this.showAlert('Organization logo uploaded successfully.', 'success');
             } else {
