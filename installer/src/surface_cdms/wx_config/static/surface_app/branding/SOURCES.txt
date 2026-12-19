@@ -1,0 +1,175 @@
+SURFACE country branding
+========================
+The branding directory contains 58 ISO3 subdirectories. Each contains the two supplied placeholders and four PNG assets. Keep this attribution file with the package when redistributing it. The credits apply to the map and flag sources, without implying any endorsement of SURFACE.
+
+Coverage follows UN M49 Americas plus Albania.
+https://unstats.un.org/unsd/methodology/m49/overview/
+
+Country labels use one local name where several languages are in use. The graphics are emblems. They simplify coastlines, emphasize principal landmasses and sometimes bring islands closer together for legibility. Outlying islands may be omitted. The USA design shows the contiguous states. Flags follow the ISO2 images supplied by Flagpedia, including regional or parent flags for some territories.
+
+Flags
+https://flagpedia.net/download/api
+https://flagcdn.com/w640/{lowercase ISO2}.png
+
+Outline sources
+Natural Earth 1:10m Admin 0 map units v5.1.1, public domain, unless listed below.
+https://www.naturalearthdata.com/downloads/10m-cultural-vectors/
+
+Additional island outlines adapted from geoBoundaries gbOpen.
+Runfola, D., et al. (2020). geoBoundaries: A global database of political administrative boundaries. PLOS ONE 15(4), e0231866.
+https://doi.org/10.1371/journal.pone.0231866
+https://www.geoboundaries.org/
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/2.5/
+
+ABW — Sentinel-2 10m LandCover (2021). Creative Commons Attribution 4.0 (CC BY 4.0)
+https://livingatlas.arcgis.com/landcover/
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ABW/ADM0/geoBoundaries-ABW-ADM0-all.zip
+
+AIA — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/AIA/ADM0/geoBoundaries-AIA-ADM0-all.zip
+
+ATG — geoBoundaries, Wikimedia (2009). Public Domain
+https://commons.wikimedia.org/wiki/File:Antigua_Prestegjeld_Barbuda.png
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/ATG/ADM0/geoBoundaries-ATG-ADM0-all.zip
+
+BLM — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BLM/ADM0/geoBoundaries-BLM-ADM0-all.zip
+
+BMU — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BMU/ADM0/geoBoundaries-BMU-ADM0-all.zip
+
+BRB — geoBoundaries, Wikimedia (2005). Creative Commons Attribution 2.5 Generic
+https://commons.wikimedia.org/wiki/File:Barbados_parishes_blank.png
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/BRB/ADM0/geoBoundaries-BRB-ADM0-all.zip
+
+CUW — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CUW/ADM0/geoBoundaries-CUW-ADM0-all.zip
+
+CYM — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/CYM/ADM0/geoBoundaries-CYM-ADM0-all.zip
+
+DMA — geoBoundaries, Wikimedia Commons (2005). Creative Commons Attribution 2.5 Generic
+https://commons.wikimedia.org/wiki/File:Dominica_parishes_blank.png
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/DMA/ADM0/geoBoundaries-DMA-ADM0-all.zip
+
+GLP — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/GLP/ADM0/geoBoundaries-GLP-ADM0-all.zip
+
+KNA — geoBoundaries, Wikimedia Commons (2006). Creative Commons Attribution 2.5 Generic
+https://commons.wikimedia.org/wiki/File:Saint_Kitts_and_Nevis_blank.png
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/KNA/ADM0/geoBoundaries-KNA-ADM0-all.zip
+
+LCA — geoBoundaries, Wikimedia Commons (2005). Public Domain
+https://upload.wikimedia.org/wikipedia/commons/a/a5/Santa_lucia_Quarters_numbered_English.png
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/LCA/ADM0/geoBoundaries-LCA-ADM0-all.zip
+
+MSR — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MSR/ADM0/geoBoundaries-MSR-ADM0-all.zip
+
+MTQ — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/MTQ/ADM0/geoBoundaries-MTQ-ADM0-all.zip
+
+SPM — raster 2 polygon from Sentinel-2 10m Land Cover where Image Year = 2022 / exclude gridcode = 1 (water) / dissolve (2022). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/SPM/ADM0/geoBoundaries-SPM-ADM0-all.zip
+
+TCA — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/TCA/ADM0/geoBoundaries-TCA-ADM0-all.zip
+
+VGB — raster2polygon from Sentinel-2 10m Land Cover where Image Year = 2021 / exclude gridcode = 1 (water) / dissolve / processed by IMB (2021). Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://env1.arcgis.com/arcgis/rest/services/Sentinel2_10m_LandCover/ImageServer
+https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/VGB/ADM0/geoBoundaries-VGB-ADM0-all.zip
+
+Additional island outlines adapted from OCHA Humanitarian Data Exchange (HDX), Common Operational Datasets.
+Creative Commons Attribution 3.0 IGO https://creativecommons.org/licenses/by/3.0/igo/
+
+BES — Bonaire, Sint Eustatius and Saba - Subnational Administrative Boundaries — www.gadm.org
+https://data.humdata.org/dataset/cod-ab-bes
+
+GRD — Grenada - Subnational Administrative Boundaries — UNICEF
+https://data.humdata.org/dataset/cod-ab-grd
+
+MAF — Saint Martin (French part) - Subnational Administrative Boundaries — www.gadm.org
+https://data.humdata.org/dataset/cod-ab-maf
+
+SXM — Sint Maarten (Dutch part) - Subnational Administrative Boundaries — Sint Maarten Ministry of Public Housing, Spatial Planning, Environment and Infrastructure (VROMI)
+https://data.humdata.org/dataset/cod-ab-sxm
+
+TTO — Trinidad and Tobago - Subnational Administrative Boundaries — www.gadm.org
+https://data.humdata.org/dataset/cod-ab-tto
+
+VCT — Saint Vincent and the Grenadines - Subnational Administrative Boundaries — www.gadm.org
+https://data.humdata.org/dataset/cod-ab-vct
+
+VIR — United States Virgin Islands - Subnational Administrative Boundaries — GADM
+https://data.humdata.org/dataset/cod-ab-vir
+
+Folder index and displayed names
+ABW   ARUBA
+AIA   ANGUILLA
+ALB   SHQIPËRIA
+ARG   ARGENTINA
+ATG   ANTIGUA AND BARBUDA
+BES   BONAIRE, SINT EUSTATIUS EN SABA
+BHS   THE BAHAMAS
+BLM   SAINT BARTHÉLEMY
+BLZ   BELIZE
+BMU   BERMUDA
+BOL   BOLIVIA
+BRA   BRASIL
+BRB   BARBADOS
+BVT   BOUVETØYA
+CAN   CANADA
+CHL   CHILE
+COL   COLOMBIA
+CRI   COSTA RICA
+CUB   CUBA
+CUW   KÒRSOU
+CYM   CAYMAN ISLANDS
+DMA   DOMINICA
+DOM   REPÚBLICA DOMINICANA
+ECU   ECUADOR
+FLK   FALKLAND ISLANDS
+GLP   GUADELOUPE
+GRD   GRENADA
+GRL   KALAALLIT NUNAAT
+GTM   GUATEMALA
+GUF   GUYANE
+GUY   GUYANA
+HND   HONDURAS
+HTI   AYITI
+JAM   JAMAICA
+KNA   SAINT KITTS AND NEVIS
+LCA   SAINT LUCIA
+MAF   SAINT-MARTIN
+MEX   MÉXICO
+MSR   MONTSERRAT
+MTQ   MARTINIQUE
+NIC   NICARAGUA
+PAN   PANAMA
+PER   PERÚ
+PRI   PUERTO RICO
+PRY   PARAGUAY
+SGS   SOUTH GEORGIA & THE SOUTH SANDWICH ISLANDS
+SLV   EL SALVADOR
+SPM   SAINT-PIERRE-ET-MIQUELON
+SUR   SURINAME
+SXM   SINT MAARTEN
+TCA   TURKS AND CAICOS ISLANDS
+TTO   TRINIDAD AND TOBAGO
+URY   URUGUAY
+USA   UNITED STATES
+VCT   SAINT VINCENT AND THE GRENADINES
+VEN   VENEZUELA
+VGB   BRITISH VIRGIN ISLANDS
+VIR   U.S. VIRGIN ISLANDS

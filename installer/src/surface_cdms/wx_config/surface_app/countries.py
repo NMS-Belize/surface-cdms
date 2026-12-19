@@ -84,7 +84,7 @@ def catalog():
 
 
 # Never target application defaults. Use the same installed filenames for every country.
-BRANDING = ("logo.png", "sidebar.png", "icon.png", "organization.png", "flag.png", "agency.png")
+BRANDING = ("logo.png", "logo_stripped.png", "circle_logo_small.png", "org_logo.png", "flag.png", "agency.png")
 
 
 def valid_png(path):

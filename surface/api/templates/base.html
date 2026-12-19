@@ -116,13 +116,23 @@
       }
 
       /* Rounded highlight; purely decorative, so link geometry is unchanged. */
-      #slide-out .srf-nav-active::before,
+      /* #slide-out .srf-nav-active::before,
       #slide-out .srf-nav-group-active > a.collapsible-item:first-child::before {
         content: "";
         position: absolute;
         inset: 2px 6px;
         border-radius: 10px;
         background: rgba(25, 118, 210, 0.09);
+        z-index: -1;
+        pointer-events: none;
+      } */
+      #slide-out .srf-nav-active::before,
+      #slide-out .srf-nav-group-active > a.collapsible-item:first-child::before {
+        content: "";
+        position: absolute;
+        inset: 2px 6px;
+        border-radius: 10px;
+        background: rgba(89, 198, 183, 0.175);
         z-index: -1;
         pointer-events: none;
       }
@@ -480,12 +490,37 @@
         .separate-items > *:not(:first-child) {
           margin-left: 8px;
         }
-        .img-logo {
-          height: 45px;
-        }
-        .img-logo-surface {
-          height: 25px;
-        }
+
+.logo-text-container {
+    flex: 1;
+    min-width: 0;
+    padding: 0 8px;
+}
+
+.logo-icon-container {
+    flex: 0 0 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.img-logo {
+    width: 50px;
+    height: 50px;
+    object-fit: contain;
+    image-rendering: auto;
+    display: block;
+}
+
+.img-logo-surface {
+    width: 144px;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+    image-rendering: auto;
+    display: block;
+}
+
         textarea {
           background: #e2e2e2;
         }
@@ -951,15 +986,24 @@
 
           <!-- SURFACE logo at the top of the navbar -->
           <li class="py-4">
-            <div class="d-flex">
-              <div style="max-width: 55px;" class="w-100">
+            <div class="d-flex align-items-center">
+              <div class="logo-icon-container">
                 <a>
-                  <img style="padding: 0px 8px" class="img-logo" src="{% static 'images/branding/circle_logo_small.png' %}" />
+                  <img
+                    class="img-logo"
+                    src="{% static 'images/branding/circle_logo_small.png' %}"
+                    alt="SURFACE"
+                  />
                 </a>
               </div>
-              <div class="w-100" style="position: relative;">
+
+              <div class="logo-text-container">
                 <a>
-                  <img class="img-logo-surface" src="{% static 'images/branding/logo_stripped.png' %}" />
+                  <img
+                    class="img-logo-surface"
+                    src="{% static 'images/branding/logo_stripped.png' %}"
+                    alt="SURFACE"
+                  />
                 </a>
               </div>
             </div>
@@ -1003,7 +1047,8 @@
 
 
           <!-- Horizontal rule divider -->
-          <hr style="border: none !important; border-top: 3px solid #1e8fff40 !important; width: 90%; border-radius: 5px; margin: 5px auto;">
+          <!-- <hr style="border: none !important; border-top: 3px solid #1e8fff40 !important; width: 90%; border-radius: 5px; margin: 5px auto;"> -->
+          <hr style="border: none !important; border-top: 3px solid #59c6b798 !important; width: 90%; border-radius: 5px; margin: 5px auto;">
           
           <ul class="collapsible to-uppercase">
 
@@ -1299,7 +1344,7 @@
         <!-- The version label -->
         <div id="version-label">
           <li class="collapsible-item app-version">
-            <a href="#" style="padding: 0px 16px; color: #1e90ff;"><i id="version-icon" class="material-icons" style="color: #1e90ff;">info</i>{{ APP_VERSION_LABEL }}</a>
+            <a href="#" style="padding: 0px 16px; color: #50365b;"><i id="version-icon" class="material-icons" style="color: #50365b;">info</i>{{ APP_VERSION_LABEL }}</a>
           </li>
         </div>
 

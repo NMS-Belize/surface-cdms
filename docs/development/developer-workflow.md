@@ -81,13 +81,40 @@ surface verify-package
 | Application code under `surface/` | Test in a development Docker deployment, then rebuild the embedded archive |
 | Anything shared with testers | Run the full build in section 6 and test the resulting wheel |
 
-Check wizard ownership before restarting. Restarting discards unsubmitted settings. Leave an active installation running.
+### Why wizard edits sometimes appear only after a restart
+
+Both `make -C installer dev` from the repository root and `python -m pip install -e .` from `installer/` install the CLI in editable mode. The Make target reads `installer/requirements_dev.txt`, whose first line is `-e .`. It also installs the development tools. Choose the Make target for a full development environment.
+
+Editable mode tells Python where to find the source. A new CLI invocation can read a saved edit, while an already running wizard can keep using its earlier code and assets.
+
+| Changed file | Why an open wizard may look unchanged |
+| --- | --- |
+| Python or Django HTML template | `install.py` launches Django with `--noreload`. The process stays alive and rendered pages may reuse cached templates |
+| CSS, JavaScript, translations or images | The startup playbook runs `collectstatic`. WhiteNoise serves the collected copies under `~/.surface-cdms/static/`. A hard refresh alone cannot update those copies |
+| Text displayed by Vue | A translation in `atlantic-languages.js` can supply the visible label even after you edit the HTML |
+
+**During cosmetic work**, edit the source under `installer/src/surface_cdms/wx_config/templates/` or `installer/src/surface_cdms/wx_config/static/`. Leave the collected copies alone. Save a batch of changes, then follow these steps.
+
+1. Run `surface stop-wizard --check` to verify the listener. Wait for any installation to finish. Restarting an idle wizard discards unsubmitted form settings.
+2. If the wizard is already running and idle, run the following command. If it is stopped, use `surface install` instead.
 
 ```bash
-surface stop-wizard --check
+surface install --override
 ```
 
-Use `surface install` when the wizard is stopped. Use `surface install --restart-wizard` only to replace your own idle wizard.
+3. Open the URL printed by the CLI and hard-refresh with Ctrl+Shift+R on Linux or Cmd+Shift+R on macOS. Reopen the relevant step and check the selected language.
+
+`--override` is an alias for `--restart-wizard`. It restarts the idle installer and runs the startup steps again. You can leave the deployed application running. There is no need to recreate the virtual environment, reinstall the package or rebuild the wheel for every text change.
+
+If the old text persists, check which checkout the current shell is using.
+
+```bash
+command -v surface
+python -m pip show surface-cdms
+python -c "import surface_cdms; print(surface_cdms.__file__)"
+```
+
+Look for the active checkout under `Editable project location` and confirm that the executable belongs to `installer/.venv/bin/`. Check the browser's Network panel for the actual script or stylesheet being served.
 
 ### Add a country or replace branding
 
@@ -99,13 +126,62 @@ Work under `installer/src/surface_cdms/wx_config/static/surface_app/`. Use the s
 4. Run `(cd installer && python tests/country_smoke.py)`. Preview the map, defaults, logos and browser tab icon. Check that Git includes the new GeoJSON files and PNGs.
 5. Confirm a fresh installation copies the selected files directly into `surface/api/static/images/branding/` without an extra country folder. Existing default images should remain intact.
 
-### Work on the main application
+### Develop the main application inside the Git checkout
 
-An editable installer does not update a running Docker deployment. For rapid iteration, use a separate development Compose project with explicit bind mounts for the source you are editing. Inspect the effective mounts with `docker compose config` in that project. Keep its output private because it may include credentials. Restart the relevant API or worker process as needed. Changes to image dependencies may require rebuilding the image.
+This workflow lets Git track application files while Docker runs them. Use a dedicated development clone on a test machine. The repository's `.git/` stays in the parent directory, so Git can compare the deployed files with the tracked paths even if the installer recreates the entire `surface/` directory.
 
-**Keep the deployment destination outside the checkout.** The installer manages that destination and can move an existing deployment during replacement. Selecting a source directory in the wizard is unsafe as a shortcut for configuring bind mounts.
+| Purpose | Example path |
+| --- | --- |
+| Repository root and parent directory entered in the wizard | `/home/eltech/surface-cdms` |
+| Deployment directory created by the installer | `/home/eltech/surface-cdms/surface` |
+| API source edited on the host | `/home/eltech/surface-cdms/surface/api` |
+| Same API source inside the API and worker containers | `/surface` |
 
-After changing `surface/`, run `make -C installer artifact` to refresh the snapshot for editable tests. A wheel you built earlier still contains its original snapshot.
+**First installation in a fresh clone**
+
+1. Complete the editable setup above. Run `make -C installer artifact` **while the original source directory is still present**. The installer needs this snapshot to recreate the application. Confirm `surface verify-package` succeeds.
+2. Start `surface install`. Before running the destination checks, open another terminal in the repository root and inspect the original directory.
+
+```bash
+git status --short --untracked-files=all -- surface/
+git status --short --ignored -- surface/
+```
+
+3. Continue only for a clean, freshly cloned source directory. If it contains work in progress, runtime data or a previous live deployment, stop and review it first. Move the original directory outside the checkout to free the destination and keep a recovery copy.
+
+```bash
+backup_dir=$(mktemp -d "$HOME/surface-source.XXXXXXXX") &&
+  mv -- surface "$backup_dir/surface" &&
+  printf 'Original source saved in %s\n' "$backup_dir/surface"
+```
+
+4. In the wizard, choose the **repository root** as the parent. The installer appends `surface` automatically. Confirm the proposed destination ends in `surface-cdms/surface`. Entering the child directory would add a second `surface` component.
+5. Complete the installation. Git may temporarily report deletions between moving the directory and extracting the archive. Never stage that intermediate state. Keep the original copy until you have verified the result.
+6. Before editing, inspect the baseline so you can distinguish files generated by deployment from your changes.
+
+```bash
+git status --short --untracked-files=all -- surface/
+git diff --stat -- surface/
+git diff --summary -- surface/
+surface containers
+```
+
+The supplied Compose configuration mounts `./api:/surface` into the API and worker containers. Changes to those host files are visible inside the containers. Refresh the browser for frontend changes and restart the affected development services when Python modules or cached templates need reloading. Use `surface restart` if the whole development deployment can be interrupted. The wizard's `--override` option only refreshes the installer.
+
+**Stage changes selectively.** For example, after editing the export template, review the exact hunks and the complete staged diff.
+
+```bash
+git diff -- surface/api/wx/templates/wx/data_export.html
+git add -p -- surface/api/wx/templates/wx/data_export.html
+git diff --cached --stat
+git diff --cached
+```
+
+For a new file, review its contents and stage its exact path. Avoid `git add .`, `git add -A` and blanket staging of `surface/`. Pay special attention to generated configuration, selected country assets, local credentials, backups, database files and permission changes.
+
+**Protect the development checkout.** Reinstalling can move this directory. Uninstalling can delete it and Docker volumes. Commit or separately back up your work before either operation. Avoid a blanket `git restore -- surface/` on a working deployment as it can discard edits or overwrite generated configuration.
+
+**Build releases from a clean checkout.** Selective Git staging controls what goes into a commit. The artifact builder reads files directly from disk, including some untracked or ignored files. Push the reviewed changes, then use a separate clean clone of the tested commit for section 6. This keeps local runtime files out of the distributable archive. Use a deployment outside the repository for testing the finished wheel.
 
 ## 3. Test the affected workflows
 

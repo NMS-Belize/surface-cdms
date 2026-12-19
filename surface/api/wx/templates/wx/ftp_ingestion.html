@@ -474,7 +474,7 @@
 
           <v-card-actions class="ftp-dialog-actions">
             <v-spacer></v-spacer>
-            <v-btn dark color="error" @click="fileDetailOpen=false">Close</v-btn>
+            <v-btn dark depressed color="error" @click="fileDetailOpen=false">Close</v-btn>
             <!-- Match the File History table: downloads require the page's write permission. -->
             {% if request|has_any_feature_permission:"ftp-ingestion:write" %}
             <v-btn color="primary" depressed :loading="downloadingId===selectedFile.id" @click="downloadFile(selectedFile)">

@@ -53,15 +53,16 @@
       display: flex;
       justify-content: flex-start;
     }
-    .logo {
-      background-image: url("{% static 'images/branding/logo.png' %}");
-      position: absolute;
-      width: 368px;
-      height: 100px;
-      background-repeat: no-repeat;
-      background-size: cover;
-      background-position: center;
-    }
+.logo {
+    background-image: url("{% static 'images/branding/logo.png' %}");
+    position: absolute;
+    width: 368px;
+    height: 103.5px;
+    background-repeat: no-repeat;
+    background-size: contain;
+    background-position: center;
+    image-rendering: auto;
+}
     .fields {
       width: 100%;
       margin-top: 120px;

@@ -27,7 +27,7 @@ Use `wx_config/static/surface_app/` as the base. For a new ISO3 code, copy the s
 1. Add the country name, ISO2 and ISO3 to `spatial_analysis/countries.json`. Add matching bounds, centre, zoom, time zone and topic defaults to `spatial_analysis/spatial_analysis_coords.json`.
 2. Add `spatial_analysis/ISO3_spatial_analysis/Basemap.geojson` and `shape.png`. Verify that the map encloses the intended territory.
 3. Add `fixtures/ISO3_fixtures/` with wx_country.json, wx_countryisocode.json and wx_administrativeregion.json. Check foreign keys on a fresh test deployment.
-4. Provide six PNGs in `branding/ISO3/` named logo.png, sidebar.png, icon.png, flag.png, agency.png and organization.png. Replace placeholders in place. Keep the two permanent footer images under config_app unchanged.
+4. Provide six PNGs in `branding/ISO3/` named logo.png, logo_stripped.png, circle_logo_small.png, flag.png, agency.png and org_logo.png. Replace placeholders in place. Keep the two permanent footer images under config_app unchanged.
 5. From installer/ run `python tests/country_smoke.py`. Restart the wizard to collect static files, select the country and inspect the tab icon, map and defaults. After installation check `surface/api/static/images/branding/`. Only the selected set goes there, without an ISO3 subdirectory. Original application images stay in place.
 6. Review the files Git will include, especially GeoJSON files. Rebuild the wheel for every distributed change. Use a new beta number once testers have the previous build.
 

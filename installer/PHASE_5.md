@@ -31,11 +31,11 @@ Ansible creates this directory automatically. The installed filenames are the sa
 | Filename | Installer use |
 |---|---|
 | logo.png | Header, country preview and installation result |
-| icon.png | Configuration and result favicon |
-| sidebar.png | Stored for later use |
+| circle_logo_small.png | Configuration and result favicon |
+| logo_stripped.png | Stored for later use |
 | flag.png | Stored for later use |
 | agency.png | Stored for later use |
-| organization.png | Stored for later use |
+| org_logo.png | Stored for later use |
 
 The flag and agency images beside the version always come from config_app/images/bz_flag.png and config_app/images/nms_logo.png. The selected country cannot replace those footer assets.
 

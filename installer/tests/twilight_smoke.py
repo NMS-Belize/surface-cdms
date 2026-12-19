@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as temp:
         for code in ('ATG','BLZ','JAM','BLZ'):
             page.fill('#country-search',code)
             page.click('#region-options [role=option]')
-            page.wait_for_function("""code=>document.querySelector('link[rel=icon]').dataset.source?.includes('/'+code+'/icon.png')""",arg=code)
+            page.wait_for_function("""code=>document.querySelector('link[rel=icon]').dataset.source?.includes('/'+code+'/circle_logo_small.png')""",arg=code)
         page.click('#geo-edit')
         page.locator('#country-map').click(position={'x':120,'y':180})
         page.click('#geo-edit')
