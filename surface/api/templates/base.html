@@ -1213,7 +1213,7 @@
               {% endif %}
 
               {% if request|has_any_feature_permission:"reference-station:read" %}
-                <a id="reference-station" href="{% url 'reference-station' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Reference Threshold<i class="material-icons secondary-content">scatter_plot</i></a>
+                <a id="reference-station" href="{% url 'reference-station' %}" class="left-space hidden-link" onclick="mainOverlayLoader()">Ref. Threshold<i class="material-icons secondary-content">scatter_plot</i></a>
               {% endif %}
 
               {% if request|has_any_feature_permission:"custom-threshold:read" %}
