@@ -3,6 +3,37 @@
 from django.db import migrations, models
 
 
+# Freeze the 1.1 labels here. Fixtures may change independently of this migration.
+LEGACY_NAMES = {
+    4058: ("hhFt1", "Height of Cloud Base", "Height of Cloud Base 1"),
+    4059: ("hhFt2", "Height of Cloud Base", "Height of Cloud Base 2"),
+    4060: ("hhFt3", "Height of Cloud Base", "Height of Cloud Base 3"),
+    4061: ("hhFt4", "Height of Cloud Base", "Height of Cloud Base 4"),
+    4062: ("LOWCLHFt", "Lowest Cloud height", "Lowest Cloud height ft"),
+}
+
+
+def prepare_variable_names(apps, schema_editor):
+    db = schema_editor.connection
+    variables = apps.get_model("wx", "Variable").objects.using(db.alias)
+    # Only rename exact legacy triples. Preserve local labels, IDs and links.
+    # PostgreSQL must finish deferred checks before the following ALTERs.
+    if db.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    for pk, (symbol, old, new) in LEGACY_NAMES.items():
+        variables.filter(pk=pk, symbol=symbol, name=old).update(name=new)
+
+    # A collision with a custom label also stops the atomic migration.
+    for field in ("name", "symbol"):
+        conflicts = (variables.exclude(**{field: None}).order_by().values(field)
+                     .annotate(total=models.Count("pk")).filter(total__gt=1))
+        if conflicts.exists():
+            raise RuntimeError(
+                "wx.0090 requires unique variable %s values. Review duplicate "
+                "records in wx_variable before retrying." % field
+            )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -10,6 +41,8 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # Reversing uniqueness must not recreate duplicate production labels.
+        migrations.RunPython(prepare_variable_names, migrations.RunPython.noop),
         migrations.AlterField(
             model_name='variable',
             name='name',
