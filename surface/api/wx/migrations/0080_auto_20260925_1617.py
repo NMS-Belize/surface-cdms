@@ -10,6 +10,13 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # Django backfills NULLs before each SET NOT NULL. Check deferred
+        # constraints at statement end so no trigger events span the ALTER.
+        # PostgreSQL resets this mode when the atomic migration ends.
+        migrations.RunSQL(
+            "SET CONSTRAINTS ALL IMMEDIATE",
+            reverse_sql=migrations.RunSQL.noop,
+        ),
         migrations.AlterField(
             model_name='variable',
             name='persistence_window',

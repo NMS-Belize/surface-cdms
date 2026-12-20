@@ -11,6 +11,9 @@ Use this guide to change the installer or application, build the Python package 
 | Rehearse an upload | [TestPyPI](#9-rehearse-on-testpypi) |
 | Share a tagged release | [GitHub Releases](#10-publish-a-github-release) |
 | Make the package available through pip | [PyPI](#11-publish-to-pypi) |
+| Clean up after publication | [Remove the build worktree](#remove-the-build-worktree) |
+
+**Releasing Beta 1 from a branch you already pushed?** Start at [Create the release branch once](#create-the-release-branch-once). Then follow sections 6, 7 and 10. Skip sections 8, 9 and 11 for a GitHub-only first beta. Finish with [worktree cleanup](#remove-the-build-worktree).
 
 ### Quick command reference
 
@@ -66,7 +69,7 @@ The installer uses Django with its own SQLite history. The application uses Post
 
 ### Start or resume a branch
 
-For a new checkout, use Git to preserve executable permissions.
+For a new checkout, use Git to preserve executable permissions. The example starts from stable `main`. Once `release/1.1` exists, base 1.1 work on that branch using the commands in section 5.
 
 ```bash
 git clone https://github.com/NMS-Belize/surface-cdms.git
@@ -272,12 +275,13 @@ git diff --cached --check
 git diff --cached
 ```
 
-The example stages selected edits to tracked installer files. Use `git add -- path/to/new-file` for each reviewed new file, substituting its actual path. Keep credentials, environment files, database dumps, local histories, virtual environments and generated distributions out of the commit.
+The merge example below assumes the release branch already exists. For the original installer branch before Beta 1, use `git merge origin/main` instead and follow section 5 after pushing. The example stages selected edits to tracked installer files. Use `git add -- path/to/new-file` for each reviewed new file, substituting its actual path. Keep credentials, environment files, database dumps, local histories, virtual environments and generated distributions out of the commit.
 
 ```bash
 git commit -m "Refine installer layout and country selection"
 git fetch origin
-git merge origin/main
+# Use origin/main for changes targeting stable main.
+git merge origin/release/1.1
 ```
 
 Resolve conflicts, run the relevant checks again and confirm the current branch before pushing.
@@ -287,7 +291,7 @@ git branch --show-current
 git push -u origin HEAD
 ```
 
-Open a pull request into `main`. Later commits on the same branch can use `git push`. This updates the branch on GitHub. Tags and downloadable releases are separate steps.
+Open a pull request into `release/1.1` for 1.1 development. Reserve the release branch’s pull request into `main` for stable approval. Later commits on the same branch can use `git push`. This updates the branch on GitHub. Tags and downloadable releases are separate steps.
 
 ### Pull request template
 
@@ -326,43 +330,133 @@ Use one number for the application snapshot and installer. GitHub tags take a le
 
 Use a new beta while adding features. Move to an RC once the scope is settled. If a shared build changes, issue a new number. For future releases, a compatible feature could become 1.2.0 and a breaking interface change could become 2.0.0.
 
-### Prepare beta 2
+### Branch policy for 1.1
 
-Start from the reviewed changes. On a release branch, update both version declarations in one operation.
+| Branch | Purpose | Pull request destination |
+| --- | --- | --- |
+| `feature/installer-redesign-update` | Starting point for Beta 1 | Create `release/1.1` at the reviewed commit |
+| `feature/*` and `fix/*` for 1.1 | Country additions, application work and fixes | `release/1.1` |
+| `release/1.1` | One integration branch for every 1.1 beta and RC | `main` after approval |
+| `main` | Stable releases | Tag the approved stable commit here |
+
+Each tag preserves a single tested commit. The branch advances with development. Beta 1 can be published while `main` stays on the previous stable release. Use a separate clean clone for branch operations if your usual checkout contains a live deployment.
+
+### Create the release branch once
+
+From the repository root, confirm the intended remote and check for an existing branch.
 
 ```bash
-git switch main
-git pull --ff-only origin main
-git switch -c release/1.1.0-beta.2
+git remote -v
+git fetch origin --tags
+git status -sb
+git branch -a --list 'release/1.1' 'remotes/origin/release/1.1'
+```
+
+If the branch already exists, skip creation. Switch to it with `git switch release/1.1` or, for a remote-only branch, `git switch --track origin/release/1.1`. If Beta 1 was already published, leave its tag alone and move to the next beta.
+
+For the first release only, start with a clean checkout. Inspect the last commit and confirm it includes the latest installer changes.
+
+```bash
+git switch feature/installer-redesign-update
+git pull --ff-only origin feature/installer-redesign-update
+git log -1 --oneline
+git switch -c release/1.1
+git push -u origin release/1.1
+```
+
+Check `VERSION` and `installer/pyproject.toml`. If they already say `1.1.0-beta.1` and `1.1.0b1`, skip the version change. Confirm the changelog is current and **go directly to section 6**. If needed, use the version procedure below with the intended label before building.
+
+### Prepare Beta 2 and later betas
+
+After publishing Beta 1, return to your primary checkout. Start each change from the latest release branch.
+
+```bash
+git switch release/1.1
+git pull --ff-only origin release/1.1
+git switch -c feature/country-branding
+```
+
+Develop and test the change, then follow section 4. Set the pull request base to `release/1.1`. Repeat with a separate branch for application changes. Once the planned changes have merged, return to the release branch.
+
+```bash
+git switch release/1.1
+git pull --ff-only origin release/1.1
 source installer/.venv/bin/activate
 make version-set VERSION=1.1.0-beta.2
-python scripts/version.py
 make dev
+make version
 git diff -- VERSION installer/pyproject.toml
 ```
 
-The helper prints `Repository 1.1.0-beta.2 | Python 1.1.0b2 | Git tag v1.1.0-beta.2`. It edits the version files only. Update `CHANGELOG.md` manually with features, supported countries, migration notes and known limitations. Review the README and public configuration defaults.
+If the primary checkout has no virtual environment yet, create it as described in section 2. Expect `Repository 1.1.0-beta.2 | Python 1.1.0b2 | Git tag v1.1.0-beta.2`. Edit `CHANGELOG.md` to describe changes since Beta 1, supported countries, migration notes and limitations. Review the diff before committing.
 
 ```bash
 git add -- VERSION installer/pyproject.toml CHANGELOG.md
 git diff --cached
 git commit -m "Prepare SURFACE CDMS 1.1.0-beta.2"
-git push -u origin HEAD
+git push origin release/1.1
 ```
 
-Use section 4 for review. For a release from merged code, switch back to `main` and pull with `--ff-only` after the merge. For a team beta from a reviewed branch, use that branch's agreed commit. Check that the checkout contains the intended application updates before building.
+If branch protection requires review, do the version edit on a short-lived branch and merge its pull request into `release/1.1` first. Repeat sections 6, 7 and 10 for each new beta. Use section 8 to test upgrading the CLI from the previous beta.
+
+### Move from beta to release candidate
+
+When features are complete, freeze the scope and repeat the version procedure on `release/1.1` using `make version-set VERSION=1.1.0-rc.1`. Update the commit message and changelog accordingly. Test, tag and publish the RC as a prerelease. Route fixes into the same release branch. If a fix changes a distributed candidate, increment to `1.1.0-rc.2` and repeat. Preserve all previous tags.
+
+### Approve and merge the stable release
+
+1. After candidate approval, reconcile any recent changes from `main` through review. Test the combined code and issue another RC if behaviour changed.
+2. On the release line, set `make version-set VERSION=1.1.0`, refresh the editable environment with `make dev`, check `make version`, and finalize the changelog. Commit and push the stable version files using the procedure above.
+3. On GitHub, open a pull request with **base** `main` and **compare** `release/1.1`. Include the approved RC tag, test results and upgrade notes. Review any differences from the RC. Merge after checks and review pass.
+4. Fetch the merged result. Compare it with the merge result on GitHub, especially if another change landed on `main`.
+
+```bash
+git switch main
+git pull --ff-only origin main
+git log -1 --oneline
+make version
+```
+
+Build and retest the merged commit using section 6. Confirm `VERSION` is `1.1.0` and the build commit matches the approved result. Tag that tested commit as `v1.1.0`. Leave the prerelease checkbox clear. Publish to PyPI only when approved. Keep the release branch if maintenance work is planned.
 
 ## 6. Build the release
 
-Use a clean checkout of the exact commit you intend to tag. Check for untracked files too. The archive builder reads the filesystem, so local files can enter a build even if Git ignores them. Review any workflows in `.github/workflows/` for automatic publishing before pushing a tag or publishing a release.
+### Create a clean build worktree
+
+Use a new Bash terminal in the primary checkout. A detached worktree shares Git history and tags with the original checkout while providing separate files. It keeps ignored runtime configuration and uncommitted changes out of the archive. Check the remote commit before proceeding.
 
 ```bash
-git status --short
-git log -1 --oneline
+REPO=$(git rev-parse --show-toplevel)
+cd "$REPO"
+git fetch origin --tags
+SOURCE=origin/release/1.1
+git log -1 --oneline "$SOURCE"
+git worktree list
+```
+
+For **stable only**, set `SOURCE=origin/main` and check `git log -1 --oneline "$SOURCE"` again. If the tip has advanced, select the approved commit by its full hash instead. Confirm you have the expected source before building.
+
+```bash
+RELEASE_COMMIT=$(git rev-parse "$SOURCE^{commit}")
+BUILD_DIR="$(dirname "$REPO")/surface-beta-build"
+git worktree add --detach "$BUILD_DIR" "$RELEASE_COMMIT" &&
+  cd "$BUILD_DIR"
+git status -sb
+git rev-parse HEAD
+git ls-files .github/workflows/
+```
+
+Stop if the worktree already exists or the printed hash differs from `$RELEASE_COMMIT`. A detached HEAD is expected. Review any tag or release automation before publishing. Do not start a SURFACE deployment inside this temporary worktree.
+
+### Build and verify
+
+Stay in the build terminal for sections 6–11. Create a fresh virtual environment here even if the primary checkout already has one.
+
+```bash
+python3 -m venv installer/.venv
 source installer/.venv/bin/activate
 make dev
-python scripts/version.py
-RELEASE_COMMIT=$(git rev-parse HEAD)
+make version
 make release
 make verify
 ```
@@ -386,11 +480,11 @@ The package target cannot detect application edits made since the last archive. 
 
 ### Identify the files
 
-| Beta 2 output | Use |
+| Beta 1 output | Use |
 | --- | --- |
-| `dist/surface-app-v1.1.0-beta.2.tar.gz` | Application snapshot also copied into the installer's artifacts directory |
-| `installer/dist/surface_cdms-1.1.0b2-py3-none-any.whl` | Installable Python wheel with the embedded application |
-| `installer/dist/surface_cdms-1.1.0b2.tar.gz` | Python source distribution, also called the sdist |
+| `dist/surface-app-v1.1.0-beta.1.tar.gz` | Application snapshot also copied into the installer's artifacts directory |
+| `installer/dist/surface_cdms-1.1.0b1-py3-none-any.whl` | Installable Python wheel with the embedded application |
+| `installer/dist/surface_cdms-1.1.0b1.tar.gz` | Python source distribution, also called the sdist |
 | `installer/dist/SHA256SUMS` | Checksums for the wheel and sdist |
 
 ### Select and verify the exact build
@@ -441,7 +535,7 @@ On a disposable Ubuntu test host, copy the wheel, sdist and manifest into an emp
 sha256sum -c SHA256SUMS
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ./surface_cdms-1.1.0b2-py3-none-any.whl
+python -m pip install ./surface_cdms-1.1.0b1-py3-none-any.whl
 surface verify-package
 surface doctor --preflight --parent "$HOME" --port 8080
 surface install
@@ -520,34 +614,37 @@ git fetch origin --tags
 git remote -v
 git status --short
 git show -s --oneline "$RELEASE_COMMIT"
+git branch -r --contains "$RELEASE_COMMIT"
+printf 'Tag %s at %s\n' "$TAG" "$RELEASE_COMMIT"
+make verify
 git tag --list "$TAG"
 git ls-remote --tags origin "refs/tags/$TAG"
 ```
 
-Confirm the remote is the intended repository, the tested commit has been pushed and both tag queries are empty. If a tag already exists, verify where it points. Reuse it only for the same intended release. Never force-move a published tag.
+For Beta 1, expect `v1.1.0-beta.1` and `origin/release/1.1` in the branches containing the commit. For stable, require `origin/main`. Confirm the remote is the intended repository, the tested commit has been pushed and both tag queries are empty. If a tag already exists, verify where it points. Reuse it only for the same intended release. Never force-move a published tag.
 
 ```bash
-git tag -a "$TAG" "$RELEASE_COMMIT" -m "SURFACE CDMS $TAG"
-git push origin "refs/tags/$TAG"
+git tag -a "$TAG" "$RELEASE_COMMIT" -m "SURFACE CDMS $TAG" &&
+  git push origin "refs/tags/$TAG"
 git rev-parse "$TAG^{commit}"
 ```
 
 The printed hash should equal the one recorded in section 6. Pushing only the named tag avoids publishing unrelated local tags.
 
 1. Open [SURFACE CDMS releases](https://github.com/NMS-Belize/surface-cdms/releases) and choose **Draft a new release**.
-2. Select the existing tag, for example `v1.1.0-beta.2`. Give it a clear title such as **SURFACE CDMS 1.1.0 Beta 2**.
+2. Select the existing tag, for example `v1.1.0-beta.1`. Give it a clear title such as **SURFACE CDMS 1.1.0 Beta 1**.
 3. Summarize the changes, supported countries, tested systems, install command, restoration behaviour and known issues. Include the tested commit and identify any tests still pending.
 4. Attach the exact wheel, Python sdist and `installer/dist/SHA256SUMS`. GitHub's generated source archives are repository snapshots and may omit generated assets.
 5. Select **This is a pre-release** for betas and RCs. Keep it off for an approved stable version. Save a draft for review, then publish when ready.
 6. Download the three assets into an empty directory and run `sha256sum -c SHA256SUMS`. Confirm the release points to the tested tag.
 
-For a GitHub-only beta, stop here. A GitHub release does not itself publish to PyPI unless repository automation does so.
+For a GitHub-only beta, skip section 11 and [clean up the worktree](#remove-the-build-worktree). A GitHub release does not itself publish to PyPI unless repository automation does so.
 
 ## 11. Publish to PyPI
 
 Use this step when public Python distribution is approved. Check [the existing project](https://pypi.org/project/surface-cdms/) and any publishing automation first. If a workflow already uploaded this version, verify it instead of uploading again.
 
-For a stable release after an RC, start again at section 5 with `python scripts/version.py --set 1.1.0`. Rebuild and retest because the version is embedded in package metadata and filenames. Renaming an RC wheel leaves the old metadata inside.
+For stable publication, use the verified files built from the approved merge on `main`. Renaming an RC wheel leaves the old version in its metadata.
 
 Create a separate project-scoped token in [PyPI account settings](https://pypi.org/manage/account/token/). Use the production token at the prompt. Upload the exact files tested for this version. A beta upload to this endpoint is public even though pip usually prefers stable versions.
 
@@ -586,6 +683,31 @@ After publication, users can select a release with pip.
 | Pin the approved stable release | `python -m pip install "surface-cdms==1.1.0"` |
 
 Pin the exact version for reproducible tests. The `--pre` flag permits newer candidates too.
+
+## Remove the build worktree
+
+Use these steps after each beta, RC or stable release once you have verified the uploaded assets and finished any planned index uploads. Worktree removal can discard ignored files, including the virtual environment and distributions. Preserve the tested files first.
+
+```bash
+ARCHIVE="$HOME/surface-release-assets/$TAG"
+mkdir -p "$HOME/surface-release-assets"
+mkdir "$ARCHIVE" &&
+  cp "$WHEEL" "$SDIST" "$DIST/SHA256SUMS" "$ARCHIVE/" &&
+  printf '%s\n' "$RELEASE_COMMIT" > "$ARCHIVE/commit.txt" &&
+  (cd "$ARCHIVE" && sha256sum -c SHA256SUMS)
+git -C "$BUILD_DIR" status --short --ignored
+```
+
+Continue only after both hashes pass. If the archive directory exists, check its contents before choosing a fresh destination. Keep any work you need outside the temporary directory. If the builder changed tracked generated files, review those exact paths with `git diff` and resolve them in the disposable checkout before removal.
+
+```bash
+deactivate
+cd "$REPO" &&
+  git worktree remove "$BUILD_DIR" &&
+  git worktree list
+```
+
+If removal fails, inspect the reported files and preserve local changes. Avoid forced removal. If you closed the terminal, run `git worktree list` in the original repository, confirm the temporary path and use that path explicitly. Removing the worktree leaves the branch, tags and published assets intact.
 
 ## 12. Troubleshooting and recovery
 
