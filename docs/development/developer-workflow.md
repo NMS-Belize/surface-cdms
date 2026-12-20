@@ -232,6 +232,16 @@ For a new file, review its contents and stage its exact path. Avoid `git add .`,
 
 **Build releases from a clean checkout.** Selective Git staging controls what goes into a commit. The artifact builder reads files directly from disk, including some untracked or ignored files. Push the reviewed changes, then use a separate clean clone of the tested commit for section 6. This keeps local runtime files out of the distributable archive. Use a deployment outside the repository for testing the finished wheel.
 
+### Prepare existing data for new constraints
+
+**Whenever we introduce a new database constraint, we should include a data migration that prepares existing production databases for that constraint wherever a safe, deterministic correction exists.**
+
+- Check representative backups for duplicates, NULLs and values outside the new limits. A fresh install can pass even when an upgrade fails.
+- Run the correction before the constraint. Use historical models from `apps.get_model` and the database alias from `schema_editor.connection`. Freeze known mappings in the migration. Preserve primary keys, observations and local customisations.
+- Keep ambiguous changes out of shared migrations. For example, `wx.0090` corrects known variable labels. Station names and aliases must each be globally unique under `wx.0093`. Review local station conflicts with the operator because manual imports use those labels.
+- Test on PostgreSQL with a fresh database, an older backup, already-correct rows and unresolved conflicts. Check rollback, retry and preservation of existing links. Never fake a failed constraint or replay initial fixtures on a restored database.
+- Document recovery steps in the pull request. A migration already recorded as applied will not run again. Use a follow-up migration for upgrades that also need to update already-migrated databases.
+
 ## 3. Test the affected workflows
 
 The env/production.env.template under the Ansible project is a package input. Use placeholders only. The wizard writes a private runtime production.env per run. Do not log form bodies, Runner payloads or encoded account values. Base64 is reversible. Add only known-safe diagnostic phrases to tasks.py. Never commit a real environment file.
