@@ -53,7 +53,7 @@ def records():
     return {k: v for k, v in found.items() if not v.get("removed")}
 
 
-RECOVERY = {"FAILURE", "CANCELLED", "TIMEOUT", "INTERRUPTED"}
+RECOVERY = {"RECOVERY_REQUIRED", "FAILURE", "CANCELLED", "TIMEOUT", "INTERRUPTED"}
 
 
 def retention(record):

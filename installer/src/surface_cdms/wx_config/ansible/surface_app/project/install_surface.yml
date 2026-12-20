@@ -337,7 +337,9 @@
         - name: Wait for PostgreSQL to accept connections
           become: true
           ansible.builtin.command:
-            argv: [docker, compose, exec, -T, postgres, pg_isready, -h, 127.0.0.1]
+            # Resolve these inside PostgreSQL, never in the wizard or host shell.
+            expand_argument_vars: false
+            argv: [docker, compose, exec, -T, postgres, sh, -ec, 'exec pg_isready -h 127.0.0.1 -U "${POSTGRES_USER:?}" -d "${POSTGRES_DB:?}"']
             chdir: "{{ surface_repo_path }}"
           changed_when: false
           register: pg_ready

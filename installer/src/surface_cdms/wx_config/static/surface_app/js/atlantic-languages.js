@@ -2,6 +2,10 @@
 // Paths, inputs, credentials, logs and literal confirmation phrases stay intact.
 (() => {
 const strings = `
+Next steps|Próximos pasos|Prochaines étapes
+The restored database is paused before application startup. Keep your backup and the database container.|La instalación está en pausa antes de iniciar la aplicación. Conserva la copia de seguridad y el contenedor de la base de datos.|L’installation est suspendue avant le démarrage de l’application. Conservez la sauvegarde et le conteneur de la base de données.
+Review the failed step and correct the migration. Exit this wizard, then run|Revisa el paso fallido y corrige la migración. Sal del asistente y ejecuta|Vérifiez l’étape en échec et corrigez la migration. Quittez cet assistant et lancez
+Recovery checks the database again without extracting the backup or loading fixtures.|La recuperación vuelve a comprobar la base de datos sin extraer la copia ni cargar datos iniciales.|La reprise vérifie à nouveau la base sans extraire la sauvegarde ni charger les données initiales.
 Cancel installation?|¿Cancelar la instalación?|Annuler l’installation ?
 The installer will stop. Changes already made will remain on this machine.|El instalador se detendrá. Los cambios realizados permanecerán en este equipo.|Le programme d’installation va s’arrêter. Les modifications déjà effectuées seront conservées sur cet ordinateur.
 Keep installing|Continuar instalación|Continuer l’installation

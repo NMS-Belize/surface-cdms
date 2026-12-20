@@ -18,7 +18,7 @@ from surface_cdms.runtime import installation_lock
 from .models import AnsibleEvent, AnsibleRun
 from .utils import process_form
 from .checks import approved
-from surface_cdms import runtime as rt
+from surface_cdms import runtime as rt, recovery
 from surface_cdms.previous import remember, session_tag, release_previous
 from datetime import timedelta
 from pathlib import Path
@@ -46,6 +46,7 @@ def finish(run, status, message=""):
                             install_duration_seconds=seconds, install_duration_minutes=round(seconds / 60, 2))
             rt.save(rt.META, metadata)
             rt.DRAFT.unlink(missing_ok=True)
+            recovery.CHECKPOINT.unlink(missing_ok=True)
         elif owned:
             rt.invalidate(root)
     except (OSError, ValueError, TypeError):
@@ -156,7 +157,10 @@ def execute(run, directory, playbook):
                    "playbook_on_play_start", "playbook_on_start", "playbook_on_stats",
                    "runner_item_on_ok", "runner_item_on_failed", "runner_on_retry"}
 
+    migration_failed = False
+
     def event_handler(event):
+        nonlocal migration_failed
         # Store structured diagnostics only. Raw Runner output may contain
         # passwords, module arguments, environment dumps or FTP URLs.
         data = event.get("event_data") or {}
@@ -172,8 +176,15 @@ def execute(run, directory, playbook):
         if type(code) is int:
             line += f" (exit {code})"
         if kind in ("runner_on_failed", "runner_on_unreachable"):
-            # Only expose fixed migration diagnostics.
-            for phrase in ("404 Not Found", "No space left on device", "Permission denied",
+            # Invocation arguments include the entire migration script, including
+            # every possible error. Only inspect actual process output.
+            diagnostic = " ".join(str(result.get(k, "")) for k in ("stderr", "stdout", "msg")) if isinstance(result, dict) else ""
+            if kind == "runner_on_failed" and task in (recovery.MIGRATE, recovery.VERIFY):
+                migration_failed = True
+                step = re.search(r"Failed step wx\.([0-9]{4})\b", diagnostic)
+                if step:
+                    line += " - wx." + step[1]
+            for phrase in ("Pending trigger events", "404 Not Found", "No space left on device", "Permission denied",
                            "Unknown SURFACE migration history", "Inconsistent migration history", "Database migration failed",
                            "Conflicting migration branches", "Reverse migration blocked", "Pending migrations remain",
                            "Connection refused", "Address already in use", "Temporary failure resolving",
@@ -183,7 +194,7 @@ def execute(run, directory, playbook):
                            "Replacement was not approved or old services are running",
                            "Destination changed after approval", "Parent directory changed",
                            "Check Docker daemon access and the Compose v2 plugin"):
-                if phrase.lower() in " ".join(str(result).lower().split()):
+                if phrase.lower() in " ".join(diagnostic.lower().split()):
                     line += " - " + phrase
             # Keep diagnostics specific without logging raw Ansible output.
             if isinstance(result, dict):
@@ -215,6 +226,13 @@ def execute(run, directory, playbook):
         finish(run, "CANCELLED", "Cancelled. Review partial changes before retrying.")
     elif result.status == "timeout":
         finish(run, "TIMEOUT", "Installation exceeded the configured time limit.")
+    elif migration_failed:
+        try:
+            recovery.save(rt.session(), run.task_id)
+        except Exception:
+            finish(run, "FAILURE", "Migration failed. No verified restore checkpoint. Inspect the database before retrying.")
+        else:
+            finish(run, "RECOVERY_REQUIRED", "Correct the migration, then run surface install --resume.")
     else:
         finish(run, "FAILURE", f"Playbook failed with exit code {result.rc}.")
 

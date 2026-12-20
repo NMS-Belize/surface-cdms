@@ -26,9 +26,19 @@ def inspect_database(connection):
 
 def restore(connection, command):
     if inspect_database(connection):
+        import io
+        import re
+        import sys
+        progress = io.StringIO()
         try:
-            command("migrate", interactive=False)
-        except Exception:
+            command("migrate", interactive=False, stdout=progress)
+        except Exception as exc:
+            # Never emit a traceback or SQL containing restored data.
+            step = re.search(r"Applying wx\.([0-9]{4})\w*\.\.\.\s*$", progress.getvalue())
+            if step:
+                print("Failed step wx." + step[1], file=sys.stderr)
+            if "pending trigger events" in str(exc).lower():
+                print("Pending trigger events", file=sys.stderr)
             raise SystemExit("Database migration failed") from None
         if inspect_database(connection):
             raise SystemExit("Pending migrations remain")

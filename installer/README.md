@@ -52,3 +52,24 @@ If installation stops, inspect the failed step and download the structured log. 
 The application user manual is [available here](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link).
 
 Installer license is GPL-3.0-only. See LICENSE.
+
+### Resume a paused database restore
+
+If the installer reports `RECOVERY_REQUIRED`, keep the original backup, the
+restored directory and the running database and cache containers. Exit the wizard.
+Review the failed step and correct the underlying migration problem in the
+installed application before retrying. Do not start workers, fake migrations,
+load fixtures, uninstall or delete volumes during recovery.
+
+Run `surface install --resume` as the same OS user with the same installer
+version. Confirm the displayed path. If you requested a new administrator,
+enter the intended details again. Recovery checks the latest run, directory,
+configuration, Docker project, database container and PostgreSQL cluster.
+It checks credentials and migrations again before finishing setup. It does
+not fetch or extract the backup again. Review any new reference data manually
+after success.
+
+This command needs a checkpoint created by this installer at a restore
+migration failure. It cannot adopt older failures, a replaced container or a
+different deployment. If verification fails, keep the restored files and
+investigate before starting another installation.

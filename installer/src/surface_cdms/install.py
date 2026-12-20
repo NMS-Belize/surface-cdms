@@ -24,10 +24,10 @@ WEBAPP_PROJECT_PATH = PACKAGE_DIR / "wx_config"
 ARTIFACTS_DIR = PACKAGE_DIR / "artifacts"
 
 
-def wx_configuration(sudo_password, restart_wizard=False, dev=False):
+def wx_configuration(sudo_password, restart_wizard=False, dev=False, resume=False):
     """Hold the lock during bootstrap. The Django wizard hands deployment to a separate worker."""
     try:
-        with installation_lock():
+        with installation_lock() as fd:
             if restart_wizard:
                 wizard.stop_locked()
             elif not wizard.available():
@@ -59,6 +59,9 @@ def wx_configuration(sudo_password, restart_wizard=False, dev=False):
                     return False
                 subprocess.run([sys.executable, "manage.py", "prepare_history"],
                                cwd=WEBAPP_PROJECT_PATH, check=True)
+                if resume:
+                    from . import recovery
+                    task_id = recovery.prepare(root, sudo_password)
                 url = "http://127.0.0.1:52376/"
                 # Only the HTTP process needs live assets. Bootstrap and the
                 # deployment playbooks continue to use their regular settings.
@@ -79,20 +82,25 @@ def wx_configuration(sudo_password, restart_wizard=False, dev=False):
                         break
                     try:
                         with urllib.request.urlopen(url, timeout=1):
-                            ready = True
-                            runtime.log("Wizard ready")
-                            click.echo(f"Open {url} to configure SURFACE.")
-                            click.launch(url)
-                            return True
+                            pass
                     except OSError:
                         time.sleep(0.5)
+                        continue
+                    if resume:
+                        recovery.launch(task_id, root, fd)
+                        url += f"install-surface/config-complete/{task_id}/"
+                    ready = True
+                    runtime.log("Wizard ready")
+                    click.echo(f"Open {url} to monitor recovery." if resume else f"Open {url} to configure SURFACE.")
+                    click.launch(url)
+                    return True
                 raise RuntimeError("Wizard startup failed")
             finally:
                 if not ready:
                     if server and server.poll() is None:
                         server.terminate()
                     runtime.discard(root)
-    except click.ClickException:
+    except (click.ClickException, click.Abort):
         raise
     except BlockingIOError:
         click.echo("Installation or startup in progress. View http://127.0.0.1:52376/", err=True)

@@ -92,10 +92,19 @@
                 <strong id="step-label">Last step</strong>
                 <span id="last-step"></span>
                 <p id="guidance"></p>
+                <div id="resume-steps" hidden>
+                    <strong>Next steps</strong>
+                    <p>The restored database is paused before application startup. Keep your backup and the database container.</p>
+                    <p>Review the failed step and correct the migration. Exit this wizard, then run</p>
+                    <code>surface install --resume</code>
+                    <p>Recovery checks the database again without extracting the backup or loading fixtures.</p>
+                </div>
+                <div id="normal-retry">
                 <p>Check for partial changes before retrying. Run <code>surface previous</code> <span>to locate retained installations.</span></p>
                 <p id="restart-note"><span>Exit and run</span> <code>surface install</code> <span>to authenticate again.</span></p>
                 <p>Review saved settings, re-enter credentials and repeat system checks. A retry starts from the beginning.</p>
                 <a hidden id="retry" href="{% url 'configure_surface' %}">Review settings</a>
+                </div>
             </aside>
             <p id="admin-verified" hidden>Administrator credentials verified in the running application. Sign in with your username.</p>
             <div id="restore-result" role="status" hidden style="padding:12px 16px;background:#eef7f4;border-left:4px solid #25836c;border-radius:6px;color:#263b37;text-align:left">
@@ -339,6 +348,9 @@
                 byId("step-label").textContent = data.failed_task ? "Failed step" : "Last step";
                 byId("last-step").textContent = data.failed_task || data.current_task || "—";
                 byId("guidance").textContent = advice[data.hint] || advice.general;
+                const paused = data.status === "RECOVERY_REQUIRED";
+                byId("resume-steps").hidden = !paused;
+                byId("normal-retry").hidden = paused;
                 byId("retry").hidden = !data.can_retry;
                 byId("restart-note").hidden = !!data.can_retry;
             }
