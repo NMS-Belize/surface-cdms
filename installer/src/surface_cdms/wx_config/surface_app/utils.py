@@ -63,6 +63,8 @@ def process_form(form, install_type):
         previous["previous_directory"] = str(parent / (".surface-previous-" + (root / "run").read_text()) / "surface")
     rt.save(root / "pending.json", {
         **previous,
+        "docker_access_requested": bool(data.get("docker_access")),
+        "django_debug": bool(data.get("django_debug")),
         "metadata_version": 2, "installation_id": (root / "run").read_text(),
         "installation_mode": "restore" if restore else "fresh", "installation_type": "local",
         "surface_repo_path": str(repo) + "/", "compose_file": str(repo / "docker-compose.yml"),
@@ -72,8 +74,11 @@ def process_form(form, install_type):
     })
     prod = env / "production.env"
     defaults = prod.read_text().split("# USER MODIFIED SETTINGS")[0]
+    # Always take debug from this wizard. An imported backup must never turn it on.
+    defaults = "".join(line for line in defaults.splitlines(keepends=True)
+                       if not line.strip().startswith("SURFACE_DJANGO_DEBUG="))
     settings = {k.upper(): data[k] for k in REGIONAL + ("lrgs_user", "lrgs_password")}
-    settings.update(SURFACE_CDMS_VERSION=version, SURFACE_SECRET_KEY=data["surface_secret_key"],
+    settings.update(SURFACE_DJANGO_DEBUG=bool(data.get("django_debug")), SURFACE_CDMS_VERSION=version, SURFACE_SECRET_KEY=data["surface_secret_key"],
                     SURFACE_SECRET_ENCRYPTION_KEY=data["surface_encryption_key"],
                     SURFACE_DB_PASSWORD=data["surface_database_password"],
                     POSTGRES_PASSWORD=data["surface_database_password"])

@@ -2,13 +2,12 @@
 .geo-heading,.geo-actions {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px}
 .geo-heading h2 {font-size:1.28rem; margin:0 0 6px; letter-spacing:-.025em}
 .geo-heading p,#geo-empty {color:#586371;line-height:1.5;font-size:15px;margin:0}
-.geo button {font-family:inherit; font-size:14px; font-weight:600; color:#145995; background:white; padding:10px 14px; border-radius:7px; border:1px solid #b9cce0;cursor:pointer}
-.geo button:hover {background:#edf5fc}
+.geo button:not(.v-btn) {font-family:inherit; font-size:14px; font-weight:600; color:#145995; background:white; padding:10px 14px; border-radius:7px; border:1px solid #b9cce0;cursor:pointer}
+.geo button:not(.v-btn):hover {background:#edf5fc}
 .geo-layout {display:grid; grid-template-columns:minmax(0,1fr) minmax(285px,32%);border:1px solid #d5dde6;border-radius:14px;overflow:hidden;margin-top:18px}
 .geo-map {position:relative;min-width:0;isolation:isolate}
 #country-map {width:100%;height:100%;min-height:440px;background:#d9ebf3;outline-offset:-3px}
 .geo aside {padding:24px;min-width:0}
-.geo label {color:#293342; font-weight:600; font-size:14px; display:block;margin:0 0 6px}
 .geo .form-control {width:100%;max-width:none;box-sizing:border-box;margin:0 0 14px;border:1px solid #c6d0dc;border-radius:7px;padding:10px;color:#253242;font-size:15px}
 #country-logo {width:100%;height:62px;object-fit:contain;object-position:left;margin:6px 0 14px}
 #geo-location {font-size:19px;font-weight:600}
@@ -28,6 +27,3 @@
 .geo .country-pin.selected {background:#cc4e11;box-shadow:0 0 0 6px #ed842a40}
 .geo .country-pin:focus,.geo .country-cluster:focus {outline:3px solid #ee9426}
 @media(max-width:900px){.geo-layout,.geo-grid{grid-template-columns:minmax(0,1fr)}.geo aside{padding:16px}#country-map{min-height:320px}}
-#geo-list {margin-top:14px;max-height:220px;overflow:auto;border-top:1px solid #dbe1e6}
-#geo-list button {display:block; width:100%; color:#28343f; text-align:left; padding:10px 4px; border:none; border-bottom:1px solid #edf0f2; border-radius:0;font-weight:400}
-#geo-list span {display:inline-block;width:38px;color:#14609b;font-weight:600}

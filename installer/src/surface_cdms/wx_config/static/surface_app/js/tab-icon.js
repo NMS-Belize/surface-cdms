@@ -1,49 +1,54 @@
-// Keep the current favicon until its replacement has decoded successfully.
+// The browser icon always uses the packaged SURFACE artwork.
+// Decode the new header first so slow responses never flash a blank image.
 (() => {
-  const original = document.querySelector('link[rel="icon"]');
-  const fallback = original.dataset.fallback || original.href;
   let revision = 0;
-
-  async function render(url) {
+  window.showSurfaceLogo = async (url) => {
+    const host = document.getElementById('wizard-brand');
+    const id = ++revision;
     const image = new Image();
+    image.alt = '';
     image.src = url;
-    await image.decode();
-
-    // Fit rectangular country artwork into a square, transparent tab icon.
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    const ratio = 64 / Math.max(image.naturalWidth, image.naturalHeight);
-    const w = image.naturalWidth * ratio;
-    const h = image.naturalHeight * ratio;
-    ctx.drawImage(image, (64 - w) / 2, (64 - h) / 2, w, h);
-    const png = canvas.toDataURL('image/png');
-    const check = new Image();
-    check.src = png;
-    await check.decode();
-    return png;
-  }
-
-  window.setSurfaceTabIcon = async url => {
-    const current = ++revision;
-    for (const source of new Set([url, fallback])) {
-      if (!source || current !== revision) return;
-      try {
-        const png = await render(source);
-        if (current !== revision) return;
-        const icon = document.createElement('link');
-        icon.rel = 'icon';
-        icon.type = 'image/png';
-        icon.setAttribute('sizes', '64x64');
-        icon.href = png;
-        icon.dataset.source = source;
-        document.querySelector('link[rel="icon"]').replaceWith(icon);
-        return;
-      } catch {
-        // Another request may already have selected a different country.
-      }
+    try {
+      await image.decode();
+    } catch {
+      if (id === revision) host.replaceChildren();
+      return;
     }
+    if (id !== revision) return;
+    host.append(image);
+    const finish = () => {
+      if (image.isConnected) host.replaceChildren(image);
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !image.animate) return finish();
+    const fade = image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    fade.onfinish = () => {
+      if (id === revision) finish();
+    };
   };
-  window.setSurfaceTabIcon(original.href);
 })();
+
+// Preserve native navigation for modified clicks and reduced motion.
+document.addEventListener('DOMContentLoaded', () => {
+  const home = document.getElementById('wizard-brand');
+  home?.addEventListener('click', (event) => {
+    // Keep the shared background and header steady while the card fades.
+    const card = document.getElementById('installer-ui');
+    if (
+      event.button ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !card?.animate
+    )
+      return;
+    event.preventDefault();
+    const fade = card.animate([{ opacity: 1 }, { opacity: 0.05 }], {
+      duration: 150,
+      fill: 'forwards',
+    });
+    window.addEventListener('pageshow', () => fade.cancel(), { once: true });
+    fade.onfinish = () => location.assign(home.href);
+  });
+});

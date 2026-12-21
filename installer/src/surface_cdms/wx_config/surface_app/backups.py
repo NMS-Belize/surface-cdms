@@ -12,7 +12,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
 from surface_cdms import runtime as rt
 
-SUFFIXES = (".tar.gz", ".tgz")
+SUFFIXES = (".tar.gz",)
 LIMIT = 500
 
 
@@ -130,7 +130,11 @@ def ftp_request(data, browse):
             result = listing(folder, ((name, facts.get("type")) for name, facts in ftp.mlsd()),
                              str(folder.parent) if value else "")
             return result
-        path = ftp_path(data.get("dump_path","").strip())
+        # Login can be tested before choosing a backup. Older clients may
+        # explicitly request the separate non-empty file check as well.
+        if not data.get("dump_path", "").strip():
+            return {"message": "FTP login successful."}
+        path = ftp_path(data["dump_path"].strip())
         ftp.voidcmd("TYPE I")
         if not ftp.size(path):
             raise ValueError

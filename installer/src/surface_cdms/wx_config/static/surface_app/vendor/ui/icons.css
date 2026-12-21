@@ -1,0 +1,124 @@
+/* Material Design Icons 7.4.47 subset */
+@font-face{font-family:"Material Design Icons";src:url(icons.woff) format("woff")}
+.mdi:before,
+.mdi-set {
+  display: inline-block;
+  font: normal normal normal 24px/1 "Material Design Icons";
+  font-size: inherit;
+  text-rendering: auto;
+  line-height: inherit;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.mdi-check::before {
+  content: "\F012C";
+}
+.mdi-check-circle::before {
+  content: "\F05E0";
+}
+.mdi-information::before {
+  content: "\F02FC";
+}
+.mdi-alert::before {
+  content: "\F0026";
+}
+.mdi-alert-circle::before {
+  content: "\F0028";
+}
+.mdi-close::before {
+  content: "\F0156";
+}
+.mdi-close-circle::before {
+  content: "\F0159";
+}
+.mdi-close-circle-outline::before {
+  content: "\F015A";
+}
+.mdi-menu-down::before {
+  content: "\F035D";
+}
+.mdi-checkbox-marked::before {
+  content: "\F0132";
+}
+.mdi-checkbox-blank-outline::before {
+  content: "\F0131";
+}
+.mdi-minus-box::before {
+  content: "\F0375";
+}
+.mdi-radiobox-marked::before {
+  content: "\F043E";
+}
+.mdi-radiobox-blank::before {
+  content: "\F043D";
+}
+.mdi-eye::before {
+  content: "\F0208";
+}
+.mdi-eye-off::before {
+  content: "\F0209";
+}
+.mdi-folder::before {
+  content: "\F024B";
+}
+.mdi-folder-open::before {
+  content: "\F0770";
+}
+.mdi-file-outline::before {
+  content: "\F0224";
+}
+.mdi-file-document-outline::before {
+  content: "\F09EE";
+}
+.mdi-arrow-up::before {
+  content: "\F005D";
+}
+.mdi-arrow-left::before {
+  content: "\F004D";
+}
+.mdi-arrow-right::before {
+  content: "\F0054";
+}
+.mdi-download::before {
+  content: "\F01DA";
+}
+.mdi-refresh::before {
+  content: "\F0450";
+}
+.mdi-magnify::before {
+  content: "\F0349";
+}
+.mdi-chevron-right::before {
+  content: "\F0142";
+}
+.mdi-chevron-down::before {
+  content: "\F0140";
+}
+.mdi-chevron-up::before {
+  content: "\F0143";
+}
+.mdi-logout::before {
+  content: "\F0343";
+}
+.mdi-lock::before {
+  content: "\F033E";
+}
+.mdi-server::before {
+  content: "\F048B";
+}
+.mdi-key::before {
+  content: "\F0306";
+}
+.mdi-code-tags::before {
+  content: "\F0174";
+}
+.mdi-docker::before {
+  content: "\F0868";
+}
+.mdi-cog-outline::before {
+  content: "\F08BB";
+}
+.mdi-check-bold::before {
+  content: "\F0E1E";
+}

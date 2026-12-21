@@ -39,14 +39,18 @@ def profiles():
                 and -90 <= float(item["country_center_lat"]) <= 90
                 and -180 <= float(item["country_center_lng"]) <= 180
                 and 0 <= int(item["map_zoom"]) <= 15 and -720 <= int(item["timezone_offset"]) <= 840
-                and item["topic_hierarchy"] and country["name"]):
+                and country["name"]):
             raise ValueError("Invalid map settings for " + code)
         # ISO 3166-1 alpha-2 lets browsers localise the display name. Older
         # packages without it still use their supplied name and ISO3 code.
         iso2 = country.get("iso2")
         if iso2 is not None and (not isinstance(iso2, str) or not re.fullmatch("[A-Z]{2}", iso2)):
             raise ValueError("Invalid ISO2 code for " + code)
-        result[code] = dict(item, name=country["name"], iso2=iso2)
+        # An unknown WIS2 topic must be supplied during setup.
+        topic = item.get("topic_hierarchy") or ""
+        if not isinstance(topic, str):
+            raise ValueError("Invalid WIS2 topic for " + code)
+        result[code] = dict(item, topic_hierarchy=topic.strip(), name=country["name"], iso2=iso2)
     return result
 
 
@@ -112,7 +116,7 @@ def branding(code):
     return result
 
 
-PREVIEWS = {"logo": "logo.png", "icon": "circle_logo_small.png"}
+PREVIEWS = {"logo": "logo.png", "icon": "circle_logo_small.png", "flag": "flag.png"}
 
 
 def preview_path(code, name):
@@ -126,6 +130,8 @@ def preview_path(code, name):
             return path
     except OSError:
         pass
+    if name == "flag":
+        raise Http404
     return BASE / "images" / PREVIEWS[name]
 
 
@@ -138,12 +144,23 @@ def preview(request, code, name):
     try:
         return FileResponse(path.open("rb"), content_type="image/png")
     except OSError:
+        if name == "flag":
+            raise Http404
         return FileResponse((BASE / "images" / PREVIEWS[name]).open("rb"), content_type="image/png")
 
 
 def brand_urls(code):
     urls = {}
     for name, default in PREVIEWS.items():
+        # Never substitute another country's flag for an absent asset.
+        if name == "flag":
+            if code != "XXX":
+                try:
+                    preview_path(code, name)
+                except Http404:
+                    continue
+                urls[name] = reverse("country-preview", args=[code, name])
+            continue
         urls[name] = static("surface_app/images/" + default)
         if code != "XXX" and preview_path(code, name).parent != BASE / "images":
             urls[name] = reverse("country-preview", args=[code, name])

@@ -125,6 +125,11 @@ def workspace(folder, source):
 
 def new_session(password):
     os.environ["SURFACE_WIZARD_ID"] = uuid.uuid4().hex
+    return stage_session(password)
+
+
+def stage_session(password):
+    """Rebuild a retired wizard workspace under the installation lock."""
     root = session()
     private_dir(root)
     try:

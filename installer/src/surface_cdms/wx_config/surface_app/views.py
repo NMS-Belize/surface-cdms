@@ -2,7 +2,7 @@ from django.core import signing
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
-from surface_cdms import previous
+from surface_cdms import previous, recovery
 import sqlite3
 import os
 import pwd
@@ -62,7 +62,21 @@ def configure_surface(request):
     # Preload the home directory of the account running Django.
     user_home_dir = pwd.getpwuid(os.geteuid()).pw_dir
 
-    return render(request, 'surface_app/configuration.html', {'form': form, 'countries': countries.catalog(), 'default_brand': countries.brand_urls('XXX'), 'user_home_dir': user_home_dir, 'install_type':  install_type.install_type, })
+    # Pass values as JSON, never as executable Vue template expressions.
+    # Password widgets must stay empty after an unsuccessful submission.
+    initial = {}
+    for field in form:
+        value = field.value()
+        initial[field.name] = "" if field.field.widget.input_type == "password" or value is None else value
+    initial["surface_repo_path"] = initial["surface_repo_path"] or user_home_dir
+    for key in ("docker_access", "django_debug", "new_admin"):
+        initial[key] = initial[key] in (True, "on", "true", "1")
+    config = dict(initial=initial, account=pwd.getpwuid(os.geteuid()).pw_name,
+                  labels={f.name: f.label for f in form},
+                  errors=form.errors.get_json_data())
+    return render(request, "surface_app/configuration.html", {
+        "config": config, "countries": countries.catalog(), "default_brand": countries.brand_urls("XXX"),
+    })
 
 
 # get the status of the current task
@@ -75,7 +89,7 @@ def task_status(request, task_id):
 
 # config_complete page view
 def config_complete(request, task_id):
-    # check if task id exists if not redirect to the home page (wx_configuration)
+    # Only show recovery branding when the checkpoint belongs to this run.
     if AnsibleRun.objects.filter(task_id=task_id).exists():
         meta = rt.read(rt.META)
         try:
@@ -84,9 +98,18 @@ def config_complete(request, task_id):
                 meta = rt.read(root / "pending.json")
         except (OSError, RuntimeError):
             pass
-        code = meta.get("country") if meta.get("installation_id") == task_id else None
+        # History may refer to a deployment that has since been replaced.
+        # Only expose display fields for the requested installation.
+        if meta.get("installation_id") != task_id:
+            checkpoint = recovery.pending(task_id)
+            meta = checkpoint["metadata"] if checkpoint else {}
+        code = meta.get("country")
+        profile = countries.profiles().get(code, {})
+        brand = countries.brand_urls(code if profile else "XXX")
+        brand.update(country=profile.get("name"), iso2=profile.get("iso2"),
+                     version=meta.get("surface_cdms_version"))
         return render(request, "surface_app/config_complete.html", {
-            "task_id": task_id, "brand": countries.brand_urls(code or "XXX"),
+            "task_id": task_id, "brand": brand,
         })
     else:
         return redirect(reverse('wx_configuration'))
@@ -177,3 +200,87 @@ def retained(request, task_id):
         message = ("Could not complete the request. Check your password and Docker access. "
                    "Run surface previous to check the remaining copies.")
     return JsonResponse({"error": message}, status=409)
+
+
+@never_cache
+@require_POST
+@sensitive_post_parameters()
+def recover(request, task_id):
+    """Restart the setup form or continue a verified restore, never both."""
+    import click
+    import yaml
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+    from django.contrib.auth.validators import UnicodeUsernameValidator
+    from django.contrib.auth.forms import UsernameField
+    from surface_cdms.cli import validate_sudo_password
+    from surface_cdms.install import get_packaged_surface_artifact_path
+    from surface_cdms.version import get_surface_version
+
+    def reject(message, status=409):
+        return JsonResponse({"error": message}, status=status)
+
+    try:
+        with rt.installation_lock() as fd:
+            latest = AnsibleRun.objects.last()
+            if not latest or latest.task_id != task_id:
+                return reject("This installation is no longer current.")
+            action = request.POST.get("action")
+            account = None
+            if action == "review":
+                if latest.status not in ("FAILURE", "CANCELLED", "TIMEOUT", "INTERRUPTED"):
+                    return reject("This installation is no longer current.")
+                if rt.authorized():
+                    return JsonResponse({"url": reverse("configure_surface")})
+            else:
+                saved = recovery.pending(task_id)
+                if not saved or latest.status != "RECOVERY_REQUIRED":
+                    return reject("This installation is no longer current.")
+                choices = ("create", "skip") if recovery.asks_for_admin(saved) else ("resume",)
+                if action not in choices:
+                    return reject("Choose how to continue.", 400)
+                if action == "create":
+                    try:
+                        name = UsernameField(max_length=150, validators=[UnicodeUsernameValidator()]).clean(
+                            request.POST.get("username"))
+                        email = request.POST.get("email", "").strip()
+                        validate_email(email)
+                        secret = request.POST.get("secret", "")
+                        if (len(email) > 254 or not secret.strip() or secret != request.POST.get("confirm")
+                                or any(c in secret for c in "\r\n\0")):
+                            raise ValidationError("invalid")
+                        account = dict(username=name, email=email, password=secret)
+                    except ValidationError:
+                        return reject("Check the username, email and matching passwords.", 400)
+            root = rt.session()
+            if root.exists() and not rt.authorized():
+                return reject("Workspace unavailable. Restart the wizard.")
+            password = request.POST.get("sudo", "")
+            if not password or any(c in password for c in "\n\r\0") or not validate_sudo_password(password):
+                return reject("Sudo authorization failed. Check your sudo password and try again.", 403)
+            # Reuse the server's immutable session ID. Never switch process-wide
+            # environment variables from an HTTP handler.
+            if root.exists():
+                rt.discard(root)
+            rt.stage_session(password)
+            handed_off = False
+            try:
+                if action == "review":
+                    rt.write(root/"deployment/env/extravars", yaml.safe_dump({
+                        "surface_artifact_path": str(get_packaged_surface_artifact_path()),
+                        "surface_artifact_version": get_surface_version(),
+                    }))
+                    url = reverse("configure_surface")
+                else:
+                    job = recovery.stage(root, password, saved, account)
+                    url = reverse("config-complete", args=[job])
+                    recovery.launch(job, root, fd)
+                handed_off = True
+                return JsonResponse({"url": url})
+            finally:
+                if not handed_off:
+                    rt.discard(root)
+    except BlockingIOError:
+        return reject("Another operation is in progress.")
+    except (click.ClickException, OSError, ValueError, RuntimeError, KeyError, sqlite3.Error, yaml.YAMLError):
+        return reject("Could not verify the deployment or prepare the workspace. Check Docker and the original database.")

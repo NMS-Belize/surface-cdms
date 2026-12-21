@@ -222,8 +222,13 @@ def report(data, archive, password=None, network=True):
                 add(label, f"Port {number} available")
             else:
                 add(label, f"Port {number} already in use", "fail")
+                if label == "SURFACE":
+                    rows[-1]["occupied_port"] = number
     except (TypeError, ValueError):
         add("SURFACE", "Choose port 1–65535 excluding 5432 and 52376.", "fail")
+    # Include sensitive choices in the signed preflight ticket.
+    for option in ("docker_access", "django_debug"):
+        plan[option] = data.get(option) in (True, "on", "true", "1")
     plan["restore"] = data.get("with_data") == "yes"
     if plan["restore"]:
         if data.get("dump_ftp_host"):

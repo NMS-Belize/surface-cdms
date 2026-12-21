@@ -33,7 +33,8 @@ with tempfile.TemporaryDirectory() as temp:
     source.mkdir()
     backup = source / "test backup.tar.gz"
     backup.write_bytes(b"placeholder")
-    (source / "linked.tgz").symlink_to(backup)
+    (source / "ignored.tgz").touch()
+    (source / "linked.tar.gz").symlink_to(backup)
     (source / "production.env").touch()
     assert client.get(local).status_code == 405
     assert client.post(local, {"folder":"/etc"}).status_code == 400
@@ -43,8 +44,11 @@ with tempfile.TemporaryDirectory() as temp:
     login = dict(host="127.0.0.1",port=21,username="testing",password="placeholder")
     with patch("surface_app.backups.FTP") as connector:
         ftp = connector.return_value.__enter__.return_value
-        ftp.mlsd.return_value = [("folder", {"type":"dir"}),("test.tar.gz",{"type":"file"})]
+        ftp.mlsd.return_value = [("ignored.tgz",{"type":"file"}),("folder", {"type":"dir"}),("test.tar.gz",{"type":"file"})]
         remote = client.post("/install-surface/backups/ftp/", login).json()
+        assert len(remote["items"]) == 2
+        assert client.post("/install-surface/test-ftp/", login).json()["message"] == "FTP login successful."
+        ftp.size.assert_not_called()
         assert remote["items"][1]["path"] == "/test.tar.gz"
         assert client.post("/install-surface/test-ftp/", dict(login,dump_path="/test.tar.gz")).status_code == 200
         ftp.size.assert_called_once_with("test.tar.gz")
@@ -93,12 +97,19 @@ with tempfile.TemporaryDirectory() as temp:
     for admin in (False, True):
         account = dict(new_admin="on",admin="newadmin",admin_email="test@example.org",
                        admin_password="test",confirm_admin_password="test") if admin else {}
+        if admin:
+            account.update(django_debug="on",docker_access="on")
         form = SurfaceConfigurationForm(dict(fields,**account))
         assert form.is_valid(), form.errors
         form.approval = {"state":["fresh"],"docker":False}
         job, _ = process_form(form,mode)
         env = Path(job)/"env"
         config = yaml.safe_load((env/"extravars").read_text())
+        flags = [line for line in (env/"production.env").read_text().splitlines()
+                 if line.startswith("SURFACE_DJANGO_DEBUG=")]
+        assert flags == [f"SURFACE_DJANGO_DEBUG={admin}"]
+        assert rt.read(session/"pending.json")["docker_access_requested"] is admin
+        assert "docker_access" not in rt.read(rt.DRAFT) and "django_debug" not in rt.read(rt.DRAFT)
         assert config["create_admin"] is admin
         assert bool(config["admin_payload"]) is admin
         assert "SURFACE_SECRET_ENCRYPTION_KEY="+key in (env/"production.env").read_text()
@@ -131,6 +142,12 @@ with tempfile.TemporaryDirectory() as temp:
         payload=yaml.safe_load((Path(job)/"env/extravars").read_text())['admin_payload']
         run(create,payload)
         run(verify,payload)
+        try:
+            run(create,payload)
+        except SystemExit as exc:
+            assert exc.code == 42
+        else:
+            raise AssertionError("Existing administrator was overwritten")
         user=User.objects.get(username=account['admin'])
         assert user.check_password(password)
         if not i:

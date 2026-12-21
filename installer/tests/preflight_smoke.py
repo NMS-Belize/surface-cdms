@@ -61,6 +61,10 @@ with tempfile.TemporaryDirectory() as directory:
             patch.object(pf.socket,"create_connection"):
         rejected(approved,form)
         form.data["approval"]=review(data)["ticket"]
+        for option in ("docker_access","django_debug"):
+            data[option]=True
+            rejected(approved,form)
+            del data[option]
         plan=approved(form)
         rt.save(root/"approved.json",plan)
         pf.guard(root,"validate")
@@ -68,6 +72,12 @@ with tempfile.TemporaryDirectory() as directory:
         data["surface_port"]="8081"
         rejected(approved,form)
         data["surface_port"]="8080"
+        free.side_effect=lambda p:p not in (8080,8082)
+        conflict=review(data)
+        assert not conflict["ticket"] and conflict["suggestions"]==[8081,8083,8084]
+        free.side_effect=lambda p:p!=5432
+        assert not review(data)["suggestions"]
+        free.side_effect=None
         free.return_value=False
         assert not review(data)["ticket"]
         free.return_value=True

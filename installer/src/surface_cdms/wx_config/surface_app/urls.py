@@ -3,6 +3,7 @@ from surface_app import views, backups, countries
 
 
 urlpatterns = [
+    path("recover/<str:task_id>/", views.recover, name="recover-installation"),
     path("branding/<str:code>/<str:name>.png", countries.preview, name="country-preview"),
     path("backups/<str:source>/", backups.files, name="backup-files"),
     path("previous/<str:task_id>/", views.retained, name="retained"),

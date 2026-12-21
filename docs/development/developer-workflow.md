@@ -55,7 +55,7 @@ Paths below start at `installer/src/surface_cdms/`.
 | --- | --- | --- |
 | What happens after surface install? | cli.py → install.py → wx_playbook/project/wx_configuration.yml | Bootstrap prepares the wizard database and static assets. |
 | How is port 52376 managed? | wizard.py, runtime.py | Validate process ownership before replacing an idle wizard. |
-| Where is the form? | wx_config/templates/surface_app/configuration.html and wx_config/static/surface_app/js/ | Follow the script tags for the active assets. Translate new visible text in atlantic-languages.js. |
+| Where is the form? | wx_config/templates/surface_app/configuration.html and wx_config/static/surface_app/js/ | Follow the script tags for the active assets. Translate new visible text in languages.js. |
 | What validates user choices? | wx_config/surface_app/forms.py, backups.py, countries.py | Validate on the server even if the browser has already checked. |
 | What protects the existing deployment? | preflight.py and wx_config/surface_app/checks.py | Recheck the approved target before shutdown and reservation. |
 | What starts the install? | wx_config/surface_app/views.py → tasks.py → utils.py | A single child owns the lock. Closing the browser leaves it running. |
@@ -117,6 +117,42 @@ surface verify-package
 | Application code under `surface/` | Test in a development Docker deployment, then rebuild the embedded archive |
 | Anything shared with testers | Run the full build in section 6 and test the resulting wheel |
 
+### Installer UI and host options
+
+Use the editable CLI as your ordinary Linux account. The installer asks for sudo separately. Two switches on **Installation** start off. Check the account and settings again on **Summary**. Changing either switch invalidates the previous system checks. The installer never takes these options from an imported environment file or a retry draft.
+
+| Setting | Effect | Default |
+| --- | --- | --- |
+| Allow Docker without sudo | After successful deployment, add the account running the installer to the local `docker` group and preserve its other groups. Works with new and existing Docker installations. | Leave membership unchanged |
+| Application debug mode | Write `SURFACE_DJANGO_DEBUG=True` to the installed `surface/api/production.env` for Django in the API container. | Write `SURFACE_DJANGO_DEBUG=False` |
+
+**Use a disposable development machine for debug mode.** Detailed Django error pages can disclose local variables, source and settings. Keep debug disabled on production or shared installations. The separate `surface install --dev` flag enables live editing of the installer UI only. Either option works independently of the other.
+
+From the installed `surface/` directory, check just the flag and the running Django setting without printing credentials.
+
+```bash
+grep '^SURFACE_DJANGO_DEBUG=' api/production.env
+sudo docker compose exec -T api python manage.py shell -c 'from django.conf import settings; print(settings.DEBUG)'
+```
+
+To disable debug on a development deployment, edit that one assignment to `False` in the installed file. Recreate the services that consume the file during a planned maintenance window and verify the setting again. A process restart alone can retain old container environment values.
+
+**Docker group membership grants root-level access to the host.** Grant it only to trusted administrators. Sign out and back in to refresh group membership. Check with `id -nG` and `docker ps`. Unchecking the switch, reinstalling or uninstalling SURFACE does not revoke existing access. An administrator can revoke it separately with `sudo gpasswd -d USERNAME docker` and terminate old sessions. Use the actual Linux account in place of USERNAME.
+
+The commands `surface containers`, `surface logs`, `surface up`, `surface down` and `surface restart` check local Docker socket access before running. Permission denial prompts for sudo. An unavailable daemon is reported by Docker. Use the existing `--sudo` option to request a hidden prompt explicitly. Avoid passwords in command arguments. Installation, cleanup and uninstallation retain their privilege checks. See [Docker access](https://docs.docker.com/engine/install/linux-postinstall/) and [Django debug guidance](https://docs.djangoproject.com/en/3.2/howto/deployment/checklist/#debug).
+
+### Maintaining Vue and recovery progress
+
+The welcome, setup and progress screens share `wx_config/templates/base.html`. Vue 2.7.16 and Vuetify 2.7.2 are bundled locally. The compiler build supports the templates directly. Use `[[ ... ]]` for Vue expressions and Django's `json_script` for user data. Never interpolate untrusted strings into a compiled template. The icon subset comes from Material Design Icons 7.4.47. No Node build is required to run the installer.
+
+- `setup.js` controls step navigation, system checks and form submission. Django validates the submitted form and rechecks signed choices. Keep credentials out of preflight, logs and summaries.
+- `restore.js` manages the compact browser and credential import. `country-map.js` connects Leaflet to the same form state.
+- `progress.js` displays worker status, cancellation, recovery and previous installations. Add labels in `languages.js`. Shared styles live in `css/installer.css`.
+- `surface_app/tasks.py` saves the selected playbook's named task counts in wizard SQLite before worker launch. Each `surface install --resume` has an independent plan. Count completed or skipped tasks once per planned occurrence and ignore retries and loop items. Reserve 100% for success. Keep `recovery.py` and its allowlist consistent with any playbook changes.
+- Wizard startup applies the installer database migration automatically. An idle older wizard needs a restart. Never replace the wizard during an active installation.
+
+Run `make -C installer test` from the repository root. For browser coverage with Playwright and Chromium installed, run `python installer/tests/twilight_smoke.py` in the editable environment. The browser suite intercepts deployment requests. Verify real Linux group changes and a paused restore separately on a disposable Ubuntu VM.
+
 ### Live wizard development
 
 Activate the editable environment and run `surface install --dev`. To switch an existing idle wizard into development mode, use `surface install --override --dev`. Restarting discards any unsubmitted settings. To return to normal mode use `surface install --override`.
@@ -140,7 +176,7 @@ Editable mode tells Python where to find the source. A new CLI invocation can re
 | --- | --- |
 | Python or Django HTML template | `install.py` launches Django with `--noreload`. The process stays alive and rendered pages may reuse cached templates |
 | CSS, JavaScript, translations or images | The startup playbook runs `collectstatic`. WhiteNoise serves the collected copies under `~/.surface-cdms/static/`. A hard refresh alone cannot update those copies |
-| Text displayed by Vue | A translation in `atlantic-languages.js` can supply the visible label even after you edit the HTML |
+| Text displayed by Vue | A translation in `languages.js` can supply the visible label even after you edit the HTML |
 
 **In normal mode**, edit the source under `installer/src/surface_cdms/wx_config/templates/` or `installer/src/surface_cdms/wx_config/static/`. Leave the collected copies alone. Save a batch of changes, then follow these steps.
 

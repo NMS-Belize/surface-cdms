@@ -1,0 +1,1360 @@
+/* Shared SURFACE shell. The application card and logo use the same rail. */
+[v-cloak],
+[hidden] {
+  display: none !important;
+}
+html {
+  overflow-y: auto;
+}
+body {
+  margin: 0;
+  /* Paint the tint with the image, even before Vue mounts the home card. */
+  background:
+    linear-gradient(0deg, #007bff40, #ffc10757) center / cover fixed,
+    url(../images/background.png) center / cover fixed;
+  min-height: 100vh;
+  color: #263744;
+  font: 15px/1.5 'Segoe UI', Arial, sans-serif;
+}
+#app.v-application {
+  font: inherit;
+  background: transparent;
+  color: #243141;
+  position: relative;
+}
+#app .v-application--wrap {
+  min-height: 0;
+}
+.v-application .v-btn {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  font-weight: 600;
+}
+.v-btn .v-btn__content {
+  white-space: normal;
+}
+.v-application .v-input,
+.v-application .v-label {
+  font-size: 15px;
+}
+.v-input input[readonly] {
+  cursor: default;
+}
+.logo {
+  background: url(../images/logo.png) no-repeat left center / contain;
+  display: block;
+  height: 64px;
+  width: min(43vw, 200px);
+}
+.wizard-head,
+.wizard-panel,
+.surface-progress #content {
+  box-sizing: border-box;
+  width: min(1280px, 92%);
+  margin: 0 auto;
+  position: relative;
+}
+.wizard-head {
+  height: clamp(85px, 12vh, 135px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.surface-language {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #203449;
+  font-weight: 600;
+}
+.surface-language select {
+  appearance: auto;
+  font: inherit;
+  padding: 6px;
+  cursor: pointer;
+  color: inherit;
+}
+.surface-language option {
+  background: white;
+}
+body > .surface-language {
+  position: absolute;
+  top: 18px;
+  right: 4%;
+  z-index: 3;
+}
+section {
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 15px 40px #15395424;
+}
+.surface-landing .v-application--wrap {
+  min-height: 100vh !important;
+  justify-content: center;
+  align-items: center;
+}
+.surface-landing section {
+  width: min(400px, 92%);
+  padding: 30px;
+  margin: 70px auto;
+}
+.surface-landing .logo {
+  width: 100%;
+  height: 88px;
+  margin-bottom: 24px;
+}
+.entry-actions {
+  display: grid;
+  gap: 14px;
+}
+.last-run,
+.running-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: #f3f6f8;
+  border-radius: 7px;
+  text-decoration: none;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.last-run > span:first-child {
+  margin-right: auto;
+  color: #304255;
+}
+.last-run time {
+  display: block;
+  font-size: 12px;
+  color: #596876;
+}
+.version-label {
+  position: fixed;
+  bottom: 8px;
+  left: 10px;
+  padding: 4px 9px;
+  background: #ffffffad;
+  border-radius: 7px;
+  backdrop-filter: blur(4px);
+  z-index: 1;
+}
+.version-content {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-decoration: none;
+  color: #314957;
+  font-size: 13px;
+}
+.version-flag {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.wizard-panel {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: clamp(470px, calc(100dvh - 154px), 775px);
+  margin-bottom: 44px;
+  overflow: hidden;
+}
+.slate-nav {
+  background: #165785;
+  padding: 32px 13px;
+  overflow: auto;
+}
+.slate-nav .tablinks.v-btn {
+  height: auto;
+  min-height: 54px;
+  display: flex;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 9px 14px;
+  font-size: 15px;
+}
+/* Let translated labels wrap inside Vuetify's content wrapper while
+   keeping the step numbers aligned and at their original size. */
+.slate-nav .step-name {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.slate-nav .v-btn__content {
+  min-width: 0;
+  width: 100%;
+  flex: 0 1 auto;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+.tablinks i {
+  font: 600 14px Arial;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #ffffffab;
+  flex: none;
+}
+.tablinks.active {
+  background: #ffffff26;
+  box-shadow: inset 3px 0 #59c6b7;
+}
+.tablinks.active i {
+  background: white;
+  color: #165785;
+}
+#installation {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.step-scroll {
+  overflow: auto;
+  flex: 1;
+  padding: 27px 30px;
+  scrollbar-gutter: stable;
+}
+.step-scroll h2 {
+  font-size: clamp(22px, 2vw, 28px);
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.step-scroll p {
+  color: #526274;
+  line-height: 1.5;
+  margin: 8px 0 16px;
+}
+#next-continue-btn {
+  display: flex;
+  gap: 10px;
+  padding: 15px 30px;
+  border-top: 1px solid #dde5eb;
+}
+#next-continue-btn .v-btn {
+  min-height: 42px;
+  min-width: 110px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 16px;
+  margin: 22px 0;
+}
+.path {
+  grid-template-columns: minmax(0, 1fr) 165px;
+}
+.line,
+.log-head,
+.run-heading,
+.run-times,
+.btn-center,
+.log-tools,
+.copy-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.line {
+  margin: 12px 0;
+}
+.line > .v-input {
+  flex: 1 1 240px;
+}
+.box,
+.options {
+  margin-top: 20px;
+  padding: 15px 18px;
+  border-radius: 8px;
+  border: 1px solid #dce3ea;
+}
+.box .v-input--switch,
+.options .v-input--switch {
+  margin: 0;
+}
+.options > div + div {
+  border-top: 1px solid #dce3ea;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.options p {
+  margin: 4px 0 0 54px;
+  font-size: 14px;
+}
+.options .v-label {
+  font-weight: 600;
+  color: #273744;
+  overflow-wrap: anywhere;
+  height: auto;
+}
+.options .v-input__slot {
+  align-items: center;
+}
+#replace-panel,
+.review-line {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+#geo-settings {
+  margin-top: 20px;
+}
+#geo-settings summary {
+  color: #165785;
+  cursor: pointer;
+}
+#installation .geo {
+  margin: 0;
+}
+#installation .geo-layout {
+  overflow: visible;
+  border: 0;
+  gap: 24px;
+}
+#installation .geo-map {
+  overflow: hidden;
+  border-radius: 10px;
+}
+#installation .geo aside {
+  padding: 0;
+}
+#installation .geo .v-label {
+  margin: 0;
+  font-weight: 400;
+}
+#installation #country-map {
+  min-height: clamp(300px, 45vh, 440px);
+}
+#picker .v-card__text {
+  padding-bottom: 0;
+}
+#backup-items {
+  min-height: 110px;
+  max-height: min(32vh, 255px);
+  overflow: auto;
+}
+#backup-items .v-list-item {
+  overflow-wrap: anywhere;
+}
+#folder-name,
+#picked-file {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#picker .v-card__actions {
+  padding: 14px 22px;
+  flex-wrap: wrap;
+}
+.surface-progress section {
+  padding: 26px 32px;
+  margin-bottom: 48px;
+  min-width: 0;
+}
+.run-heading h3 {
+  font-size: clamp(18px, 2vw, 24px);
+}
+#percent {
+  font-size: 27px;
+  margin-left: auto;
+  color: #165785;
+}
+#progress-caption,
+.run-times {
+  font-size: 13px;
+  color: #556674;
+}
+#progress-container,
+.run-times,
+.log-head,
+.btn-center {
+  margin: 14px 0;
+}
+.run-times {
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.btn-center {
+  justify-content: flex-end;
+}
+.log-head,
+.copy-top {
+  justify-content: space-between;
+}
+#outputContainer {
+  width: 100%;
+  min-width: 0;
+  contain: inline-size;
+}
+#output {
+  height: clamp(190px, 32vh, 380px);
+  white-space: pre;
+  overflow: auto;
+  margin: 0;
+  background: #f4f7f9;
+  border-radius: 8px;
+  padding: 14px;
+  max-width: 100%;
+  font: 13px/1.65 monospace;
+}
+#output.dark-mode {
+  background: #182735;
+  color: #e3edf5;
+}
+#status,
+.copy-card,
+#remove-copy {
+  overflow-wrap: anywhere;
+}
+.copy-card,
+#remove-copy {
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.copy-card code {
+  display: block;
+  margin: 12px 0;
+  white-space: normal;
+}
+@media (max-width: 1100px) {
+  .wizard-head,
+  .wizard-panel,
+  .surface-progress #content {
+    width: 96%;
+  }
+  .wizard-panel {
+    grid-template-columns: 182px minmax(0, 1fr);
+  }
+  .slate-nav .tablinks.v-btn {
+    padding: 9px 8px;
+  }
+  .step-scroll {
+    padding: 20px;
+  }
+}
+@media (max-width: 760px) {
+  .wizard-panel {
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100dvh - 130px);
+    min-height: 400px;
+  }
+  .slate-nav {
+    display: flex;
+    gap: 3px;
+    padding: 5px;
+  }
+  .slate-nav .tablinks.v-btn {
+    width: auto;
+    min-width: 0;
+    flex: 1;
+    margin: 0;
+    padding: 6px 2px;
+    min-height: 62px;
+    font-size: 11px;
+  }
+  .slate-nav .v-btn__content {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .tablinks i {
+    width: 21px;
+    height: 21px;
+    font-size: 11px;
+  }
+  .tablinks.active {
+    box-shadow: inset 0 -3px #59c6b7;
+  }
+  .pair,
+  .path {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .step-scroll,
+  #next-continue-btn,
+  .surface-progress section {
+    padding: 15px;
+  }
+  .options p {
+    margin-left: 0;
+  }
+  .options {
+    padding: 12px;
+  }
+  #next-continue-btn .v-btn {
+    min-width: 64px;
+    max-width: 64%;
+    padding: 0 9px;
+  }
+  .log-tools {
+    gap: 5px;
+  }
+  #percent {
+    font-size: 19px;
+  }
+  #installation .geo .v-btn {
+    max-width: 100%;
+    padding: 4px 8px;
+  }
+}
+
+/* The Leaflet canvas stays mounted when tabs change. */
+#installation .geo-map {
+  border: 0;
+  box-shadow: none;
+}
+#installation .geo-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
+  gap: 20px;
+}
+#geo-empty p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 14px 0;
+}
+#geo-list {
+  border: 1px solid #d5dfe6;
+  border-radius: 9px;
+  padding: 0;
+  max-height: clamp(198px, 31vh, 300px);
+  overflow-y: auto;
+}
+#geo-list .v-list-item {
+  padding: 8px 12px;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+}
+#geo-list .v-list-item + .v-list-item {
+  border-top: 1px solid #e6edf1;
+}
+#geo-list .place {
+  flex: 1;
+  line-height: 1.35;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.iso-code {
+  flex: none;
+  display: inline-block;
+  border-radius: 5px;
+  background: #e8f3f8;
+  color: #14567b;
+  letter-spacing: 0.05em;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  width: 46px;
+  margin-right: 12px;
+}
+.region-options .v-list-item {
+  padding: 10px 14px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+#installation #geo-settings {
+  margin: 20px 0 0;
+  padding: 18px;
+  background: #eef5f8;
+}
+.bounds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 20px;
+  margin: 22px 0;
+}
+#geo-settings .v-input {
+  min-width: 0;
+}
+#geo-settings .v-input--is-disabled .v-input__slot {
+  background: #eef1f4;
+  pointer-events: none;
+}
+#geo-settings .v-input--is-disabled input,
+#geo-settings .v-input--is-disabled label {
+  color: #515e6b;
+}
+#geo-settings .v-input--is-disabled fieldset {
+  border-color: #cbd5de;
+}
+#geo-settings .v-label {
+  background: white;
+  padding: 0 4px;
+  max-width: calc(125% - 12px);
+  font-size: 15px;
+}
+#geo-settings .v-input--is-disabled .v-label {
+  background: linear-gradient(white 52%, #eef1f4 52%);
+}
+#geo-settings .v-label:not(.v-label--active) {
+  max-width: 95%;
+}
+.summary-band,
+.review-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.summary-band {
+  background: #ecf5fa;
+  padding: 16px 18px;
+  border-radius: 10px;
+  margin: 14px 0 8px;
+}
+.summary-band > div {
+  flex: 1 1 240px;
+}
+.summary-band strong {
+  font-size: 18px;
+}
+#mode-summary,
+.summary-check {
+  font-size: 14px;
+  color: #455864;
+  line-height: 1.45;
+}
+.review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.review-card {
+  border: 1px solid #d6e0e7;
+  border-radius: 10px;
+  padding: 14px 18px;
+  min-width: 0;
+}
+.review-card:last-child {
+  grid-column: 1/-1;
+}
+.review-card h3 {
+  font-size: 17px;
+}
+.review-card header {
+  border-bottom: 1px solid #e3e9ef;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+.review-card dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 9px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.review-card:last-child dl {
+  grid-template-columns: minmax(145px, 23%) 1fr;
+}
+.review-card dt {
+  color: #51616e;
+}
+.review-card dd {
+  margin: 0;
+  font-weight: 500;
+}
+.review-card summary {
+  color: #165785;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 12px 0 5px;
+}
+#wizard-brand {
+  position: relative;
+}
+#wizard-brand:has(img) {
+  background-image: none;
+}
+#wizard-brand img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left;
+}
+@media (max-width: 1000px) {
+  #installation .geo-layout,
+  .review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #installation #country-map {
+    min-height: 275px;
+  }
+}
+@media (max-width: 600px) {
+  .review-card dl,
+  .review-card:last-child dl {
+    display: block;
+  }
+  .review-card dd {
+    margin-bottom: 9px;
+  }
+}
+@keyframes setup-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step-scroll > [id^='tab'],
+  .surface-landing #installer-ui section,
+  #geo-selection {
+    animation: setup-enter 0.22s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+}
+#geo-settings .v-input,
+#geo-settings .v-input__control,
+#geo-settings .v-input__slot,
+#geo-settings .v-text-field__slot,
+#geo-settings input {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#geo-settings fieldset {
+  min-width: 0;
+}
+#installation .review-card {
+  box-shadow: none;
+}
+#installation .review-card dd:only-child {
+  grid-column: 1/-1;
+}
+#installation .review-card dt {
+  overflow-wrap: normal;
+}
+#installation .review-card header .v-icon {
+  color: #17618b;
+  margin-right: 7px;
+}
+#installation .review-card:last-child dd {
+  min-width: 0;
+}
+
+#country-map .location-preview {
+  background: #bc4d10;
+  box-shadow: 0 0 0 7px #ed842a55;
+}
+#geo-list .v-list-item:hover,
+#geo-list .v-list-item:focus {
+  background: #eff7fb;
+}
+.review-card h3 svg {
+  vertical-align: middle;
+  margin-right: 7px;
+}
+
+/* Map and profile share a single view selector. */
+#installation .geo-heading h2 {
+  margin: 0;
+}
+#installation .geo-hint {
+  margin: 7px 0 0;
+  color: #536574;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.country-views {
+  display: inline-flex;
+  align-items: stretch;
+  background: #edf2f6;
+  border-radius: 10px;
+  padding: 4px;
+  gap: 3px;
+  max-width: 100%;
+}
+#installation .country-views .v-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: transparent;
+  color: #36526a;
+  border-radius: 7px;
+  height: auto;
+  min-height: 35px;
+  padding: 7px 12px;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+#installation .country-views .v-btn[aria-pressed='true'] {
+  background: #165785;
+  color: white;
+}
+.country-views svg {
+  height: 17px;
+  width: 17px;
+  flex: none;
+  margin-right: 7px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.view-count {
+  padding: 1px 6px;
+  background: #d6e4ee;
+  border-radius: 10px;
+  font-size: 12px;
+  margin-left: 7px;
+}
+[aria-pressed='true'] .view-count {
+  background: #ffffff35;
+}
+#installation .geo aside {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+#installation .geo aside > .v-input {
+  flex: 0 0 auto;
+}
+#installation #geo-list {
+  max-height: clamp(230px, calc(45vh - 56px), 384px);
+  scrollbar-width: thin;
+}
+#geo-list .chosen-location {
+  background: #e6f2fb;
+  color: #114f78;
+}
+#geo-selection {
+  padding: 10px 2px;
+  border: 0;
+  border-radius: 10px;
+  flex: 1;
+}
+#installation #country-logo {
+  display: block;
+  margin: 0 0 14px;
+  height: 54px;
+  max-width: 230px;
+}
+#geo-location {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid #e4eaf0;
+  padding-top: 12px;
+}
+#geo-location .iso-code {
+  margin: 0;
+}
+#geo-selection .geo-label {
+  margin: 12px 0 2px;
+  font-weight: 500;
+}
+#geo-selection .geo-actions {
+  gap: 8px;
+  margin-top: 22px;
+}
+#geo-selection #geo-reset {
+  color: #165785;
+}
+#installation #geo-settings summary {
+  line-height: 1.5;
+}
+#installation #geo-settings summary::marker {
+  color: #165785;
+}
+#run-state {
+  margin-top: 6px;
+}
+#installer-ui .v-chip {
+  font-weight: 600;
+}
+#installer-ui .entry-exit {
+  color: #bc3030 !important;
+}
+
+/* Keep all confirmation controls outside the tinted Vuetify alert. */
+#replace-panel {
+  border: 1px solid #dfb575;
+  border-radius: 10px;
+  overflow: hidden;
+  background: white;
+}
+#replace-panel .replace-warning {
+  margin: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #eed8b7;
+  color: #884409 !important;
+  background: #fff6e6 !important;
+}
+#replace-panel .replace-warning::before {
+  display: none;
+}
+#replace-panel .replace-warning p {
+  margin: 7px 0 0;
+  color: #413931;
+  line-height: 1.5;
+}
+.replace-controls {
+  padding: 18px 20px 20px;
+  color: #202f40;
+}
+.replace-controls .v-input--checkbox {
+  margin: 0 0 15px;
+  padding: 0;
+}
+.replace-controls .v-label {
+  color: #26394a;
+  line-height: 1.4;
+  height: auto;
+}
+.replace-controls .v-input--checkbox .v-icon {
+  color: #315775;
+}
+.replace-controls > label {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.replace-controls strong {
+  font-family: monospace;
+  color: #182f41;
+  background: #eef2f6;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+.replace-controls .v-text-field:not(.v-input--is-focused) fieldset {
+  border-color: #667b8c;
+}
+.replace-controls .v-text-field input {
+  color: #142c40;
+  font-weight: 500;
+}
+@media (max-width: 650px) {
+  .country-views {
+    width: 100%;
+  }
+  #installation .country-views .v-btn {
+    padding: 7px 5px;
+    font-size: 13px;
+  }
+  .country-views .v-btn__content {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  .country-views svg {
+    display: none;
+  }
+  #installation .geo-heading h2 {
+    font-size: 21px;
+  }
+  .replace-controls {
+    padding: 15px;
+  }
+}
+#replace-panel .replace-warning .v-alert__icon {
+  color: #884409 !important;
+}
+#installation .country-views .v-btn:focus-visible {
+  outline: 2px solid #185a86;
+  outline-offset: 2px;
+}
+
+.identity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+#installation .identity-row #country-logo {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+#country-flag {
+  width: 21%;
+  max-width: 64px;
+  max-height: 54px;
+  object-fit: contain;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #27455f26;
+}
+#check-feedback {
+  margin: 8px 0 16px;
+  font-size: 15px;
+  color: #4a6171;
+}
+.check-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.check-totals > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #43576a;
+  border: 1px solid #d5e0e8;
+  border-radius: 10px;
+  padding: 14px 18px;
+}
+.check-totals .v-icon {
+  border-radius: 50%;
+  padding: 8px;
+  font-size: 22px;
+}
+.check-totals strong {
+  font-size: 24px;
+  color: #213546;
+}
+.check-group {
+  margin: 16px 0;
+  border: 1px solid #d5e0e8;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.check-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 26%) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.check-row + .check-row {
+  border-top: 1px solid #e7edf1;
+}
+.check-row > span:nth-child(2) {
+  color: #465c6a;
+}
+.check-row .v-chip {
+  justify-content: center;
+  min-width: 80px;
+}
+#archive-filter {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  color: #234f70;
+  background: #edf6fb;
+  border-radius: 6px;
+}
+.ftp-test {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+}
+#ftp-result {
+  flex: 1 1 200px;
+  font-size: 14px;
+  font-weight: 500;
+}
+@media (max-width: 850px) {
+  .check-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 12px;
+  }
+  .check-row > span:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .check-totals {
+    gap: 6px;
+  }
+  .check-totals > div {
+    padding: 10px 4px;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .check-totals strong {
+    font-size: 20px;
+  }
+  .check-totals .v-icon {
+    padding: 4px;
+    font-size: 18px;
+  }
+}
+
+/* Leave room for “Comprobaciones” on one line in the vertical layout. */
+@media (min-width: 761px) {
+  html:is([lang='es'], [lang='fr']) .wizard-panel {
+    grid-template-columns: 235px minmax(0, 1fr);
+  }
+}
+
+/* The selected step retains its number. Inactive steps reflect their current values. */
+.tablinks:not(.active).step-done i {
+  background: #59c6b7;
+  color: #103f55;
+  border-color: #59c6b7;
+  font-size: 18px;
+}
+.tablinks:not(.active).step-invalid i {
+  background: #ffd6d6;
+  color: #8f1b24;
+  border-color: #ffd6d6;
+}
+.tablinks:not(.active).step-attention i {
+  background: #ffecb3;
+  color: #684110;
+  border-color: #ffecb3;
+}
+.tablinks i {
+  transition: background-color 0.18s, color 0.18s;
+}
+.option-head,
+.topic-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.option-head .v-input,
+.topic-line .v-input {
+  flex: 1;
+  min-width: 0;
+}
+#installation .hint-button.v-btn {
+  min-width: 28px;
+  width: 28px;
+  flex: none;
+  padding: 0;
+  align-self: flex-start;
+}
+#installation .topic-line .hint-button {
+  margin-top: 6px;
+}
+#installation #geo-settings {
+  background: #eef5f8;
+  border: 0;
+  border-radius: 10px;
+}
+#geo-settings .v-input--is-disabled .v-label {
+  background: linear-gradient(#eef5f8 52%, #eef1f4 52%);
+}
+#geo-settings .topic-line .v-input__slot {
+  background: white;
+}
+#geo-settings .topic-line .v-label--active {
+  background: linear-gradient(#eef5f8 52%, white 52%);
+}
+
+.geo .country-pin.selected {
+  background: #165785;
+  box-shadow: 0 0 0 8px #59c6b775;
+  border: 3px solid white;
+}
+.geo-map .leaflet-control-zoom {
+  border: none;
+  box-shadow: 0 2px 8px #12385122;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.geo-map .leaflet-control-zoom a {
+  color: #165785;
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+}
+.geo-map .leaflet-top.leaflet-left {
+  top: 8px;
+  left: 8px;
+}
+@media (min-width: 1001px) {
+  #installation .geo-layout {
+    grid-template-columns: minmax(0, 1fr) 314px;
+    gap: 24px;
+  }
+  #installation #country-map {
+    min-height: clamp(340px, 51vh, 454px);
+  }
+  #installation #geo-list {
+    max-height: clamp(284px, calc(51vh - 56px), 398px);
+  }
+}
+
+/* The cog is decorative. Only worker events advance the separate progress bar. */
+.install-cog,
+.success-mark {
+  width: 76px;
+  height: 76px;
+  flex: none;
+}
+/* The weather symbols put the globe slightly left of the image centre.
+   Rotate around its axis and cover the moving globe with the same upright artwork. */
+.install-cog {
+  position: relative;
+  --hub-x: 45.5%;
+  --hub-radius: 23%;
+}
+.install-cog.default-mark {
+  /* The original fallback artwork is taller than the square country logos. */
+  --hub-x: 46.2%;
+  --hub-radius: 20%;
+}
+.install-cog img {
+  position: absolute;
+  top: 0;
+  left: calc(50% - var(--hub-x));
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cog-centre {
+  clip-path: circle(var(--hub-radius) at var(--hub-x) 50%);
+}
+.cog-wheel {
+  transform-origin: var(--hub-x) 50%;
+  animation: cog-spin 8s linear infinite;
+}
+.cog-paused .cog-wheel {
+  animation-play-state: paused;
+}
+@keyframes cog-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes confirm-run {
+  from {
+    stroke-dashoffset: 50;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.success-mark path {
+  stroke-dasharray: 50;
+  animation: confirm-run 0.48s ease-out;
+}
+.run-heading {
+  gap: 16px;
+}
+.run-heading > div:not(.install-cog) {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+#open {
+  margin-left: auto;
+}
+#content .run-heading h3 {
+  color: #203449;
+  font-size: clamp(18px, 2vw, 26px);
+  line-height: 1.25;
+}
+#content #status {
+  overflow-wrap: anywhere;
+}
+.deployment-facts {
+  display: flex;
+  gap: 20px 32px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  border-radius: 10px;
+  background: #f1f5f8;
+  margin: 18px 0;
+}
+.deployment-facts > div {
+  flex: 1 0 auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.deployment-facts span {
+  font-size: 13px;
+  color: #495d70;
+}
+.deployment-facts b {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #203449;
+}
+.deployment-facts img {
+  width: 30px;
+  max-height: 22px;
+  object-fit: contain;
+}
+#content #restore-result {
+  color: #17563b !important;
+}
+#restore-result div:last-child {
+  margin-top: 6px;
+}
+#content #retained {
+  margin-top: 18px;
+}
+#content .finished-run {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .run-heading > div:not(.install-cog) {
+    flex: 1 1 115px;
+  }
+  .install-cog,
+  .success-mark {
+    width: 52px;
+    height: 52px;
+  }
+  #open {
+    width: 100%;
+  }
+  .deployment-facts {
+    padding: 14px;
+    gap: 14px;
+  }
+  #content .run-heading {
+    gap: 9px;
+  }
+  #content #percent {
+    font-size: 21px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .check-row,
+  #geo-settings[open] .bounds-grid,
+  #geo-settings[open] .topic-line,
+  .deployment-facts,
+  #restore-result {
+    animation: setup-enter 0.22s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #installer-ui *,
+  #installer-ui *::before,
+  #installer-ui *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.completion-count {
+  font-size: 14px;
+  color: #475b6e;
+  margin-top: 4px;
+}
+#content .completion-count #percent {
+  font-size: 14px;
+  color: #187151;
+}

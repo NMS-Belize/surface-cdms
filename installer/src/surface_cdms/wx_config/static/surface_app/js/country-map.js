@@ -2,27 +2,28 @@
   const el = id => document.getElementById(id);
   const catalog = JSON.parse(el('country-data').textContent);
   const defaults = JSON.parse(el('default-brand').textContent);
-  const fields = el('installation').elements;
-  const select = fields.selected_country;
+  const vm = window.setupWizard;
+  const fields = vm.f;
   const locations = Object.values(catalog);
   const note = el('map-note');
   const edit = el('geo-edit');
-  const centre = () => [Number(fields.map_latitude.value), Number(fields.map_longitude.value)];
+  const centre = () => [Number(fields.map_latitude), Number(fields.map_longitude)];
   const position = item => [Number(item.country_center_lat), Number(item.country_center_lng)];
   let map, group, boundary, pin, editing = false, generation = 0;
 
   const markers = new Map();
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const focusButton = el('focus-country');
-  let selected = select.value;
+  let selected = fields.selected_country;
   let pending;
   let cachedShape;
   const title = item => window.surfaceText?.(item.name) || item.name;
 
   function updateViews(all) {
-    el('overview').setAttribute('aria-pressed', String(all));
-    focusButton.disabled = !select.value;
-    focusButton.setAttribute('aria-pressed',String(!all));
+    vm.overviewMode = all;
+    // Browsing the region keeps the chosen profile and its edited values.
+    el('geo-selection').hidden = all;
+    el('geo-empty').hidden = !all;
   }
 
   function labelMarker(marker, item) {
@@ -48,35 +49,36 @@
       button.setAttribute('aria-label',button.title);
     }
     for (const [code, point] of markers) labelMarker(point,catalog[code]);
-    if (pin) labelMarker(pin,catalog[select.value]);
+    if (pin) labelMarker(pin,catalog[fields.selected_country]);
   }
   document.addEventListener('surface-language-change',translateMap);
 
   function describe() {
-    el('geo-centre').textContent = centre().map(x => x.toFixed(5)).join(', ') + ' · ' + fields.map_zoom.value;
+    el('geo-centre').textContent = centre().map(x => x.toFixed(5)).join(', ') + ' · ' + fields.map_zoom;
   }
 
-  function fill(keepCentre) {
-    const item = catalog[select.value];
+  function fill(keepCentre, preserveTopic = false) {
+    const item = catalog[fields.selected_country];
     el('geo-selection').hidden = el('geo-settings').hidden = !item;
     el('geo-empty').hidden = !!item;
     for (const key of Object.keys(locations[0].fields)) {
-      fields[key].value = item ? item.fields[key] : '';
-      fields[key].readOnly = true;
+      if (key === 'wis2box_topic_hierarchy' && preserveTopic) continue;
+      fields[key] = item ? item.fields[key] : '';
+
     }
-    if (!keepCentre || !item || !fields.map_latitude.value || !fields.map_longitude.value ||
-        !fields.map_zoom.value || !centre().every(Number.isFinite)) {
-      fields.map_latitude.value = item?.country_center_lat || '';
-      fields.map_longitude.value = item?.country_center_lng || '';
-      fields.map_zoom.value = item?.map_zoom || '';
+    if (!keepCentre || !item || !fields.map_latitude || !fields.map_longitude ||
+        !fields.map_zoom || !centre().every(Number.isFinite)) {
+      fields.map_latitude = item?.country_center_lat ?? '';
+      fields.map_longitude = item?.country_center_lng ?? '';
+      fields.map_zoom = item?.map_zoom ?? '';
     }
     const brand = item ? item.brand : defaults;
-    el('wizard-brand').style.backgroundImage = 'url("' + brand.logo + '")';
-    if (window.setSurfaceTabIcon) window.setSurfaceTabIcon(brand.icon);
+    window.showSurfaceLogo(brand.logo);
+    if (item && !vm.validTopic) el('geo-settings').open = true;
     if (!item) return;
     el('country-logo').src = brand.logo;
     el('country-logo').alt = 'SURFACE · ' + item.name;
-    el('geo-location').textContent = item.name + ' · ' + item.notation;
+
     const offset = Number(item.timezone_offset);
     const minutes = String(Math.abs(offset) % 60).padStart(2,'0');
     el('geo-zone').textContent = item.timezone_name + ' · UTC' + (offset < 0 ? '−' : '+') +
@@ -86,12 +88,24 @@
 
   function setEditing(value) {
     editing = value;
-    edit.textContent = value ? 'Done editing' : 'Edit centre & zoom';
+    vm.editing = value;
     edit.setAttribute('aria-pressed', String(value));
     note.textContent = value ? 'Click to set the centre. Use + or − to set the starting zoom.' : '';
   }
 
+  // Highlight the visible cluster when a small island shares a marker.
+  // Browsing the list must never move the map or change submitted data.
+  let preview;
+  window.previewLocation = code => {
+    preview?.classList.remove('location-preview');
+    preview = null;
+    if (!group || !map.hasLayer(group) || !markers.has(code)) return;
+    preview = group.getVisibleParent(markers.get(code))?.getElement();
+    preview?.classList.add('location-preview');
+  };
+
   function clearMap() {
+    window.previewLocation(null);
     generation++;
     pending?.abort();
     pending = null;
@@ -107,7 +121,7 @@
     clearMap();
     updateViews(true);
     for (const [code,marker] of markers) {
-      marker.setIcon(icon(code === select.value));
+      marker.setIcon(icon(code === fields.selected_country));
     }
     group.addTo(map);
     map.fitBounds(locations.map(position), {padding:[30,30], maxZoom:7, animate:false});
@@ -118,7 +132,7 @@
   }
 
   async function focusCountry({editMode=false, animate=true} = {}) {
-    const item = catalog[select.value];
+    const item = catalog[fields.selected_country];
     if (!item) return overview();
     clearMap();
     updateViews(false);
@@ -129,7 +143,7 @@
     const padding = [25,25];
     // Overview zoom is purely visual. Only explicit edits change the saved view.
     if (editMode) {
-      map.setView(centre(), Number(fields.map_zoom.value), {animate:false});
+      map.setView(centre(), Number(fields.map_zoom), {animate:false});
       setEditing(true);
     } else if (animate && map.getZoom() !== undefined && !reduceMotion.matches) {
       map.flyToBounds(bounds,{padding,duration:0.55});
@@ -209,10 +223,9 @@
       markers.set(item.notation,point);
       point.on('add',()=>labelMarker(point,item));
       point.on('click', () => {
-        if (select.value === item.notation) focusCountry();
+        if (fields.selected_country === item.notation) focusCountry();
         else {
-          select.value = item.notation;
-          select.dispatchEvent(new Event('change',{bubbles:true}));
+          vm.choose(item.notation);
         }
       });
       group.addLayer(point);
@@ -221,42 +234,36 @@
       if (!editing || !pin) return;
       const point = event.latlng.wrap();
       pin.setLatLng(point);
-      fields.map_latitude.value = point.lat.toFixed(6);
-      fields.map_longitude.value = point.lng.toFixed(6);
+      fields.map_latitude = point.lat.toFixed(6);
+      fields.map_longitude = point.lng.toFixed(6);
       describe();
     });
     map.on('zoomend', () => {
       if (!editing) return;
-      fields.map_zoom.value = Math.round(map.getZoom());
+      fields.map_zoom = Math.round(map.getZoom());
       describe();
     });
     translateMap();
     focusCountry({animate:false});
   };
-  el('geo-list').querySelectorAll('button').forEach(button => {
-    button.onclick = () => {
-      select.value = button.dataset.country;
-      select.dispatchEvent(new Event('change', {bubbles:true}));
-      document.getElementById('country-search').focus({preventScroll:true});
-    };
-  });
-  select.addEventListener('change', () => {
-    if (selected !== select.value) {
-      selected = select.value;
+  window.countryChanged = code => {
+    if (selected !== code) {
+      selected=code;
       fill(false);
     }
     if (map) focusCountry();
-  });
+    else updateViews(false);
+  };
   el('overview').onclick = () => { if (map) overview(); };
   focusButton.onclick = () => { if (map) focusCountry(); };
-  el('geo-reset').onclick = () => { fill(false); if (map) focusCountry(); };
+  el('geo-reset').onclick = () => { fill(false, true); if (map) focusCountry(); };
   edit.onclick = () => {
     if (!map) return;
     if (!editing) focusCountry({editMode:true});
     else {
       setEditing(false);
-      map.setView(centre(), Number(fields.map_zoom.value), {animate:false});
+      map.setView(centre(), Number(fields.map_zoom), {animate:false});
     }
   };
-  fill(true);
+  fill(true, !!selected && (vm.errors.length > 0 || !!fields.wis2box_topic_hierarchy));
 })();

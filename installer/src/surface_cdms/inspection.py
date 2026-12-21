@@ -79,7 +79,16 @@ def verify():
         "wx_config/ansible/surface_app/env/production.env.template",
         "wx_config/templates/surface_app/configuration.html",
         "wx_config/templates/surface_app/config_complete.html",
-        "wx_config/static/surface_app/js/atlantic-restore.js",
+        "wx_config/templates/base.html",
+        "wx_config/templates/surface_app/picker.html",
+        "wx_config/static/surface_app/js/restore.js",
+        "wx_config/static/surface_app/js/languages.js",
+        "wx_config/static/surface_app/js/progress.js",
+        "wx_config/static/surface_app/js/setup.js",
+        "wx_config/static/surface_app/css/installer.css",
+        "wx_config/static/surface_app/vendor/ui/vue.min.js",
+        "wx_config/static/surface_app/vendor/ui/vuetify.min.js",
+        "wx_config/static/surface_app/vendor/ui/icons.woff",
         "wx_config/static/surface_app/vendor/maps/world.geojson",
     ):
         path = rt.PACKAGE / relative

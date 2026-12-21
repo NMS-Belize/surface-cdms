@@ -13,6 +13,10 @@ class InstallType(models.Model):
 class AnsibleRun(models.Model):
     task_id = models.CharField(max_length=255, unique=True)
     status = models.CharField(max_length=50, default='PENDING')
+    task_plan = models.JSONField(default=dict)
+    resuming = models.BooleanField(default=False)
+    docker_access = models.CharField(default="", max_length=12)
+    django_debug = models.BooleanField(default=False)
     process_id = models.PositiveIntegerField(null=True)
     current_task = models.TextField(blank=True, default="")
     last_heartbeat_at = models.DateTimeField(null=True)

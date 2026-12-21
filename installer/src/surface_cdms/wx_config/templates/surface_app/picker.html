@@ -1,0 +1,28 @@
+<v-dialog :transition="false" v-model="picker" max-width="590" aria-labelledby="picker-title" @input="closePicker">
+  <v-card id="picker">
+    <v-card-title id="picker-title">[[ t(settingsMode?'Choose an .env file':remote?'Browse FTP server':'Browse this server') ]]</v-card-title>
+    <v-card-text>
+      <p v-if="!settingsMode" id="archive-filter">[[ t('Only folders and .tar.gz backup files are shown.') ]]</p>
+      <div v-if="!remote" class="line" id="roots">
+        <v-btn depressed small text v-for="root in ['', '/mnt','/media','/srv']" :key="root" @click="browse(root)">[[ root || t('Home') ]]</v-btn>
+      </div>
+      <div class="line">
+        <v-btn v-if="parent" small outlined @click="browse(parent)" id="up-folder">[[ t('Up one folder') ]]</v-btn>
+        <code id="folder-name">[[ folder ]]</code>
+      </div>
+      <v-text-field v-model="filter" id="filter-backups" :label="t(settingsMode?'Find a folder or .env file':'Find a folder or backup')" dense outlined hide-details prepend-inner-icon="mdi-magnify"></v-text-field>
+      <v-list dense id="backup-items">
+        <v-list-item v-for="item in filtered" :key="item.path" :class="item.dir?'folder':'archive'" :input-value="chosen===item" color="primary" @click="item.dir?browse(item.path):chosen=item">
+          <v-icon left small>[[ item.dir?'mdi-folder':'mdi-file-outline' ]]</v-icon>[[ item.name ]]
+        </v-list-item>
+      </v-list>
+      <div role="status">[[ t(notice || (!filtered.length?'No files found':'')) ]]</div>
+      <v-btn depressed v-if="configure" text id="configure-ftp" @click="closePicker()">[[ t('Enter FTP details') ]]</v-btn>
+    </v-card-text>
+    <v-card-actions>
+      <span id="picked-file">[[ chosen && chosen.name ]]</span><v-spacer></v-spacer>
+      <v-btn depressed color="success" id="close-picker" @click="closePicker">[[ t('Cancel') ]]</v-btn>
+      <v-btn color="primary" depressed id="use-backup" @click="use" :disabled="!chosen">[[ t(settingsMode?'Use settings':'Use backup') ]]</v-btn>
+    </v-card-actions>
+  </v-card>
+</v-dialog>

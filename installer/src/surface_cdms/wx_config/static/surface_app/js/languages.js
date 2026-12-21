@@ -1,7 +1,103 @@
-// English | Spanish | French. Only text nodes in the interface are translated.
+// English | Spanish | French. Vue resolves labels reactively when the language changes.
 // Paths, inputs, credentials, logs and literal confirmation phrases stay intact.
 (() => {
-const strings = `
+  const strings = `
+Why enter these details again?|¿Por qué debo ingresar estos datos de nuevo?|Pourquoi saisir à nouveau ces informations ?
+You requested a new administrator. The installation paused before SURFACE checked the username or created the account.|Solicitaste un nuevo administrador. La instalación se pausó antes de que SURFACE verificara el nombre de usuario o creara la cuenta.|Vous avez demandé la création d’un administrateur. L’installation a été suspendue avant que SURFACE vérifie le nom d’utilisateur ou crée le compte.
+For security, the installer cleared the administrator password when it paused. Enter the account details again or continue with existing accounts.|Por seguridad, el instalador borró la contraseña del administrador al pausarse. Ingresa de nuevo los datos de la cuenta o continúa con las cuentas existentes.|Par sécurité, l’assistant a effacé le mot de passe administrateur lors de la pause. Saisissez à nouveau les informations du compte ou utilisez les comptes existants.
+That username is already in use. Choose another or continue with existing accounts. The existing account is unchanged.|Ese usuario ya existe. Elige otro o continúa con las cuentas existentes. La cuenta existente no se modificó.|Ce nom d’utilisateur est déjà pris. Choisissez-en un autre ou utilisez les comptes existants. Le compte existant reste inchangé.
+Enter your sudo password to authorize this step. The installer does not save it for recovery.|Ingresa tu contraseña de sudo para autorizar este paso. El instalador no la guarda para la recuperación.|Saisissez votre mot de passe sudo pour autoriser cette étape. L’assistant ne le conserve pas pour la reprise.
+Show password|Mostrar contraseña|Afficher le mot de passe
+Hide password|Ocultar contraseña|Masquer le mot de passe
+Administrator setup|Configuración del administrador|Configuration de l’administrateur
+Enter new administrator details or continue with existing accounts.|Ingresa los datos del nuevo administrador o continúa con las cuentas existentes.|Saisissez les informations du nouvel administrateur ou conservez les comptes existants.
+Migrations and static file collection are complete.|Se completaron las migraciones y la recopilación de archivos estáticos.|Les migrations et la collecte des fichiers statiques sont terminées.
+Paused|En pausa|En pause
+Only the latest verified restore can be resumed.|Solo se puede reanudar la última restauración verificada.|Seule la dernière restauration vérifiée peut être reprise.
+Installation paused|Instalación en pausa|Installation en pause
+Resume installation|Reanudar instalación|Reprendre l’installation
+Start new installation|Nueva instalación|Nouvelle installation
+Start over and give up this recovery when a new run begins.|Renunciar a esta recuperación al iniciar otra instalación.|Abandonner cette reprise au démarrage d’une nouvelle installation.
+Administrator username already exists.|Ese nombre de administrador ya existe.|Ce nom d’administrateur existe déjà.
+Choose a different username or continue with existing accounts.|Elige otro usuario o continúa con las cuentas existentes.|Choisissez un autre nom ou conservez les comptes existants.
+Create a new administrator|Crear otro administrador|Créer un administrateur
+Continue without creating an administrator|Continuar sin crear un administrador|Continuer sans créer d’administrateur
+New administrator password|Contraseña del nuevo administrador|Mot de passe du nouvel administrateur
+Username|Nombre de usuario|Nom d’utilisateur
+Email address|Correo electrónico|Adresse e-mail
+Confirm password|Confirmar contraseña|Confirmer le mot de passe
+Sudo authorization failed. Check your sudo password and try again.|Falló la autorización de sudo. Verifica tu contraseña de sudo e inténtalo de nuevo.|Échec de l’autorisation sudo. Vérifiez votre mot de passe sudo et réessayez.
+Check the username, email and matching passwords.|Revisa el usuario, correo y contraseñas.|Vérifiez le nom, l’adresse e-mail et les mots de passe.
+Try another port|Probar otro puerto|Essayer un autre port
+Correct the migration, then resume installation.|Corrige la migración y reanuda la instalación.|Corrigez la migration puis reprenez l’installation.
+To resume from the terminal, exit and run|Para reanudar desde la terminal, sal y ejecuta|Pour reprendre depuis le terminal, quittez puis exécutez
+The restored database will be checked before continuing.|Se verificará la base restaurada antes de continuar.|La base restaurée sera vérifiée avant de continuer.
+Another operation is in progress.|Otra operación está en curso.|Une autre opération est en cours.
+This installation is no longer current.|Esta instalación ya no es la actual.|Cette installation n’est plus la plus récente.
+Workspace unavailable. Restart the wizard.|Espacio no disponible. Reinicia el asistente.|Espace indisponible. Redémarrez l’assistant.
+Choose how to continue.|Elige cómo continuar.|Choisissez comment continuer.
+Check installation status before trying again.|Revisa el estado de instalación antes de volver a intentarlo.|Vérifiez l’état de l’installation avant de réessayer.
+Docker group access was requested.|Se solicitó acceso al grupo Docker.|L’accès au groupe Docker a été demandé.
+Django debug is enabled.|La depuración de Django está habilitada.|Le débogage Django est activé.
+Could not verify the deployment or prepare the workspace. Check Docker and the original database.|No se pudo verificar la instalación o preparar el entorno. Revisa Docker y la base original.|Impossible de vérifier l’installation ou de préparer l’environnement. Vérifiez Docker et la base d’origine.
+Pending|Pendiente|En attente
+Complete|Completo|Terminé
+Version|Versión|Version
+Application address|Dirección de la aplicación|Adresse de l’application
+Database|Base de datos|Base de données
+Restored|Restaurada|Restaurée
+Docker group access applies to every container on this computer.|El acceso al grupo Docker se aplica a todos los contenedores del equipo.|Le groupe Docker donne accès à tous les conteneurs de cet ordinateur.
+This changes Django in the installed API. The installer has a separate development mode.|Esto afecta a Django en la API instalada. El instalador tiene su propio modo de desarrollo.|Ce réglage concerne Django dans l’API installée. Le programme d’installation dispose de son propre mode de développement.
+Keep the original encryption key with your backup. A new key cannot read previously encrypted values.|Conserva la clave de cifrado original con la copia. Una clave nueva no puede descifrar los datos anteriores.|Conservez la clé de chiffrement d’origine avec la sauvegarde. Une nouvelle clé ne peut pas déchiffrer les anciennes valeurs.
+Enter the WIS2 topic assigned to your organization. Confirm the suggested value before publishing.|Introduce el tema WIS2 asignado a tu organización. Verifica el valor sugerido antes de publicar.|Saisissez la rubrique WIS2 attribuée à votre organisation. Vérifiez la valeur proposée avant de publier.
+Only folders and .tar.gz backup files are shown.|Solo se muestran carpetas y copias de seguridad .tar.gz.|Seuls les dossiers et les sauvegardes .tar.gz sont affichés.
+FTP login successful.|Conexión FTP exitosa.|Connexion FTP réussie.
+FTP login rejected.|El servidor FTP rechazó las credenciales.|Identifiants FTP refusés.
+FTP connection failed.|Falló la conexión FTP.|Échec de la connexion FTP.
+Enter the FTP host, port, username and password.|Introduce el servidor FTP, puerto, usuario y contraseña.|Saisissez le serveur FTP, le port, le nom d’utilisateur et le mot de passe.
+Check the FTP address, port, credentials and path. Enter a path manually if listing is unsupported.|Comprueba la dirección FTP, el puerto, las credenciales y la ruta. Escribe la ruta si no puedes ver los archivos.|Vérifiez l’adresse FTP, le port, les identifiants et le chemin. Saisissez le chemin si la liste est indisponible.
+All locations|Todas las ubicaciones|Tous les lieux
+Map view|Vista del mapa|Vue de la carte
+Choose a location on the map or search by name or code.|Elige un lugar en el mapa o busca por nombre o código.|Choisissez un lieu sur la carte ou recherchez son nom ou son code.
+Select a numbered group to zoom in.|Selecciona un grupo numerado para acercarte.|Sélectionnez un groupe numéroté pour zoomer.
+Confirmation phrase|Frase de confirmación|Phrase de confirmation
+Spatial boundaries|Límites geográficos|Limites géographiques
+Installation directory|Directorio de instalación|Répertoire d’installation
+Edit|Editar|Modifier
+WIS2 topic hierarchy|Jerarquía de temas WIS2|Hiérarchie des rubriques WIS2
+Enter a WIS2 topic without spaces or environment syntax.|Introduce un tema WIS2 sin espacios ni sintaxis de entorno.|Saisissez une rubrique WIS2 sans espaces ni syntaxe d’environnement.
+Estimated by task count, including skipped steps.|Estimación por tareas, incluidas las omitidas.|Estimation par tâche, y compris les étapes ignorées.
+Correct the migration, then run surface install --resume.|Corrige la migración y ejecuta surface install --resume.|Corrigez la migration puis lancez surface install --resume.
+Toggle log theme|Cambiar tema del registro|Changer le thème du journal
+Could not generate the value. Try again.|No se pudo generar el valor. Vuelve a intentarlo.|Impossible de générer la valeur. Réessayez.
+Resuming SURFACE installation|Reanudando la instalación de SURFACE|Reprise de l’installation de SURFACE
+Docker access|Acceso a Docker|Accès à Docker
+Allow Docker without sudo|Permitir Docker sin sudo|Autoriser Docker sans sudo
+Grants root-level access on this host. Sign out and back in after installation.|Concede acceso de administrador en este equipo. Cierra y vuelve a iniciar sesión después de instalar.|Accorde les droits root sur cet hôte. Déconnectez-vous puis reconnectez-vous après l’installation.
+Application debug mode|Depuración de la aplicación|Débogage de l’application
+Development only. Error pages can expose settings and sensitive data. Keep off in production.|Solo para desarrollo. Los errores pueden exponer la configuración y datos sensibles. Desactiva esta opción en producción.|Développement uniquement. Les erreurs peuvent révéler des paramètres et des données sensibles. Désactivez en production.
+Debug mode is enabled for SURFACE.|La depuración está activa en SURFACE.|Le débogage est activé pour SURFACE.
+Sign out and back in to use Docker without sudo.|Cierra y vuelve a iniciar sesión para usar Docker sin sudo.|Déconnectez-vous puis reconnectez-vous pour utiliser Docker sans sudo.
+Docker access is already active.|El acceso a Docker ya está activo.|L’accès à Docker est déjà actif.
+Docker group access was not granted. Continue using sudo.|No se concedió acceso al grupo Docker. Sigue usando sudo.|L’accès au groupe Docker n’a pas été accordé. Continuez à utiliser sudo.
+Enabled|Activado|Activé
+Disabled|Desactivado|Désactivé
+Requested|Solicitado|Demandé
+No change|Sin cambios|Aucun changement
+Security|Seguridad|Sécurité
+Country|País|Pays
+Summary|Resumen|Résumé
+Back|Atrás|Retour
+Next|Siguiente|Suivant
+Administrator passwords must match.|Las contraseñas deben coincidir.|Les mots de passe doivent correspondre.
+Generate|Generar|Générer
+Restore from|Restaurar desde|Restaurer depuis
+Keep existing accounts|Conservar cuentas existentes|Conserver les comptes existants
+Add administrator|Añadir administrador|Ajouter un administrateur
+No fixtures will be loaded automatically.|No se cargarán datos iniciales automáticamente.|Aucune donnée initiale ne sera chargée automatiquement.
+No files found|No se encontraron archivos|Aucun fichier trouvé
+Check the original settings file.|Verifica el archivo de configuración original.|Vérifiez le fichier de configuration d’origine.
+
 Next steps|Próximos pasos|Prochaines étapes
 The restored database is paused before application startup. Keep your backup and the database container.|La instalación está en pausa antes de iniciar la aplicación. Conserva la copia de seguridad y el contenedor de la base de datos.|L’installation est suspendue avant le démarrage de l’application. Conservez la sauvegarde et le conteneur de la base de données.
 Review the failed step and correct the migration. Exit this wizard, then run|Revisa el paso fallido y corrige la migración. Sal del asistente y ejecuta|Vérifiez l’étape en échec et corrigez la migration. Quittez cet assistant et lancez
@@ -227,63 +323,52 @@ Remove now|Eliminar ahora|Supprimer maintenant
 Copies kept indefinitely. Run surface cleanup when you’re ready to remove them.|Copias conservadas indefinidamente. Ejecuta surface cleanup para eliminarlas.|Copies conservées indéfiniment. Lancez surface cleanup pour les supprimer.
 Selected previous installation removed.|Instalación anterior eliminada.|Installation précédente supprimée.
 Removing selected files…|Eliminando archivos…|Suppression des fichiers…
-`.trim().split('\n').filter(line=>line.trim()).map(line=>line.split('|'));
-const catalog = new Map(strings.map(row=>[row[0],row]));
-const languages = ['en','es','fr'];
-const picker = document.getElementById('surface-language');
-const source = new WeakMap();
-window.surfaceText = key => catalog.get(key)?.[index] || key;
-const regions = JSON.parse(document.getElementById('country-data')?.textContent || '{}');
-if (Intl.DisplayNames) {
-  const names = ['es','fr'].map(lang=>new Intl.DisplayNames([lang],{type:'region'}));
-  for (const opt of document.querySelectorAll('#id_selected_country option')) {
-    const code = regions[opt.value]?.iso2;
-    if (!code) continue;
-    const row = [opt.text.trim(),...names.map(n=>n.of(code))];
-    catalog.set(row[0],row);
-    const labels = row.map(name=>name+' · '+opt.value);
-    catalog.set(labels[0],labels);
+`
+    .trim()
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => line.split('|'));
+  const catalog = new Map(strings.map((row) => [row[0], row]));
+  const languages = ['en', 'es', 'fr'];
+  const picker = document.getElementById('surface-language');
+
+  const locale = (window.surfaceLocale = Vue.observable({ index: 0 }));
+  const regions = JSON.parse(document.getElementById('country-data')?.textContent || '{}');
+  if (Intl.DisplayNames) {
+    const names = ['es', 'fr'].map((lang) => new Intl.DisplayNames([lang], { type: 'region' }));
+    for (const item of Object.values(regions)) {
+      if (item.iso2) catalog.set(item.name, [item.name, ...names.map((n) => n.of(item.iso2))]);
+    }
   }
-}
-let index = 0;
-try { picker.value = localStorage.getItem('surface.language') || 'en'; } catch {}
-function translate(node) {
-  if (node.nodeType !== 3 || !node.parentElement ||
-      node.parentElement.closest('script,style,code,pre,.region-field,.twilight,.wizard-buttons,#country-map,#backup-items,#picked-file,.version-label,.check-row span:last-child')) return;
-  const raw = source.get(node) || node.data;
-  const key = raw.trim().replace(/\s+/g,' ');
-  let row = catalog.get(key);
-  const count = key.match(/^Show all (\d+) locations$/);
-  if (count) row = [key,'Ver '+count[1]+' ubicaciones','Voir les '+count[1]+' lieux'];
-  for (const [prefix,es,fr] of [
-    ['Last installation: ','Última instalación: ','Dernière installation : '],
-    ['Last installation · ','Última instalación · ','Dernière installation · '],
-    ['Selected installation: ','Instalación seleccionada: ','Installation sélectionnée : ']
-  ]) {
-    if (key.startsWith(prefix)) row = [key,es+key.slice(prefix.length),fr+key.slice(prefix.length)];
+  window.surfaceText = (key) => catalog.get(key)?.[locale.index] || key;
+  function change() {
+    locale.index = Math.max(0, languages.indexOf(picker.value));
+    document.documentElement.lang = picker.value = languages[locale.index];
+    document.dispatchEvent(new Event('surface-language-change'));
+    try {
+      localStorage.setItem('surface.language', picker.value);
+    } catch {}
   }
-  if (!row) return;
-  source.set(node,raw);
-  const result = raw.replace(raw.trim(),()=>row[index]);
-  if (node.data !== result) node.data = result;
-}
-function scan(node) {
-  if (node.nodeType === 3) return translate(node);
-  const walker = document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
-  while (walker.nextNode()) translate(walker.currentNode);
-}
-function switchLanguage() {
-  index = Math.max(0,languages.indexOf(picker.value));
-  picker.value = document.documentElement.lang = languages[index];
-  if (window.wizardState) window.wizardState.language = index;
-  if (window.restoreSummary && window.wizardState?.step === 4) window.restoreSummary();
-  scan(document.body);
-  document.dispatchEvent(new Event('surface-language-change'));
-  try { localStorage.setItem('surface.language',picker.value); } catch {}
-}
-picker.addEventListener('change',switchLanguage);
-switchLanguage();
-new MutationObserver(records=>{
-  for(const record of records) for(const node of record.addedNodes) scan(node);
-}).observe(document.body,{subtree:true,childList:true});
+  try {
+    picker.value = localStorage.getItem('surface.language') || 'en';
+  } catch {}
+  picker.addEventListener('change', change);
+  change();
+  // Explicit Material colours keep small labels legible on light chip backgrounds.
+  function statusChip(value) {
+    const status = String(value).toUpperCase();
+    if (['PASS','SUCCESS','READY'].includes(status)) return 'green lighten-4 green--text text--darken-4';
+    if (['FAIL','FAILED','FAILURE','TIMEOUT','INTERRUPTED'].includes(status)) return 'red lighten-4 red--text text--darken-4';
+    if (['RUNNING','STARTING','STARTED','PENDING','QUEUED'].includes(status)) return 'blue lighten-4 blue--text text--darken-4';
+    if (status === 'CANCELLED') return 'grey lighten-4 grey--text text--darken-4';
+    return 'amber lighten-4 brown--text text--darken-4';
+  }
+  window.surfacePage = (options) =>
+    new Vue({
+      el: '#installer-ui',
+      delimiters: ['[[', ']]'],
+      vuetify: new Vuetify({ theme: { themes: { light: { primary: '#165785', success: '#318447' } } } }),
+      ...options,
+      methods: { t: window.surfaceText, statusChip, ...options.methods },
+    });
 })();

@@ -6,6 +6,7 @@ import sys
 import shutil
 from unittest.mock import patch
 import yaml
+import json
 
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp)
@@ -27,6 +28,10 @@ with tempfile.TemporaryDirectory() as tmp:
     mode = InstallType.objects.create(install_type="local")
     for page in ("config_app/index.html", "surface_app/configuration.html", "surface_app/config_complete.html"):
         text = (app/"templates"/page).read_text()
+        assert 'extends "base.html"' in text
+        assert "version-flag" not in text
+        # The completion details may show a country flag. The shared footer stays fixed.
+        text = (app/"templates/base.html").read_text()
         assert "config_app/images/bz_flag.png" in text and "config_app/images/nms_logo.png" in text
         assert "brand.flag" not in text and "brand.agency" not in text
     assert "version-flag" not in (app/"static/surface_app/js/country-map.js").read_text()
@@ -43,13 +48,13 @@ with tempfile.TemporaryDirectory() as tmp:
             assert response.status_code == 200 and response["Content-Type"] == "image/png"
             assert b"".join(response.streaming_content) == countries.branding(code)[countries.PREVIEWS[kind]].read_bytes()
             response.close()
-        assert set(profiles[code]["brand"]) == {"logo","icon"}
+        assert set(profiles[code]["brand"]) == {"logo","icon","flag"}
         assert set(countries.branding(code)) == set(countries.BRANDING), code
     print(len(profiles), "country profiles, spatial data and fixture sets checked")
 
-    assert client.get("/install-surface/branding/ATG/flag.png").status_code == 404
+    assert client.get("/install-surface/branding/ATG/invalid.png").status_code == 404
     assert client.get("/install-surface/branding/ZZZ/logo.png").status_code == 404
-    print("All packaged logo and icon previews work without collected branding files")
+    print("All packaged logo, flag and icon previews work without collected branding files")
     root = rt.new_session("test")
     rt.write(root/"run", "country-test")
     rt.write(root/"deployment/env/extravars", "{}")
@@ -59,7 +64,13 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(original / "fixtures", mock / "fixtures")
     assets = mock / "branding/BLZ"
     assets.mkdir(parents=True)
+    coords = mock / "spatial_analysis/spatial_analysis_coords.json"
+    items = countries.read(coords)
+    next(item for item in items if item["notation"]=="BLZ").pop("topic_hierarchy")
+    coords.write_text(json.dumps(items))
     fields = dict.fromkeys(REGIONAL, "1")
+    fields["wis2box_topic_hierarchy"] = "origin/a/wis2/custom/data"
+
     fields.update(selected_country="BLZ", surface_repo_path=tmp, surface_port=8080, with_data="no",
                   admin="admin", admin_email="test@example.org", admin_password="test", confirm_admin_password="test",
                   surface_database_password="test", surface_secret_key="test", surface_encryption_key="A"*43+"=")
@@ -72,6 +83,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not SurfaceConfigurationForm(fields).is_valid()
         for name in countries.BRANDING:
             shutil.copyfile(original/"images/logo.png", assets/name)
+        assert countries.profiles()["BLZ"]["topic_hierarchy"] == ""
+        for value in ("", "   ", "a\nOTHER=value", "a $var"):
+            invalid = SurfaceConfigurationForm(dict(fields, wis2box_topic_hierarchy=value))
+            assert "wis2box_topic_hierarchy" in invalid.errors
         form = SurfaceConfigurationForm(fields)
         assert form.is_valid(), form.errors
         assert form.cleaned_data["timezone_name"] == "America/Belize"
@@ -80,6 +95,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "branding/BLZ" not in countries.catalog()["JAM"]["brand"]["logo"]
         form.approval = {"state":["fresh"], "docker":False}
         job, _ = process_form(form, mode)
+        prod = (Path(job)/"env/production.env").read_text().splitlines()
+        assert "WIS2BOX_TOPIC_HIERARCHY=origin/a/wis2/custom/data" in prod
         variables = yaml.safe_load((Path(job)/"env/extravars").read_text())
         play = yaml.safe_load((app/"ansible/surface_app/project/install_surface.yml").read_text())
         tasks = [task for block in play[0]["tasks"] for task in block.get("block", [])

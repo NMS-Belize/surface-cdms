@@ -91,8 +91,11 @@ class SurfaceConfigurationForm(forms.Form):
                 countries.package(code)
             except (ValueError, OSError, AttributeError):
                 raise ValidationError("Country assets are incomplete. Check the branding, spatial files and fixtures for " + code)
-            # Only the map centre and zoom are user-editable.
-            cleaned_data.update(countries.regional(self.profiles[code]))
+            # Enforce profile boundaries and timezone even for a forged POST.
+            # The WIS2 topic is a suggested default, editable by the operator.
+            regional = countries.regional(self.profiles[code])
+            regional.pop("wis2box_topic_hierarchy")
+            cleaned_data.update(regional)
             for field, limit in (("map_latitude", 90), ("map_longitude", 180)):
                 try:
                     coordinate = float(cleaned_data.get(field, ""))
@@ -102,6 +105,8 @@ class SurfaceConfigurationForm(forms.Form):
                     self.add_error(field, "Enter a valid map coordinate.")
         return cleaned_data
 
+    docker_access = forms.BooleanField(required=False)
+    django_debug = forms.BooleanField(required=False)
     new_admin = forms.BooleanField(required=False)
 
     # SURFACE port
@@ -244,8 +249,15 @@ class SurfaceConfigurationForm(forms.Form):
     wis2box_topic_hierarchy = forms.CharField(
         label="Topic Hierarchy:",
         required=True,
-        widget=forms.TextInput(attrs={'class': 'form-control disabled-field',})
+        widget=forms.TextInput(attrs={'class': 'form-control'})
     )
+
+    def clean_wis2box_topic_hierarchy(self):
+        topic = self.cleaned_data["wis2box_topic_hierarchy"]
+        # This value is written as a single unquoted production.env entry.
+        if re.search(r'''[\s$'"\\#]''', topic):
+            raise ValidationError("Enter a WIS2 topic without spaces or environment syntax.")
+        return topic
 
     selected_country = forms.ChoiceField(
         label="Country or territory",

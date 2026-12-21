@@ -450,13 +450,44 @@
                 import base64, json, os, sys
                 from django.core.management import call_command
                 account = json.loads(base64.b64decode(sys.stdin.buffer.read(), validate=True))
+                from django.contrib.auth import get_user_model
+                from django.db import IntegrityError, transaction
+                User = get_user_model()
+                name = User.normalize_username(account["username"])
+                account["username"] = name
+                def conflict():
+                    print("SURFACE_USERNAME_TAKEN")
+                    raise SystemExit(42)
+                def exists():
+                    return User._default_manager.filter(**{User.USERNAME_FIELD: name}).exists()
+                if exists():
+                    conflict()
                 os.environ["DJANGO_SUPERUSER_PASSWORD"] = account.pop("password")
-                call_command("createsuperuser", interactive=False, **account)
+                try:
+                    with transaction.atomic():
+                        call_command("createsuperuser", interactive=False, **account)
+                except IntegrityError:
+                    if exists():
+                        conflict()
+                    raise
             stdin: "{{ admin_payload }}"
             stdin_add_newline: false
           args:
             chdir: "{{ surface_repo_path }}"
 
+
+          # Keep account inputs censored. Only a specific, confirmed duplicate
+          # reaches the public checkpoint task. Other command errors stay fatal.
+          register: account_result
+          failed_when: >-
+            (account_result.rc | default(1)) != 0 and
+            not ((account_result.rc | default(1)) == 42 and
+                 'SURFACE_USERNAME_TAKEN' in (account_result.stdout_lines | default([])))
+
+        - name: Confirm administrator username availability
+          when: create_admin | bool and (account_result.rc | default(0)) == 42
+          ansible.builtin.fail:
+            msg: Administrator username already exists.
 
     - name: Start verified deployment
       block:

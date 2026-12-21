@@ -43,6 +43,12 @@ Use the intended parent directory and port. Open http://127.0.0.1:52376/ on the 
 
 Status, history and verify-package accept --json. Status reflects installer records. Use surface containers to check live services. An interrupted run can still be recorded as running until the wizard reconciles it.
 
+## Optional installation settings
+
+Both switches start off. **Application debug mode** controls the installed API's `SURFACE_DJANGO_DEBUG` setting. Use only on isolated development machines. `surface install --dev` controls the wizard separately.
+
+**Allow Docker without sudo** grants the installing account root-equivalent Docker access after a successful installation. Sign out and back in. Leaving it off preserves existing permissions. Management commands check local access before asking for sudo. See the developer handbook for details.
+
 ## Restore and recovery
 
 Select the dump on the server or via FTP. Prefer a local file. FTP is unencrypted. Choose the matching .env file on Security, or enter the original three settings. Restores apply forward migrations and skip fixtures. Review any required reference data manually. A new administrator is optional on restore. Creating one triggers a credential check in the running API.
@@ -68,6 +74,8 @@ configuration, Docker project, database container and PostgreSQL cluster.
 It checks credentials and migrations again before finishing setup. It does
 not fetch or extract the backup again. Review any new reference data manually
 after success.
+
+Recovery starts its own progress counter. The task total includes only work in the recovery playbook.
 
 This command needs a checkpoint created by this installer at a restore
 migration failure. It cannot adopt older failures, a replaced container or a

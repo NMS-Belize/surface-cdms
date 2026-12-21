@@ -3,6 +3,7 @@ from pathlib import Path
 import yaml
 from django.core import signing
 from surface_cdms import runtime as rt
+from surface_cdms import preflight
 from surface_cdms.preflight import report
 
 
@@ -19,7 +20,19 @@ def inspect(data, network):
 def review(data):
     """Issue a short-lived ticket for the exact destination, backup and host state shown to the operator."""
     rows, plan = inspect(data, True)
+    # Suggestions are advisory. Every edit gets a new signed review.
+    suggestions = []
+    port = next((row["occupied_port"] for row in rows if "occupied_port" in row), None)
+    if port:
+        candidates = range(port + 1, min(port + 33, 65536))
+        fallback = range(port - 1, max(1023, port - 33), -1)
+        for candidate in (*candidates, *fallback):
+            if candidate not in (5432, 52376) and preflight.port_free(candidate):
+                suggestions.append(candidate)
+                if len(suggestions) == 3:
+                    break
     return {
+        "suggestions": suggestions,
         "rows": rows,
         "ticket": signing.dumps(plan, salt=rt.session().name, compress=True) if plan else "",
         "replace": bool(plan and plan["state"][0] == "replace"),

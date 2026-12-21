@@ -1,0 +1,48 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SURFACE Installer</title>
+  <link rel="icon" type="image/png" href="{% static 'surface_app/images/favicon.png' %}">
+  <script src="{% static 'surface_app/js/tab-icon.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'surface_app/vendor/ui/icons.css' %}">
+  <link rel="stylesheet" href="{% static 'surface_app/vendor/ui/vuetify.min.css' %}">
+  {% block extra %}{% endblock %}
+  <link rel="stylesheet" href="{% static 'surface_app/css/installer.css' %}">
+</head>
+<body class="{% block page %}{% endblock %}">
+  {% block header %}<header class="wizard-head">
+    <a class="logo" href="{% url 'wx_configuration' %}" id="wizard-brand" aria-label="SURFACE"></a>
+    {% include "language.html" %}
+  </header>{% endblock %}
+  {% block data %}{% endblock %}
+  <div id="installer-ui" v-cloak>
+    <v-app>{% block content %}{% endblock %}</v-app>
+  </div>
+  <div class="version-label">
+            <a href="#" class="version-content">
+
+                <img
+                class="version-flag"
+                src="{% static 'config_app/images/bz_flag.png' %}"
+                alt="Flag"
+                >
+
+                <span>{{ APP_VERSION_LABEL }}</span>
+
+                <img
+                class="version-flag"
+                src="{% static 'config_app/images/nms_logo.png' %}"
+                alt="Flag"
+                >
+
+            </a>
+        </div>
+  <script src="{% static 'surface_app/vendor/ui/vue.min.js' %}"></script>
+  <script src="{% static 'surface_app/vendor/ui/vuetify.min.js' %}"></script>
+  <script src="{% static 'surface_app/js/languages.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

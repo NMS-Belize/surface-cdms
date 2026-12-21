@@ -5,6 +5,7 @@ import sys
 
 import click
 
+from surface_cdms.docker_access import compose_password
 from surface_cdms.doctor import run_doctor
 from surface_cdms.info import show_info
 from surface_cdms.install import wx_configuration
@@ -127,8 +128,7 @@ def doctor(preflight, parent, port):
 def up(sudo):
     """Start SURFACE Docker services."""
 
-    if sudo is not None and (not sudo or not validate_sudo_password(sudo)):
-        raise click.ClickException("Invalid sudo password.")
+    sudo = compose_password(sudo, validate_sudo_password)
 
     raise SystemExit(start_services(sudo))
 
@@ -146,8 +146,7 @@ def up(sudo):
 def down(sudo):
     """Bring down SURFACE Docker services."""
 
-    if sudo is not None and (not sudo or not validate_sudo_password(sudo)):
-        raise click.ClickException("Invalid sudo password.")
+    sudo = compose_password(sudo, validate_sudo_password)
 
     raise SystemExit(stop_services(sudo))
 
@@ -165,8 +164,7 @@ def down(sudo):
 def restart(sudo):
     """Restart SURFACE Docker services."""
 
-    if sudo is not None and (not sudo or not validate_sudo_password(sudo)):
-        raise click.ClickException("Invalid sudo password.")
+    sudo = compose_password(sudo, validate_sudo_password)
 
     raise SystemExit(restart_services(sudo))
 
@@ -187,8 +185,7 @@ def restart(sudo):
 def logs(service, follow, tail, sudo):
     """Show SURFACE Docker logs."""
 
-    if sudo is not None and (not sudo or not validate_sudo_password(sudo)):
-        raise click.ClickException("Invalid sudo password.")
+    sudo = compose_password(sudo, validate_sudo_password)
 
     raise SystemExit(show_logs(service=service, follow=follow, tail=tail, sudo=sudo))
 
@@ -206,8 +203,7 @@ def logs(service, follow, tail, sudo):
 def containers(sudo):
     """Show SURFACE Docker containers."""
 
-    if sudo is not None and (not sudo or not validate_sudo_password(sudo)):
-        raise click.ClickException("Invalid sudo password.")
+    sudo = compose_password(sudo, validate_sudo_password)
 
     raise SystemExit(show_containers(sudo))
 
