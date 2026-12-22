@@ -598,7 +598,11 @@ from .spatial_analysis_helpers import (
 
 
 class SpatialAnalysisView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
-    template_name = "wx/spatial_analysis.html"
+    # Restrict access to this page in demo mode.
+    if settings.SURFACE_IS_DEMO:
+        template_name = "demo-mode.html"
+    else:
+        template_name = "wx/spatial_analysis.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -2831,7 +2835,11 @@ def interpolate_endpoint(request):
 class StationOscarExportView(WxPermissionRequiredMixin, LoginRequiredMixin, ListView):
     model = Station
 
-    template_name = 'wx/station_oscar_export.html'
+    # Restrict access to this page in demo mode.
+    if settings.SURFACE_IS_DEMO:
+        template_name = "demo-mode.html"
+    else:
+        template_name = 'wx/station_oscar_export.html'
 
     def get_queryset(self):
         # filter out all stations which don't have a wigos, wmo_region, reporting_status, wmo_station_type
@@ -9929,7 +9937,11 @@ class IntervalViewSet(viewsets.ModelViewSet):
 
 # wis2box dashboard page
 class WIS2DashboardView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
-    template_name = "wx/wis2dashboard/wis2dashboard.html"
+    # Restrict access to this page in demo mode.
+    if settings.SURFACE_IS_DEMO:
+        template_name = "demo-mode.html"
+    else:
+        template_name = "wx/wis2dashboard/wis2dashboard.html"
     
     def get_context_data(self, **kwargs):
         return super().get_context_data(**kwargs)
@@ -10467,7 +10479,11 @@ def stat_file_info(path):
 @method_decorator(require_http_methods(["GET"]), name="dispatch")
 class SystemManagementView(WxPermissionRequiredMixin, LoginRequiredMixin,  TemplateView):
 
-    template_name = "wx/system_management.html"
+    # Restrict access to this page in demo mode.
+    if settings.SURFACE_IS_DEMO:
+        template_name = "demo-mode.html"
+    else:
+        template_name = "wx/system_management.html"
 
     def get_context_data(self, **kwargs):
         static_dir = get_static_assets_dir()
@@ -10840,7 +10856,11 @@ def get_agromet_summary_data(request):
 
 
 class AgroMetSummariesView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
-    template_name = "wx/agromet/agromet_summaries.html"
+    # Restrict access to this page in demo mode.
+    if settings.SURFACE_IS_DEMO:
+        template_name = "demo-mode.html"
+    else:
+        template_name = "wx/agromet/agromet_summaries.html"
 
     agromet_variable_symbols = [
         'TEMP',
@@ -11294,7 +11314,11 @@ def get_agromet_products_data(request):
 
 
 class AgroMetProductsView(WxPermissionRequiredMixin, LoginRequiredMixin, TemplateView):
-    template_name = "wx/agromet/agromet_products.html"
+    # Restrict access to this page in demo mode.
+    if settings.SURFACE_IS_DEMO:
+        template_name = "demo-mode.html"
+    else:
+        template_name = "wx/agromet/agromet_products.html"
 
     agromet_variable_symbols = [
         'TEMP',
@@ -12189,7 +12213,11 @@ class CombinedUserManagementView(WxPermissionRequiredMixin, LoginRequiredMixin, 
     than requiring Django superuser status for all users.
     """
 
-    template_name = "wx/user_management.html"
+    # Restrict access to this page in demo mode.
+    if settings.SURFACE_IS_DEMO:
+        template_name = "demo-mode.html"
+    else:
+        template_name = "wx/user_management.html"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

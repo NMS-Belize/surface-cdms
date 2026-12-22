@@ -121,17 +121,17 @@
     },
     {
         "notation": "SXM",
-        "country_center_lat": "18.061496",
-        "country_center_lng": "-63.051910",
-        "map_zoom": "13",
+        "country_center_lat": "18.028363",
+        "country_center_lng": "-63.078861",
+        "map_zoom": "14",
         "topic_hierarchy": "origin/a/wis2/sx-metservice/data/core/weather/surface-based-observations/synop",
         "timezone_name": "America/Lower_Princes",
         "timezone_offset": "-240",
         "spatial_analysis": {
-            "INITIAL_LATITUDE": "18.004121",
-            "INITIAL_LONGITUDE": "-63.153877",
-            "FINAL_LATITUDE": "18.126928",
-            "FINAL_LONGITUDE": "-62.967453"
+            "INITIAL_LATITUDE": "18.001917",
+            "INITIAL_LONGITUDE": "-63.141861",
+            "FINAL_LATITUDE": "18.065413",
+            "FINAL_LONGITUDE": "-62.990971"
         }
     },
     {
@@ -717,21 +717,6 @@
             "INITIAL_LONGITUDE": "-62.9487236",
             "FINAL_LATITUDE": "17.9749660",
             "FINAL_LONGITUDE": "-62.7875589"
-        }
-    },
-    {
-        "notation": "MAF",
-        "country_center_lat": "18.085668",
-        "country_center_lng": "-63.061667",
-        "map_zoom": "14",
-        "topic_hierarchy": "",
-        "timezone_name": "America/Marigot",
-        "timezone_offset": "-240",
-        "spatial_analysis": {
-            "INITIAL_LATITUDE": "18.0445467",
-            "INITIAL_LONGITUDE": "-63.1555931",
-            "FINAL_LATITUDE": "18.1267790",
-            "FINAL_LONGITUDE": "-62.9677399"
         }
     },
     {

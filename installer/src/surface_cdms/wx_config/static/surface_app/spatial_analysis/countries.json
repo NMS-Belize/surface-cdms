@@ -46,7 +46,6 @@
     {"name": "Peru", "iso3": "PER", "iso2": "PE"},
     {"name": "Puerto Rico", "iso3": "PRI", "iso2": "PR"},
     {"name": "Saint Barthélemy", "iso3": "BLM", "iso2": "BL"},
-    {"name": "Saint Martin", "iso3": "MAF", "iso2": "MF"},
     {"name": "Saint Pierre and Miquelon", "iso3": "SPM", "iso2": "PM"},
     {"name": "South Georgia and the South Sandwich Islands", "iso3": "SGS", "iso2": "GS"},
     {"name": "Suriname", "iso3": "SUR", "iso2": "SR"},
