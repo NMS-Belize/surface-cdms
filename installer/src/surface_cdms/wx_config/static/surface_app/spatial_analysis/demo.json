@@ -1,0 +1,14 @@
+{
+    "name": "Demo",
+    "timezone_name": "UTC",
+    "timezone_offset": "0",
+    "country_center_lat": "0",
+    "country_center_lng": "0",
+    "map_zoom": "2",
+    "spatial_analysis": {
+        "INITIAL_LATITUDE": "-90",
+        "INITIAL_LONGITUDE": "-180",
+        "FINAL_LATITUDE": "90",
+        "FINAL_LONGITUDE": "180"
+    }
+}

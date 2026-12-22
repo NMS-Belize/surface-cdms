@@ -71,7 +71,9 @@ def configure_surface(request):
     initial["surface_repo_path"] = initial["surface_repo_path"] or user_home_dir
     for key in ("docker_access", "django_debug", "new_admin"):
         initial[key] = initial[key] in (True, "on", "true", "1")
-    config = dict(initial=initial, account=pwd.getpwuid(os.geteuid()).pw_name,
+    if initial.get("selected_country") == countries.DEMO:
+        initial["selected_country"] = ""
+    config = dict(initial=initial, demo_brand=countries.brand_urls(countries.DEMO), account=pwd.getpwuid(os.geteuid()).pw_name,
                   labels={f.name: f.label for f in form},
                   errors=form.errors.get_json_data())
     return render(request, "surface_app/configuration.html", {
@@ -104,7 +106,7 @@ def config_complete(request, task_id):
             checkpoint = recovery.pending(task_id)
             meta = checkpoint["metadata"] if checkpoint else {}
         code = meta.get("country")
-        profile = countries.profiles().get(code, {})
+        profile = {"name": "Demo"} if code == countries.DEMO else countries.profiles().get(code, {})
         brand = countries.brand_urls(code if profile else "XXX")
         brand.update(country=profile.get("name"), iso2=profile.get("iso2"),
                      version=meta.get("surface_cdms_version"))

@@ -25,7 +25,7 @@
       <b v-else id="percent">[[ run.progress || 0 ]]%</b>
     </div>
     <div class="deployment-facts" v-if="success">
-      <div v-if="brand.country"><span>[[ t('Country') ]]</span><b><img v-if="brand.flag" :src="brand.flag" alt="">[[ countryName ]]</b></div>
+      <div v-if="brand.country"><span>[[ t(brand.country==='Demo'?'Installation type':'Country') ]]</span><b><img v-if="brand.flag" :src="brand.flag" alt="">[[ countryName ]]</b></div>
       <div v-if="brand.version"><span>[[ t('Version') ]]</span><b>[[ brand.version ]]</b></div>
       <div><span>[[ t('Elapsed') ]]</span><b id="elapsed">[[ elapsed ]]</b></div>
       <div v-if="run.port"><span>[[ t('Application address') ]]</span><b>http://localhost:[[ run.port ]]/</b></div>

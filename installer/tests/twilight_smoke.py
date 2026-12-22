@@ -85,6 +85,12 @@ with tempfile.TemporaryDirectory() as temp:
         assert page.evaluate('window.homeBackground') == background
         page.click('.entry-install')
         page.wait_for_url("**/install-surface/")
+        assert page.locator('.install-modes .v-input--switch--inset').count() == 3
+        # Wait for the backup transition to finish after switching back to Fresh.
+        for mode in ('fresh', 'backup', 'demo', 'demo', 'fresh'):
+            page.click(f'label[for=mode-{mode}]')
+            assert page.eval_on_selector_all('.install-modes input:checked', 'els => els.map(e=>e.id)') == ['mode-'+mode]
+        page.wait_for_selector("#toggle-ftp", state="detached")
         assert page.input_value("#country-search") == "Jamaica"
         assert page.evaluate('Vue.version.startsWith("2.") && Vuetify.version.startsWith("2.")')
         assert page.locator('.slate-nav').evaluate("e=>!getComputedStyle(e).backgroundImage.includes('url(')")
@@ -170,7 +176,7 @@ with tempfile.TemporaryDirectory() as temp:
         page.click('.btn-back')
         assert page.input_value('#id_admin') == 'TestAdmin'
         page.click('.btn-back')
-        page.locator('#tab0 .v-radio').nth(1).click()
+        page.click('label[for=mode-backup]')
         page.click('.btn-continue')
         assert page.is_visible('#restore-security')
         # Check every number and translated label against its actual button.
@@ -224,7 +230,7 @@ with tempfile.TemporaryDirectory() as temp:
             return values
         setup = measure('.wizard-panel')
         assert page.locator('.slate-nav').evaluate('e=>getComputedStyle(e).backgroundColor') == 'rgb(22, 87, 133)'
-        page.locator('#tab0 .v-radio').nth(1).click()
+        page.click('label[for=mode-backup]')
         (home/'daily').mkdir()
         (home/'daily'/'surface-december.tar.gz').touch()
         (home/'daily'/'other.tgz').touch()
@@ -451,6 +457,31 @@ with tempfile.TemporaryDirectory() as temp:
                 route.continue_()
         page.route("**/install-surface/",capture)
         page.goto(root+'/install-surface/')
+        page.click('label[for=mode-demo]')
+        assert page.locator('.tablinks').count()==4
+        assert page.is_visible('#demo-note')
+        page.click('.btn-continue')
+        page.click('.btn-continue')
+        assert page.is_visible('#checks-panel')
+        page.click('.btn-back')
+        assert page.is_visible('#tab1')
+        for field,value in [('admin','operator'),('admin_email','user@example.org'),('admin_password','test'),('confirm_admin_password','test')]:
+            page.fill('#id_'+field,value)
+        for button in page.locator('#tab1 .line button:not(.hint-button)').all():
+            button.click()
+        page.click('.tablinks:last-child')
+        page.wait_for_selector('#submitBtn:enabled')
+        assert 'World map' in page.inner_text('#mode-summary')
+        assert page.locator('#tab4 .review-card').count()==2
+        page.click('#submitBtn')
+        page.wait_for_selector('text=captured')
+        demo = payloads.pop()
+        assert demo['with_data']==['demo'] and 'selected_country' not in demo
+        assert 'wis2box_topic_hierarchy' not in demo and 'data_path' not in demo
+        page.goto(root+'/install-surface/')
+        page.click('label[for=mode-demo]')
+        page.click('label[for=mode-fresh]')
+        assert page.locator('.tablinks').count()==5
         page.locator('.hint-button').first.focus()
         page.wait_for_selector('.v-tooltip__content:visible')
         page.click('label[for=id_django_debug]')

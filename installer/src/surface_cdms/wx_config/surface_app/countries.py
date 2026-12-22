@@ -54,18 +54,94 @@ def profiles():
     return result
 
 
+# DEMO is an installation profile. Never feed it to ISO lookups or the map catalogue.
+DEMO = "DEMO"
+
+
+def demo_fields():
+    item = read(BASE / "spatial_analysis/demo.json")
+    ZoneInfo(item["timezone_name"])
+    if not -720 <= int(item["timezone_offset"]) <= 840:
+        raise ValueError("Invalid demo timezone")
+    south, west, north, east = (float(item["spatial_analysis"][k]) for k in BOUNDS)
+    if not (-90 <= south < north <= 90 and -180 <= west < east <= 180):
+        raise ValueError("Invalid demo bounds")
+    return dict(regional(dict(item, topic_hierarchy="")), selected_country=DEMO,
+                map_latitude=item["country_center_lat"], map_longitude=item["country_center_lng"],
+                map_zoom=item["map_zoom"])
+
+
+def basemap(code, spatial):
+    # Share the bundled world map with the installer. No network request needed.
+    return BASE / "vendor/maps/world.geojson" if code == DEMO else spatial / "Basemap.geojson"
+
+
+def demo_problems():
+    """Report packaged file names only. Never display fixture data or host paths."""
+    assets = {
+        "spatial_analysis/demo.json": "profile",
+        "spatial_analysis/DEMO_spatial_analysis/shape.png": "png",
+        "vendor/maps/world.geojson": "map",
+        "vendor/maps/atlas-license.txt": "license",
+        **{"fixtures/DEMO_fixtures/" + name: "fixture" for name in FIXTURES},
+        **{"branding/DEMO/" + name: "optional" for name in BRANDING},
+    }
+    for name, kind in assets.items():
+        path = BASE / name
+        try:
+            if path.is_symlink() or path.resolve() != path:
+                yield name, "Replace the symbolic link with a regular file."
+            elif not path.exists() and kind == "optional":
+                continue
+            elif not path.is_file():
+                yield name, "File missing. Check the folder and filename."
+            elif not path.stat().st_size:
+                yield name, "File is empty."
+            else:
+                with path.open("rb") as stream:
+                    pointer = stream.read(64).startswith(b"version https://git-lfs.github.com/spec/")
+                if pointer:
+                    yield name, "Git LFS pointer found. Run git lfs pull in the repository."
+                elif kind == "profile":
+                    demo_fields()
+                elif kind in ("optional", "png") and not valid_png(path):
+                    yield name, "Use a valid PNG up to 8 MiB."
+                elif kind == "map":
+                    data = read(path)
+                    if not isinstance(data, dict) or not data.get("features"):
+                        yield name, "GeoJSON features missing."
+                elif kind == "fixture":
+                    rows = read(path)
+                    if not isinstance(rows, list) or not rows:
+                        yield name, "Expected a non-empty JSON array."
+        except json.JSONDecodeError as error:
+            yield name + f" ({error.lineno}, {error.colno})", "Invalid JSON at the indicated line and column."
+        except UnicodeError:
+            yield name, "Use UTF-8 encoding."
+        except (OSError, RuntimeError):
+            yield name, "Cannot read file. Check permissions."
+        except (ValueError, KeyError, TypeError, AttributeError):
+            yield name, "Check the timezone, coordinates and map settings."
+
+
 def package(code):
-    if not re.fullmatch("[A-Z]{3}", code):
+    if code != DEMO and not re.fullmatch("[A-Z]{3}", code):
         raise ValueError("Invalid country code")
     spatial = BASE / "spatial_analysis" / (code + "_spatial_analysis")
     fixtures = BASE / "fixtures" / (code + "_fixtures")
-    files = [spatial / "shape.png", spatial / "Basemap.geojson", *(fixtures / f for f in FIXTURES)]
+    if code == DEMO:
+        problem = next(demo_problems(), None)
+        if problem:
+            raise ValueError(" ".join(problem))
+        return spatial, fixtures
+    files = [spatial / "shape.png", basemap(code, spatial), *(fixtures / f for f in FIXTURES)]
     if any(not f.is_file() or f.resolve() != f or not f.stat().st_size for f in files):
         raise ValueError("Incomplete spatial files or fixtures for " + code)
-    if not read(spatial / "Basemap.geojson").get("features"):
+    if not read(basemap(code, spatial)).get("features"):
         raise ValueError("Empty basemap for " + code)
     for name in FIXTURES:
-        if not isinstance(read(fixtures / name), list):
+        rows = read(fixtures / name)
+        if not isinstance(rows, list):
             raise ValueError("Invalid country fixture for " + code)
     branding(code)
     return spatial, fixtures
@@ -103,7 +179,7 @@ def valid_png(path):
 
 def branding(code):
     """Collect the selected country’s optional PNGs for isolated deployment."""
-    if not re.fullmatch("[A-Z]{3}", code):
+    if code != DEMO and not re.fullmatch("[A-Z]{3}", code):
         raise ValueError("Invalid country code")
     result = {}
     for name in BRANDING:
@@ -122,7 +198,7 @@ PREVIEWS = {"logo": "logo.png", "icon": "circle_logo_small.png", "flag": "flag.p
 def preview_path(code, name):
     # Resolve the file from the same package that supplies the deployment.
     # A previous collectstatic run may have no copy of a newly added logo.
-    if name not in PREVIEWS or not re.fullmatch("[A-Z]{3}", code):
+    if name not in PREVIEWS or (code != DEMO and not re.fullmatch("[A-Z]{3}", code)):
         raise Http404
     path = BASE / "branding" / code / PREVIEWS[name]
     try:
@@ -138,7 +214,7 @@ def preview_path(code, name):
 @never_cache
 @require_safe
 def preview(request, code, name):
-    if code not in profiles():
+    if code != DEMO and code not in profiles():
         raise Http404
     path = preview_path(code, name)
     try:

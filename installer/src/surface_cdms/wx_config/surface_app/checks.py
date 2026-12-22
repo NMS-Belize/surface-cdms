@@ -14,7 +14,18 @@ class ReviewRequired(ValueError):
 def inspect(data, network):
     env = rt.session() / "deployment/env/extravars"
     archive = Path(yaml.safe_load(env.read_text())["surface_artifact_path"])
-    return report(data, archive, (rt.session() / "sudo").read_text(), network)
+    rows, plan = report(data, archive, (rt.session() / "sudo").read_text(), network)
+    if data.get("with_data") == "demo":
+        from . import countries
+        problems = list(countries.demo_problems())
+        if problems:
+            for asset, reason in problems:
+                rows.append(dict(name="Demo", status="fail", asset=asset, detail=reason))
+            return rows, {}
+        rows.append(dict(name="Demo", status="pass", detail="World map and demo fixtures available."))
+        if plan:
+            plan["demo"] = True
+    return rows, plan
 
 
 def review(data):

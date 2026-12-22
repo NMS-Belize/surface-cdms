@@ -1,0 +1,3412 @@
+[
+  {
+    "model": "wx.administrativeregion",
+    "pk": 1,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Afghanistan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 2,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Albania - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 2
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 3,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Algeria - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 3
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 4,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Andorra - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 4
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 5,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Angola - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 5
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 6,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Antigua and Barbuda - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 6
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 7,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Argentina - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 7
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 8,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Armenia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 8
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 9,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Australia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 9
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 10,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Austria - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 10
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 11,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Azerbaijan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 11
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 12,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bahamas, The - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 12
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 13,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bahrain - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 13
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 14,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bangladesh - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 14
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 15,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Barbados - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 15
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 16,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Belarus - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 16
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 17,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Belgium - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 17
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 18,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Belize - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 18
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 19,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Benin - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 19
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 20,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bhutan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 20
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 21,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bolivia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 21
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 22,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bosnia and Herzegovina - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 22
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 23,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Botswana - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 23
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 24,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Brazil - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 24
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 25,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Brunei - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 25
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 26,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bulgaria - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 26
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 27,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Burkina Faso - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 27
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 28,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Burundi - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 28
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 29,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cambodia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 29
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 30,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cameroon - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 30
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 31,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Canada - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 31
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 32,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cape Verde - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 32
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 33,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Central African Republic - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 33
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 34,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Chad - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 34
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 35,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Chile - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 35
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 36,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "China, People's Republic of - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 36
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 37,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Colombia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 37
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 38,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Comoros - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 38
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 39,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Congo, (Congo Â– Kinshasa) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 39
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 40,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Congo, (Congo Â– Brazzaville) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 40
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 41,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Costa Rica - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 41
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 42,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cote d'Ivoire (Ivory Coast) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 42
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 43,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Croatia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 43
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 44,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cuba - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 44
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 45,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cyprus - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 45
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 46,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Czech Republic - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 46
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 47,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Denmark - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 47
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 48,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Djibouti - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 48
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 49,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Dominica - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 49
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 50,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Dominican Republic - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 50
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 51,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ecuador - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 51
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 52,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Egypt - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 52
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 53,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "El Salvador - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 53
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 54,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Equatorial Guinea - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 54
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 55,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Eritrea - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 55
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 56,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Estonia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 56
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 57,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ethiopia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 57
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 58,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Fiji - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 58
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 59,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Finland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 59
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 60,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "France - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 60
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 61,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Gabon - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 61
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 62,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Gambia, The - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 62
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 63,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Georgia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 63
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 64,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Germany - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 64
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 65,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ghana - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 65
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 66,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Greece - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 66
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 67,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Grenada - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 67
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 68,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Guatemala - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 68
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 69,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Guinea - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 69
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 70,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Guinea-Bissau - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 70
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 71,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Guyana - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 71
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 72,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Haiti - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 72
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 73,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Honduras - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 73
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 74,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Hungary - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 74
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 75,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Iceland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 75
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 76,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "India - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 76
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 77,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Indonesia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 77
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 78,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Iran - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 78
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 79,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Iraq - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 79
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 80,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ireland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 80
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 81,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Israel - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 81
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 82,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Italy - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 82
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 83,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Jamaica - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 83
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 84,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Japan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 84
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 85,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Jordan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 85
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 86,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Kazakhstan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 86
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 87,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Kenya - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 87
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 88,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Kiribati - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 88
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 89,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Korea, North - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 89
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 90,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Korea, South - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 90
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 91,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Kuwait - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 91
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 92,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Kyrgyzstan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 92
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 93,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Laos - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 93
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 94,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Latvia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 94
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 95,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Lebanon - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 95
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 96,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Lesotho - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 96
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 97,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Liberia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 97
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 98,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Libya - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 98
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 99,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Liechtenstein - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 99
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 100,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Lithuania - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 100
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 101,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Luxembourg - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 101
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 102,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Macedonia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 102
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 103,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Madagascar - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 103
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 104,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Malawi - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 104
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 105,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Malaysia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 105
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 106,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Maldives - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 106
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 107,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Mali - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 107
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 108,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Malta - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 108
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 109,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Marshall Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 109
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 110,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Mauritania - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 110
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 111,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Mauritius - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 111
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 112,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Mexico - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 112
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 113,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Micronesia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 113
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 114,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Moldova - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 114
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 115,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Monaco - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 115
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 116,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Mongolia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 116
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 117,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Montenegro - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 117
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 118,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Morocco - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 118
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 119,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Mozambique - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 119
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 120,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Myanmar (Burma) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 120
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 121,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Namibia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 121
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 122,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Nauru - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 122
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 123,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Nepal - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 123
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 124,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Netherlands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 124
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 125,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "New Zealand - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 125
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 126,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Nicaragua - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 126
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 127,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Niger - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 127
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 128,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Nigeria - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 128
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 129,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Norway - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 129
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 130,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Oman - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 130
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 131,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Pakistan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 131
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 132,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Palau - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 132
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 133,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Panama - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 133
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 134,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Papua New Guinea - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 134
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 135,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Paraguay - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 135
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 136,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Peru - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 136
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 137,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Philippines - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 137
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 138,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Poland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 138
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 139,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Portugal - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 139
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 140,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Qatar - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 140
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 141,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Romania - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 141
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 142,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Russia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 142
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 143,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Rwanda - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 143
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 144,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saint Kitts and Nevis - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 144
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 145,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saint Lucia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 145
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 146,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "St. Vincent & the Grenadines - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 146
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 147,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Samoa - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 147
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 148,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "San Marino - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 148
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 149,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Sao Tome and Principe - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 149
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 150,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saudi Arabia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 150
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 151,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Senegal - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 151
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 152,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Serbia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 152
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 153,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Seychelles - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 153
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 154,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Sierra Leone - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 154
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 155,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Singapore - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 155
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 156,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Slovakia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 156
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 157,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Slovenia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 157
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 158,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Solomon Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 158
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 159,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Somalia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 159
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 160,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "South Africa - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 160
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 161,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Spain - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 161
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 162,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Sri Lanka - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 162
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 163,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Sudan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 163
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 164,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Suriname - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 164
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 165,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Swaziland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 165
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 166,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Sweden - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 166
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 167,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Switzerland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 167
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 168,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Syria - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 168
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 169,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tajikistan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 169
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 170,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tanzania - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 170
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 171,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Thailand - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 171
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 172,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Timor-Leste (East Timor) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 172
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 173,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Togo - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 173
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 174,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tonga - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 174
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 175,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Trinidad and Tobago - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 175
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 176,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tunisia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 176
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 177,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Turkey - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 177
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 178,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Turkmenistan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 178
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 179,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tuvalu - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 179
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 180,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Uganda - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 180
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 181,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ukraine - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 181
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 182,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "United Arab Emirates - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 182
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 183,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "United Kingdom - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 183
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 184,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "United States - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 184
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 185,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Uruguay - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 185
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 186,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Uzbekistan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 186
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 187,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Vanuatu - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 187
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 188,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Vatican City - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 188
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 189,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Venezuela - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 189
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 190,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Vietnam - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 190
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 191,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Yemen - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 191
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 192,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Zambia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 192
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 193,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Zimbabwe - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 193
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 194,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Abkhazia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 194
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 195,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "China, Republic of (Taiwan) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 195
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 196,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Nagorno-Karabakh - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 196
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 197,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Northern Cyprus - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 197
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 198,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Pridnestrovie (Transnistria) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 198
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 199,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Somaliland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 199
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 200,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "South Ossetia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 200
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 201,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ashmore and Cartier Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 201
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 202,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Christmas Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 202
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 203,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cocos (Keeling) Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 203
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 204,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Coral Sea Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 204
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 205,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Heard I. & McDonald Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 205
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 206,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Norfolk Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 206
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 207,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "New Caledonia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 207
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 208,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "French Polynesia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 208
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 209,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Mayotte - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 209
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 210,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saint Barthelemy - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 210
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 211,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saint Martin - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 211
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 212,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saint Pierre and Miquelon - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 212
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 213,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Wallis and Futuna - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 213
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 214,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "French S. & Antarctic Lands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 214
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 215,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Clipperton Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 215
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 216,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bouvet Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 216
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 217,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cook Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 217
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 218,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Niue - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 218
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 219,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tokelau - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 219
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 220,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Guernsey - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 220
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 221,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Isle of Man - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 221
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 222,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Jersey - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 222
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 223,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Anguilla - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 223
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 224,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bermuda - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 224
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 225,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "British Indian Ocean Terr. - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 225
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 227,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "British Virgin Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 227
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 228,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cayman Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 228
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 229,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Falkland Is. (Islas Malvinas) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 229
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 230,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Gibraltar - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 230
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 231,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Montserrat - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 231
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 232,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Pitcairn Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 232
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 233,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saint Helena - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 233
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 234,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "S. Georgia & S. Sandwich (GS) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 234
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 235,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Turks and Caicos Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 235
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 236,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Northern Mariana Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 236
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 237,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Puerto Rico - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 237
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 238,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "American Samoa - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 238
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 239,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Baker Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 239
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 240,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Guam - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 240
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 241,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Howland Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 241
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 242,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Jarvis Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 242
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 243,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Johnston Atoll - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 243
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 244,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Kingman Reef - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 244
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 245,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Midway Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 245
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 246,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Navassa Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 246
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 247,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Palmyra Atoll - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 247
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 248,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "U.S. Virgin Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 248
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 249,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Wake Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 249
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 250,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Hong Kong - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 250
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 251,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Macau - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 251
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 252,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Faroe Islands - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 252
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 253,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Greenland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 253
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 254,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "French Guiana - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 254
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 255,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Guadeloupe - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 255
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 256,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Martinique - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 256
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 257,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Reunion - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 257
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 258,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Aland - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 258
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 259,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Aruba - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 259
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 260,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Netherlands Antilles - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 260
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 261,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Svalbard - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 261
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 262,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ascension - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 262
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 263,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tristan da Cunha - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 263
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 268,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Australian Antarctic Terr. - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 268
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 269,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Ross Dependency - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 269
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 270,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Peter I Island - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 270
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 271,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Queen Maud Land - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 271
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 272,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "British Antarctic Territory - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 272
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 287,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bahamas - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 287
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 297,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Bolivia (BOL) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 297
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 301,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "British Caribbean Territories - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 301
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 303,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Brunei Darussalam - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 303
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 307,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Cabo Verde - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 307
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 315,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "China - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 315
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 320,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Congo - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 320
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 321,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "DR Congo - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 321
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 324,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Côte d'Ivoire - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 324
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 327,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Curacao - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 327
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 328,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Curacao and Sint Maarten - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 328
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 341,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Eswatini - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 341
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 343,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Falkland Islands (Malvinas) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 343
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 349,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Gambia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 349
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 363,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Hong Kong, China - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 363
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 368,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Iran, Islamic Republic of - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 368
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 379,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "North Korea - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 379
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 380,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Korea, Republic of - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 380
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 383,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Lao PDR - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 383
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 392,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Macao, China - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 392
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 393,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "North Macedonia - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 393
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 404,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Micronesia (FSM) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 404
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 405,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Moldova, Republic of - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 405
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 412,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Myanmar - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 412
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 427,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Palestine, State of - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 427
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 433,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Pitcairn - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 433
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 439,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Russian Federation - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 439
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 445,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Saint Vincent and Grenadines - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 445
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 454,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Sint Maarten - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 454
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 460,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "S Georgia & S Sandwich (SGS) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 460
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 461,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "South Sudan - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 461
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 468,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Syrian Arab Republic - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 468
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 469,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Taiwan, Province of China - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 469
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 471,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Tanzania, United Republic of - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 471
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 473,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Timor-Leste - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 473
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 485,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "United Arab Emirates (the) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 485
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 486,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "United Kingdom (the) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 486
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 487,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "United States (the) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 487
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 491,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Venezuela (VEN) - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 491
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 492,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Viet Nam - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 492
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 493,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Western Sahara - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 493
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 497,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "unknown - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 497
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 498,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "inapplicable - Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 498
+    }
+  }
+]

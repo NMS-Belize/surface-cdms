@@ -2,6 +2,22 @@
 // Paths, inputs, credentials, logs and literal confirmation phrases stay intact.
 (() => {
   const strings = `
+Demo|Demostración|Démonstration
+Demo installation|Instalación de demostración|Installation de démonstration
+Demo uses a world map, UTC and demo fixtures. No country setup is needed.|La demostración usa un mapa mundial, UTC y datos de demostración. No es necesario configurar un país.|La démonstration utilise une carte du monde, UTC et des données de démonstration. Aucun pays à configurer.
+World map · UTC · Create administrator and load demo fixtures|Mapa mundial · UTC · Crear administrador y cargar datos de demostración|Carte du monde · UTC · Créer un administrateur et charger les données de démonstration
+Replace the symbolic link with a regular file.|Reemplaza el enlace simbólico por un archivo normal.|Remplacez le lien symbolique par un fichier ordinaire.
+File missing. Check the folder and filename.|Archivo ausente. Revisa la carpeta y el nombre.|Fichier manquant. Vérifiez le dossier et le nom du fichier.
+File is empty.|El archivo está vacío.|Le fichier est vide.
+Git LFS pointer found. Run git lfs pull in the repository.|Puntero Git LFS detectado. Ejecuta git lfs pull en el repositorio.|Pointeur Git LFS détecté. Exécutez git lfs pull dans le dépôt.
+Use a valid PNG up to 8 MiB.|Usa un PNG válido de hasta 8 MiB.|Utilisez un PNG valide de 8 Mio maximum.
+GeoJSON features missing.|Faltan objetos geográficos en el GeoJSON.|Objets géographiques absents du GeoJSON.
+Expected a non-empty JSON array.|Se requiere una lista JSON no vacía.|Un tableau JSON non vide est requis.
+Invalid JSON at the indicated line and column.|JSON no válido en la línea y columna indicadas.|JSON invalide à la ligne et colonne indiquées.
+Use UTF-8 encoding.|Usa la codificación UTF-8.|Utilisez le codage UTF-8.
+Cannot read file. Check permissions.|No se puede leer el archivo. Revisa los permisos.|Lecture impossible. Vérifiez les permissions.
+Check the timezone, coordinates and map settings.|Revisa la zona horaria, las coordenadas y el mapa.|Vérifiez le fuseau horaire, les coordonnées et la carte.
+World map and demo fixtures available.|Mapa mundial y datos de demostración disponibles.|Carte du monde et données de démonstration disponibles.
 Why enter these details again?|¿Por qué debo ingresar estos datos de nuevo?|Pourquoi saisir à nouveau ces informations ?
 You requested a new administrator. The installation paused before SURFACE checked the username or created the account.|Solicitaste un nuevo administrador. La instalación se pausó antes de que SURFACE verificara el nombre de usuario o creara la cuenta.|Vous avez demandé la création d’un administrateur. L’installation a été suspendue avant que SURFACE vérifie le nom d’utilisateur ou crée le compte.
 For security, the installer cleared the administrator password when it paused. Enter the account details again or continue with existing accounts.|Por seguridad, el instalador borró la contraseña del administrador al pausarse. Ingresa de nuevo los datos de la cuenta o continúa con las cuentas existentes.|Par sécurité, l’assistant a effacé le mot de passe administrateur lors de la pause. Saisissez à nouveau les informations du compte ou utilisez les comptes existants.

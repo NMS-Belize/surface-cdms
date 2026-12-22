@@ -15,6 +15,12 @@
     mixins: [restoreOptions],
     data: () => ({
       f: config.initial,
+      demoBrand: config.demo_brand,
+      installModes: [
+        { id: 'fresh', value: 'no', label: 'Fresh installation' },
+        { id: 'backup', value: 'yes', label: 'Restore a database backup' },
+        { id: 'demo', value: 'demo', label: 'Demo installation' },
+      ],
       options,
       flags: [...options, 'new_admin'],
       account: config.account,
@@ -51,6 +57,9 @@
       badges: { pass: 'Passed', warning: 'Review', fail: 'Failed' },
     }),
     computed: {
+      demo() {
+        return this.f.with_data === 'demo';
+      },
       restore() {
         return this.f.with_data === 'yes';
       },
@@ -61,17 +70,9 @@
         return !!this.f.confirm_admin_password && this.f.admin_password !== this.f.confirm_admin_password;
       },
       posted() {
-        const keys = [
-          'surface_repo_path',
-          'surface_port',
-          'with_data',
-          'selected_country',
-          'map_latitude',
-          'map_longitude',
-          'map_zoom',
-          ...this.regional,
-          ...this.secrets,
-        ];
+        const keys = ['surface_repo_path', 'surface_port', 'with_data', ...this.secrets];
+        // Django supplies all demo geography from the packaged profile.
+        if (!this.demo) keys.push('selected_country', 'map_latitude', 'map_longitude', 'map_zoom', ...this.regional);
         if (this.admin) keys.push(...this.adminKeys);
         if (this.restore) keys.push(this.dumpKey, ...(this.ftp ? this.ftpKeys : []));
         return keys;
@@ -172,6 +173,7 @@
         );
       },
       validTopic() {
+        if (this.demo) return true;
         const topic = String(this.f.wis2box_topic_hierarchy || '').trim();
         return !!topic && !/[\s$'"\\#]/.test(topic);
       },
@@ -189,7 +191,7 @@
           },
           { step: 1, keys: this.admin ? ['admin', 'admin_email'] : [] },
           { step: 2, keys: ['timezone_name', 'wis2box_topic_hierarchy'] },
-        ];
+        ].filter(group => !this.demo || group.step !== 2);
       },
       review() {
         return this.posted.filter(
@@ -197,6 +199,7 @@
         );
       },
       summary() {
+        if (this.demo) return this.t('World map · UTC · Create administrator and load demo fixtures');
         if (!this.restore) return this.t('Fresh installation · Create administrator and load initial data');
         return [
           this.t('Restore from') + ' ' + (this.ftp ? 'FTP' : this.t('Home')),
@@ -267,6 +270,12 @@
       clearTimeout(this.timer);
     },
     methods: {
+      selectMode(value) {
+        // Re-selecting the active switch must never clear credentials.
+        if (this.f.with_data === value) return;
+        this.f.with_data = value;
+        this.changeMode();
+      },
       indicatorLabel(i) {
         const names = { pending: 'Pending', done: 'Complete', attention: 'Review', invalid: 'Failed' };
         return this.t(this.steps[i]) + ' · ' + this.t(names[this.indicators[i]]);
@@ -313,6 +322,8 @@
         window.countryChanged(code);
       },
       go(i) {
+        // Keep the underlying step IDs stable for validation and review links.
+        if (this.demo && i === 2) i = this.step < 2 ? 3 : 1;
         if (this.step === 2 && i > 2 && this.f.selected_country && !this.validTopic) {
           document.getElementById('geo-settings').open = true;
           document.getElementById('id_wis2box_topic_hierarchy').focus();

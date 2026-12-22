@@ -275,6 +275,42 @@ section {
   border-radius: 8px;
   border: 1px solid #dce3ea;
 }
+.install-modes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 4px 20px;
+  padding-left: 5px;
+  margin-top: 8px;
+}
+.install-modes .v-input--switch {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.install-modes .v-input__slot {
+  min-height: 48px;
+  align-items: center;
+}
+.install-modes .v-input--selection-controls__input {
+  transform: scale(1.25);
+  transform-origin: left center;
+  margin-right: 24px;
+}
+.install-modes .v-label {
+  height: auto;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #273744;
+  overflow-wrap: anywhere;
+}
+.install-modes .v-input--is-label-active .v-label {
+  color: #185880;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .install-modes { grid-template-columns: minmax(0, 1fr); }
+}
 .box .v-input--switch,
 .options .v-input--switch {
   margin: 0;

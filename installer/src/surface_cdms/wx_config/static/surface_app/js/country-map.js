@@ -73,7 +73,7 @@
       fields.map_zoom = item?.map_zoom ?? '';
     }
     const brand = item ? item.brand : defaults;
-    window.showSurfaceLogo(brand.logo);
+    window.showSurfaceLogo(vm.demo ? vm.demoBrand.logo : brand.logo);
     if (item && !vm.validTopic) el('geo-settings').open = true;
     if (!item) return;
     el('country-logo').src = brand.logo;
@@ -265,5 +265,9 @@
       map.setView(centre(), Number(fields.map_zoom), {animate:false});
     }
   };
+  vm.$watch('demo', demo => {
+    const brand = catalog[fields.selected_country]?.brand || defaults;
+    window.showSurfaceLogo(demo ? vm.demoBrand.logo : brand.logo);
+  });
   fill(true, !!selected && (vm.errors.length > 0 || !!fields.wis2box_topic_hierarchy));
 })();

@@ -39,8 +39,21 @@ def process_form(form, install_type):
     if (repo.is_symlink() or rt.ROOT.is_relative_to(repo) or repo.is_relative_to(rt.ROOT)
             or rt.PACKAGE.is_relative_to(repo) or repo.is_relative_to(rt.PACKAGE)):
         raise ValueError("Unsafe installation directory")
+    demo = data["with_data"] == "demo"
     country = data["selected_country"]
+    if demo != (country == countries.DEMO):
+        raise ValueError("Installation profile mismatch")
     spatial, fixtures = countries.package(country)
+    if demo:
+        # Reuse the bundled atlas and retain its attribution in the deployed GeoJSON.
+        atlas = countries.basemap(country, spatial)
+        world = countries.read(atlas)
+        world["license"] = (atlas.parent / "atlas-license.txt").read_text(encoding="utf-8")
+        staged_map = root / "demo-spatial"
+        staged_map.mkdir(mode=0o700, exist_ok=True)
+        (staged_map / "shape.png").write_bytes((spatial / "shape.png").read_bytes())
+        rt.write(staged_map / "Basemap.geojson", json.dumps(world, separators=(",", ":")))
+        spatial = staged_map
     # Stage chosen branding before the old deployment is stopped.
     brand_files = []
     for name, path in countries.branding(country).items():
@@ -66,7 +79,7 @@ def process_form(form, install_type):
         "docker_access_requested": bool(data.get("docker_access")),
         "django_debug": bool(data.get("django_debug")),
         "metadata_version": 2, "installation_id": (root / "run").read_text(),
-        "installation_mode": "restore" if restore else "fresh", "installation_type": "local",
+        "installation_mode": "demo" if demo else ("restore" if restore else "fresh"), "installation_type": "local",
         "surface_repo_path": str(repo) + "/", "compose_file": str(repo / "docker-compose.yml"),
         "surface_cdms_version": version, "installer_version": version,
         "country": country, "timezone": data["timezone_name"], "application_port": data["surface_port"],
@@ -76,9 +89,9 @@ def process_form(form, install_type):
     defaults = prod.read_text().split("# USER MODIFIED SETTINGS")[0]
     # Always take debug from this wizard. An imported backup must never turn it on.
     defaults = "".join(line for line in defaults.splitlines(keepends=True)
-                       if not line.strip().startswith("SURFACE_DJANGO_DEBUG="))
+                       if not line.strip().startswith(("SURFACE_DJANGO_DEBUG=", "SURFACE_IS_DEMO=")))
     settings = {k.upper(): data[k] for k in REGIONAL + ("lrgs_user", "lrgs_password")}
-    settings.update(SURFACE_DJANGO_DEBUG=bool(data.get("django_debug")), SURFACE_CDMS_VERSION=version, SURFACE_SECRET_KEY=data["surface_secret_key"],
+    settings.update(SURFACE_IS_DEMO=demo, SURFACE_DJANGO_DEBUG=bool(data.get("django_debug")), SURFACE_CDMS_VERSION=version, SURFACE_SECRET_KEY=data["surface_secret_key"],
                     SURFACE_SECRET_ENCRYPTION_KEY=data["surface_encryption_key"],
                     SURFACE_DB_PASSWORD=data["surface_database_password"],
                     POSTGRES_PASSWORD=data["surface_database_password"])
@@ -102,7 +115,7 @@ def process_form(form, install_type):
         deployment_mode=form.approval["state"][0], docker_present=form.approval["docker"],
         create_admin=create_admin, admin_payload=payload,
         prod_env_path=str(prod), env_path=str(env / ".env"),
-        with_data=data["with_data"], dump_via_ftp=str(ftp).lower(),
+        with_data="yes" if restore else "no", dump_via_ftp=str(ftp).lower(),
         restore_file=str(root / "restore.tar.gz") if ftp else str(original) if restore else "",
         country_branding=brand_files,
         spatial_analysis_files_path=str(spatial),

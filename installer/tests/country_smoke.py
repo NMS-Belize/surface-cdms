@@ -113,4 +113,60 @@ with tempfile.TemporaryDirectory() as tmp:
             assert Path(item["source"]).read_bytes() == (original/"images/logo.png").read_bytes()
         (mock/"spatial_analysis/BLZ_spatial_analysis/shape.png").unlink()
         assert not SurfaceConfigurationForm(fields).is_valid()
+        # Stand-ins stay in temporary HOME. The release supplies its own fixture set.
+        assert "SURFACE_IS_DEMO=False" in prod
+        assert "DEMO" not in countries.catalog()
+        demo = dict(fields, with_data="demo")
+        for key in (*REGIONAL, "selected_country"):
+            demo.pop(key)
+        assert not SurfaceConfigurationForm(demo).is_valid()
+        shutil.copytree(original/"vendor/maps", mock/"vendor/maps")
+        fixtures = mock/"fixtures/DEMO_fixtures"
+        from surface_app import checks
+        rt.write(root/"deployment/env/extravars", "surface_artifact_path: test")
+        rt.write(root/"sudo", "test")
+        if fixtures.exists():
+            shutil.rmtree(fixtures)
+        with patch.object(checks, "report", return_value=([], {"valid": True})):
+            failures, plan = checks.inspect(demo, False)
+            assert not plan and {Path(r["asset"]).name for r in failures} == set(countries.FIXTURES)
+        fixtures.mkdir(exist_ok=True)
+        for name in countries.FIXTURES:
+            shutil.copyfile(mock/"fixtures/BLZ_fixtures"/name, fixtures/name)
+        logo = mock/"branding/DEMO"
+        logo.mkdir(exist_ok=True)
+        shutil.copyfile(original/"images/logo.png", logo/"logo.png")
+        assert not list(countries.demo_problems())
+        example = fixtures / countries.FIXTURES[0]
+        saved = example.read_bytes()
+        for content, hint in [(b"[]","non-empty"), (b"{","Invalid JSON"), (b"","empty"),
+                              (b"version https://git-lfs.github.com/spec/v1","Git LFS")]:
+            example.write_bytes(content)
+            issue, = countries.demo_problems()
+            assert example.name in issue[0] and hint in issue[1]
+        example.write_bytes(saved)
+        (logo/"flag.png").write_bytes(b"invalid")
+        assert list(countries.demo_problems())[0][0]=="branding/DEMO/flag.png"
+        (logo/"flag.png").unlink()
+        assert "branding/DEMO" in countries.brand_urls("DEMO")["logo"]
+        assert not SurfaceConfigurationForm(dict(demo, data_path="/tmp/dump.tar.gz")).is_valid()
+        assert not SurfaceConfigurationForm(dict(fields, selected_country="DEMO")).is_valid()
+        demo.update(selected_country="BLZ", map_zoom="13", timezone_name="America/Belize",
+                    wis2box_topic_hierarchy="old/topic")
+        form = SurfaceConfigurationForm(demo)
+        assert form.is_valid(), form.errors
+        form.approval = {"state":["fresh"], "docker":False}
+        job,_ = process_form(form,mode)
+        env = Path(job)/"env"
+        config = yaml.safe_load((env/"extravars").read_text())
+        prod = (env/"production.env").read_text().splitlines()
+        assert all(x in prod for x in ("SURFACE_IS_DEMO=True","TIMEZONE_NAME=UTC","MAP_ZOOM=2","WIS2BOX_TOPIC_HIERARCHY="))
+        assert config["with_data"]=="no" and config["create_admin"] and not config["restore_file"]
+        assert Path(config["fixtures_files_path"]) == fixtures
+        world = countries.read(Path(config["spatial_analysis_files_path"])/"Basemap.geojson")
+        assert world["features"] and "Copyright" in world["license"]
+        assert countries.valid_png(Path(config["spatial_analysis_files_path"])/"shape.png")
+        assert rt.read(root/"pending.json")["installation_mode"]=="demo"
+        assert rt.read(root/"pending.json")["country"]=="DEMO"
+        print("Demo defaults, mode isolation, fixture staging and missing asset checks passed")
     print("Fallback, branding isolation, staging, invalid files, centre and zoom checks passed")
