@@ -5,7 +5,20 @@ All notable changes to SURFACE CDMS will be documented in this file.
 This project follows Semantic Versioning.
 
 
-## [1.1.0-beta.2] - Unreleased
+## [1.1.0-beta.3] - 2026-12-22
+
+### Added
+
+- Added seven default reference stations for quality control.
+- Added 1,064 default reference station-variable assignments.
+- Added 2,976 monthly range thresholds, 252 step thresholds and 318 persistence thresholds.
+
+### Changed
+
+- Updated the embedded SURFACE application to include the default reference station fixtures for fresh installations.
+
+
+## [1.1.0-beta.2] - 2026-12-22
 
 ### Added
 
