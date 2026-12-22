@@ -91,7 +91,8 @@ with tempfile.TemporaryDirectory() as temp:
             page.click(f'label[for=mode-{mode}]')
             assert page.eval_on_selector_all('.install-modes input:checked', 'els => els.map(e=>e.id)') == ['mode-'+mode]
         page.wait_for_selector("#toggle-ftp", state="detached")
-        assert page.input_value("#country-search") == "Jamaica"
+        assert not page.input_value("#country-search")
+        assert page.input_value('#id_selected_country') == 'JAM'
         assert page.evaluate('Vue.version.startsWith("2.") && Vuetify.version.startsWith("2.")')
         assert page.locator('.slate-nav').evaluate("e=>!getComputedStyle(e).backgroundImage.includes('url(')")
         assert page.locator('#tab0 .v-text-field--outlined.v-input--dense').count()==2
@@ -107,12 +108,21 @@ with tempfile.TemporaryDirectory() as temp:
         page.wait_for_selector('text=Natural Earth')
         favicon=page.get_attribute("link[rel=icon]","href")
         assert favicon.endswith("/images/favicon.png")
+        page.fill('#country-search','xx-missing')
+        assert page.is_visible('#geo-list [role=status]')
+        assert page.input_value('#id_selected_country') == 'JAM'
         for code in ('ATG','BLZ','JAM','BLZ'):
             page.fill('#country-search',code)
-            page.click('.region-options [role=option]')
+            page.click(f'#geo-list [data-code="{code}"]')
+            assert page.is_visible('#geo-selection') and page.is_visible('#geo-list')
+            assert page.locator('#geo-list .chosen-location').get_attribute('data-code') == code
+            assert not page.input_value('#country-search')
             page.wait_for_function("""code=>document.querySelector('#wizard-brand img:last-child')?.src.includes('/'+code+'/logo.png')""",arg=code)
             assert page.get_attribute("link[rel=icon]","href")==favicon
             page.wait_for_function("code=>document.querySelector('#country-flag')?.src.includes('/'+code+'/flag.png') && document.querySelector('#country-flag').naturalWidth>0",arg=code)
+        assert page.locator('#geo-list').evaluate('''el =>
+            el.getBoundingClientRect().bottom <= document.querySelector('#geo-settings').getBoundingClientRect().top &&
+            el.scrollHeight > el.clientHeight''')
         page.click('#geo-edit')
         page.locator('#country-map').click(position={'x':120,'y':180})
         page.click('#geo-edit')
@@ -126,10 +136,15 @@ with tempfile.TemporaryDirectory() as temp:
             return page.evaluate("""()=>['map_latitude','map_longitude','map_zoom'].map(
                 name=>document.querySelector('[name="'+name+'"]').value)""")
         saved = saved_view()
+        assert page.locator('#geo-list .chosen-location').evaluate("e => getComputedStyle(e).boxShadow === 'none'")
+        focused_height = page.locator('#country-map').bounding_box()['height']
         page.click('#overview')
         assert page.get_attribute('#overview','aria-pressed')=='true'
         assert page.is_visible('#geo-list .chosen-location')
         assert not page.is_visible('#geo-selection')
+        overview_height = page.locator('#country-map').bounding_box()['height']
+        assert overview_height > focused_height
+        assert abs(overview_height - page.locator('.country-preview').bounding_box()['height']) < 1
         page.wait_for_selector('.country-pin.selected[title="Belize"]')
         page.hover('.country-pin.selected')
         page.wait_for_selector('.leaflet-tooltip:has-text("Belize")')

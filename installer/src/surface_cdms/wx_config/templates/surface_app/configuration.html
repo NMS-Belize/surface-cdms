@@ -123,51 +123,62 @@
       <div v-show="step===2" id="tab2" class="geo">
         <div class="geo-heading">
           <h2>[[ t('Country configuration') ]]</h2>
-          <div class="country-views" hidden role="group" :aria-label="t('Map view')">
-            <v-btn depressed small id="overview" :aria-pressed="String(overviewMode)">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>
-              [[ t('All locations') ]] <span class="view-count">[[ locations.length ]]</span>
-            </v-btn>
-            <v-btn v-show="f.selected_country" depressed small id="focus-country" :aria-pressed="String(!overviewMode)" :aria-label="t('Selected country')+' · '+locationName">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>
-              [[ locationName.split(' · ')[0] ]]
-            </v-btn>
-          </div>
         </div>
         <p class="geo-hint">[[ t('Choose a location on the map or search by name or code.') ]] <span v-if="overviewMode">[[ t('Select a numbered group to zoom in.') ]]</span></p>
         <div class="geo-layout">
-          <div class="geo-map">
-            <div id="country-map" data-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-land="{% static 'surface_app/vendor/maps/world.geojson' %}" aria-label="Map of supported countries"></div>
-            <div id="map-note" role="status"></div>
-          </div>
-          <aside>
+          <aside :aria-label="t('Country or territory')">
             <input type="hidden" id="id_selected_country" :value="f.selected_country">
-            <v-autocomplete dense outlined hide-details id="country-search" :items="locations" :filter="match" :label="t('Country or territory')"
-                            :value="f.selected_country" @change="choose" auto-select-first :menu-props="{contentClass:'region-options'}">
-              <template v-slot:item="{item}"><span class="iso-code">[[ item.value ]]</span>[[ item.text ]]</template>
-            </v-autocomplete>
-            <div id="geo-empty" hidden>
-
-              <v-list id="geo-list" dense>
-                <v-list-item v-for="item in locations" :key="item.value" :class="{'chosen-location':item.value===f.selected_country}" @click="choose(item.value)"
-                     @mouseenter="highlight(item.value)" @mouseleave="highlight(null)"
-                     @focusin.native="highlight(item.value)" @focusout.native="highlight(null)">
-                  <span class="iso-code">[[ item.value ]]</span><span class="place">[[ item.text ]]</span>
-                  <v-icon small>[[ item.value===f.selected_country?'mdi-check':'mdi-chevron-right' ]]</v-icon>
-                </v-list-item>
-              </v-list>
+            <v-text-field dense outlined hide-details clearable id="country-search" v-model="countryQuery"
+                          :label="t('Search by name or code')" autocomplete="off"
+                          @keydown.enter.prevent="chooseMatch" @keydown.esc="countryQuery=''">
+              <template v-slot:prepend-inner>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+              </template>
+            </v-text-field>
+            <div class="directory-label">[[ t('Country or territory') ]] <span>[[ filteredLocations.length ]]</span></div>
+            <v-list id="geo-list" dense>
+              <v-list-item v-for="item in filteredLocations" :key="item.value" :data-code="item.value"
+                   :class="{'chosen-location':item.value===f.selected_country}" :aria-current="String(item.value===f.selected_country)"
+                   @click="choose(item.value)" @mouseenter="highlight(item.value)" @mouseleave="highlight(null)"
+                   @focusin.native="highlight(item.value)" @focusout.native="highlight(null)">
+                <img :src="item.flag" alt="" loading="lazy" @error="$event.target.hidden=true">
+                <span class="place">[[ item.text ]]</span>
+                <v-icon v-if="item.value===f.selected_country" small color="teal darken-2">mdi-check</v-icon>
+                <span v-else class="directory-code">[[ item.value ]]</span>
+              </v-list-item>
+              <p v-if="!filteredLocations.length" role="status">[[ t('No matching locations.') ]]</p>
+            </v-list>
+          </aside>
+          <div class="country-preview">
+            <div class="geo-map">
+              <div id="country-map" data-tiles="https://tile.openstreetmap.org/{z}/{x}/{y}.png" data-land="{% static 'surface_app/vendor/maps/world.geojson' %}" aria-label="Map of supported countries"></div>
+              <div id="map-note" role="status"></div>
+              <div class="country-views" hidden role="group" :aria-label="t('Map view')">
+                <v-btn depressed small v-show="!overviewMode" id="overview" :aria-pressed="String(overviewMode)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></svg>
+                  [[ t('All locations') ]] <span class="view-count">[[ locations.length ]]</span>
+                </v-btn>
+                <v-btn v-show="overviewMode && f.selected_country" depressed small id="focus-country" :aria-pressed="String(!overviewMode)" :aria-label="t('Selected country')+' · '+locationName">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>
+                  [[ locationName.split(' · ')[0] ]]
+                </v-btn>
+              </div>
             </div>
             <div id="geo-selection" hidden>
               <div class="identity-row">
                 <img id="country-logo" alt="">
                 <img v-if="countryFlag" :key="countryFlag" id="country-flag" :src="countryFlag" :alt="locationName" @error="$event.target.hidden=true">
               </div>
-              <div id="geo-location">[[ locationName.split(' · ')[0] ]] <span class="iso-code">[[ f.selected_country ]]</span></div>
-              <div class="geo-label">[[ t('Time zone') ]]</div><div id="geo-zone"></div>
-              <div class="geo-label">[[ t('Map centre · Zoom') ]]</div><div id="geo-centre"></div>
+              <div class="profile-meta">
+                <div id="geo-location">[[ locationName.split(' · ')[0] ]] <span class="iso-code">[[ f.selected_country ]]</span></div>
+                <div class="geo-label">[[ t('Time zone') ]]</div><div id="geo-zone"></div>
+              </div>
+              <div class="profile-meta">
+                <div class="geo-label">[[ t('Map centre · Zoom') ]]</div><div id="geo-centre"></div>
+              </div>
               <div class="geo-actions"><v-btn depressed small color="primary" id="geo-edit">[[ t(editing?'Done editing':'Edit centre & zoom') ]]</v-btn><v-btn small outlined id="geo-reset">[[ t('Reset') ]]</v-btn></div>
             </div>
-          </aside>
+          </div>
         </div>
         <details id="geo-settings" hidden>
           <summary>[[ t('Spatial boundaries and WIS2 settings') ]]</summary>

@@ -279,6 +279,8 @@ SURFACE secret key|Clave secreta de SURFACE|Clé secrète SURFACE
 Encryption key|Clave de cifrado|Clé de chiffrement
 Country configuration|Configuración del país|Configuration du pays
 Choose a marker or use the list. Select a numbered group to zoom in.|Elige un marcador o usa la lista. Selecciona un grupo numerado para acercarte.|Choisissez un repère ou utilisez la liste. Sélectionnez un groupe numéroté pour zoomer.
+Search by name or code|Buscar por nombre o código|Rechercher par nom ou code
+No matching locations.|No se encontraron ubicaciones.|Aucun lieu trouvé.
 Country or territory|País o territorio|Pays ou territoire
 Choose a country or territory|Elige un país o territorio|Choisissez un pays ou territoire
 Your selection sets the time zone, map centre, spatial boundaries and WIS2 topic.|La selección define la zona horaria, el centro del mapa, los límites y el tema WIS2.|Votre choix définit le fuseau horaire, le centre de la carte, les limites et la rubrique WIS2.

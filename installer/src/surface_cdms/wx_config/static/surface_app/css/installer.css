@@ -547,15 +547,6 @@ section {
   border: 0;
   box-shadow: none;
 }
-#installation .geo-layout {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
-  gap: 20px;
-}
-#geo-empty p {
-  font-size: 14px;
-  line-height: 1.45;
-  margin: 14px 0;
-}
 #geo-list {
   border: 1px solid #d5dfe6;
   border-radius: 9px;
@@ -564,13 +555,10 @@ section {
   overflow-y: auto;
 }
 #geo-list .v-list-item {
-  padding: 8px 12px;
+  padding: 0 10px;
   min-height: 46px;
   display: flex;
   align-items: center;
-}
-#geo-list .v-list-item + .v-list-item {
-  border-top: 1px solid #e6edf1;
 }
 #geo-list .place {
   flex: 1;
@@ -592,11 +580,6 @@ section {
   line-height: 24px;
   width: 46px;
   margin-right: 12px;
-}
-.region-options .v-list-item {
-  padding: 10px 14px;
-  font-size: 15px;
-  line-height: 1.35;
 }
 #installation #geo-settings {
   margin: 20px 0 0;
@@ -814,34 +797,101 @@ section {
   font-size: 14px;
   line-height: 1.55;
 }
-.country-views {
-  display: inline-flex;
-  align-items: stretch;
-  background: #edf2f6;
+/* A bounded directory keeps the map in view as more countries are added. */
+#installation .geo-layout {
+  grid-template-columns: minmax(252px, 31%) minmax(0, 1fr);
+  gap: 22px;
+  --directory-height: clamp(380px, 52vh, 490px);
+}
+#installation .geo aside {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: var(--directory-height);
+  gap: 10px;
+}
+#installation .geo aside > .v-input { flex: none; }
+.directory-label {
+  display: flex;
+  justify-content: space-between;
+  color: #516679;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 3px 11px 0;
+}
+#installation #geo-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 4px;
+}
+#geo-list .v-list-item {
+  gap: 12px;
+  border-radius: 7px;
+}
+#geo-list .v-list-item img {
+  width: 30px;
+  height: 20px;
+  object-fit: contain;
+}
+#geo-list .v-list-item.chosen-location {
+  background: #def4ef;
+  color: #105f56;
+  box-shadow: none;
+}
+#geo-list .directory-code {
+  font-size: 12px;
+  font-weight: 500;
+  color: #526679;
+}
+#geo-list p { padding: 10px; color: #536574; }
+/* The footer only takes space when a country is in focus. */
+.country-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: var(--directory-height);
   border-radius: 10px;
-  padding: 4px;
-  gap: 3px;
-  max-width: 100%;
+  overflow: hidden;
+  background: #f3f7f9;
+}
+#installation .country-preview .geo-map {
+  flex: 1 0 255px;
+  border-radius: 0;
+}
+#installation #country-map {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  min-height: 0;
+}
+.country-views {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1000;
+  max-width: calc(100% - 84px);
 }
 #installation .country-views .v-btn {
-  flex: 1 1 auto;
-  min-width: 0;
-  background: transparent;
-  color: #36526a;
-  border-radius: 7px;
+  background: white;
+  color: #165785;
   height: auto;
-  min-height: 35px;
-  padding: 7px 12px;
+  min-height: 38px;
+  padding: 9px 13px;
+  border-radius: 7px;
+  box-shadow: 0 2px 9px #16476624;
   font-size: 14px;
   letter-spacing: 0;
+  max-width: 100%;
 }
-#installation .country-views .v-btn[aria-pressed='true'] {
-  background: #165785;
-  color: white;
-}
+.country-views .v-btn__content { min-width: 0; overflow-wrap: anywhere; }
 .country-views svg {
-  height: 17px;
-  width: 17px;
+  width: 18px;
+  height: 18px;
   flex: none;
   margin-right: 7px;
   fill: none;
@@ -850,63 +900,58 @@ section {
 }
 .view-count {
   padding: 1px 6px;
-  background: #d6e4ee;
+  background: #e5eff6;
   border-radius: 10px;
   font-size: 12px;
   margin-left: 7px;
 }
-[aria-pressed='true'] .view-count {
-  background: #ffffff35;
-}
-#installation .geo aside {
-  display: flex;
-  flex-direction: column;
+#geo-selection:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr auto;
+  align-items: center;
   gap: 15px;
+  flex: none;
+  min-height: 106px;
+  padding: 12px 15px;
+  border-radius: 0;
 }
-#installation .geo aside > .v-input {
-  flex: 0 0 auto;
-}
-#installation #geo-list {
-  max-height: clamp(230px, calc(45vh - 56px), 384px);
-  scrollbar-width: thin;
-}
-#geo-list .chosen-location {
-  background: #e6f2fb;
-  color: #114f78;
-}
-#geo-selection {
-  padding: 10px 2px;
-  border: 0;
-  border-radius: 10px;
-  flex: 1;
-}
-#installation #country-logo {
-  display: block;
-  margin: 0 0 14px;
-  height: 54px;
-  max-width: 230px;
-}
-#geo-location {
+#geo-selection > * { min-width: 0; }
+#geo-centre, #geo-zone { text-wrap: balance; }
+#geo-selection .identity-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border-top: 1px solid #e4eaf0;
-  padding-top: 12px;
+  gap: 9px;
 }
-#geo-location .iso-code {
+#installation .identity-row #country-logo {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+  object-position: center;
 }
-#geo-selection .geo-label {
-  margin: 12px 0 2px;
-  font-weight: 500;
+#country-flag { width: 23%; max-width: 44px; max-height: 35px; object-fit: contain; }
+#geo-location {
+  font-size: 15px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
-#geo-selection .geo-actions {
-  gap: 8px;
-  margin-top: 22px;
+#geo-location .iso-code { margin: 0; line-height: 19px; width: 34px; }
+#geo-selection .geo-label { margin: 3px 0; font-weight: 500; }
+#geo-selection .geo-actions { margin: 0; gap: 6px; flex-direction: column; }
+#geo-selection #geo-reset { color: #165785; }
+@media (max-width: 1210px) {
+  #geo-selection:not([hidden]) { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  #geo-selection .geo-actions { flex-flow: row wrap; }
+  #geo-selection .geo-actions .v-btn { max-width: 100%; height: auto; min-height: 30px; padding: 5px 9px; }
+  #geo-selection .geo-actions .v-btn__content { min-width: 0; overflow-wrap: anywhere; }
 }
-#geo-selection #geo-reset {
-  color: #165785;
+@media (max-width: 1000px) {
+  #installation .geo-layout { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  #installation .geo aside { height: 233px; }
+  .country-preview { min-height: 390px; }
+}
+@media (max-width: 480px) {
+  #geo-selection:not([hidden]) { grid-template-columns: minmax(0,1fr); }
+  #geo-selection .identity-row { max-width: 245px; }
 }
 #installation #geo-settings summary {
   line-height: 1.5;
@@ -983,20 +1028,6 @@ section {
   font-weight: 500;
 }
 @media (max-width: 650px) {
-  .country-views {
-    width: 100%;
-  }
-  #installation .country-views .v-btn {
-    padding: 7px 5px;
-    font-size: 13px;
-  }
-  .country-views .v-btn__content {
-    overflow-wrap: anywhere;
-    min-width: 0;
-  }
-  .country-views svg {
-    display: none;
-  }
   #installation .geo-heading h2 {
     font-size: 21px;
   }
@@ -1012,26 +1043,6 @@ section {
   outline-offset: 2px;
 }
 
-.identity-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-#installation .identity-row #country-logo {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-}
-#country-flag {
-  width: 21%;
-  max-width: 64px;
-  max-height: 54px;
-  object-fit: contain;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px #27455f26;
-}
 #check-feedback {
   margin: 8px 0 16px;
   font-size: 15px;
@@ -1216,19 +1227,6 @@ section {
   top: 8px;
   left: 8px;
 }
-@media (min-width: 1001px) {
-  #installation .geo-layout {
-    grid-template-columns: minmax(0, 1fr) 314px;
-    gap: 24px;
-  }
-  #installation #country-map {
-    min-height: clamp(340px, 51vh, 454px);
-  }
-  #installation #geo-list {
-    max-height: clamp(284px, calc(51vh - 56px), 398px);
-  }
-}
-
 /* The cog is decorative. Only worker events advance the separate progress bar. */
 .install-cog,
 .success-mark {

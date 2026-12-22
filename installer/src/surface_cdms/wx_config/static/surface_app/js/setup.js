@@ -54,6 +54,7 @@
       sequence: 0,
       timer: null,
       overviewMode: true,
+      countryQuery: '',
       badges: { pass: 'Passed', warning: 'Review', fail: 'Failed' },
     }),
     computed: {
@@ -224,8 +225,13 @@
             value: c.notation,
             source: c.name,
             iso: c.iso2,
+            flag: c.brand.flag,
           }))
           .sort((a, b) => a.text.localeCompare(b.text));
+      },
+      filteredLocations() {
+        const query = normalize((this.countryQuery || '').trim());
+        return this.locations.filter(item => !query || this.match(item, query));
       },
       locationName() {
         const c = countries[this.f.selected_country];
@@ -312,13 +318,33 @@
           normalize(s).includes(normalize(q))
         );
       },
+      chooseMatch(event) {
+        if (event.isComposing || !this.countryQuery?.trim()) return;
+        const query = normalize(this.countryQuery.trim());
+        const exact = this.filteredLocations.find(item =>
+          [item.iso, item.value, item.source, item.text].some(value => normalize(value) === query)
+        );
+        const match = exact || (this.filteredLocations.length === 1 && this.filteredLocations[0]);
+        if (match) this.choose(match.value);
+      },
+      revealSelection() {
+        // Scroll only the directory, leaving the installer and map in place.
+        const list = document.getElementById('geo-list');
+        const row = list.querySelector('.chosen-location');
+        if (!row) return;
+        const box = list.getBoundingClientRect(), item = row.getBoundingClientRect();
+        if (item.top < box.top || item.bottom > box.bottom)
+          list.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+      },
       highlight(code) {
         window.previewLocation?.(code);
       },
       choose(code) {
         this.highlight(null);
         if (!countries[code]) return;
+        this.countryQuery = '';
         this.f.selected_country = code;
+        this.$nextTick(this.revealSelection);
         window.countryChanged(code);
       },
       go(i) {
@@ -332,7 +358,7 @@
         this.$set(this.seen, i, true);
         this.step = i;
         this.$refs.scroll.scrollTop = 0;
-        if (i === 2) this.$nextTick(() => window.showCountries());
+        if (i === 2) this.$nextTick(() => { window.showCountries(); this.revealSelection(); });
         if (i === 3 || i === 4) this.check();
       },
       async post(url, params) {

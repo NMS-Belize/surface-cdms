@@ -23,7 +23,8 @@
     vm.overviewMode = all;
     // Browsing the region keeps the chosen profile and its edited values.
     el('geo-selection').hidden = all;
-    el('geo-empty').hidden = !all;
+    // Fit bounds using the new viewport as soon as the details strip changes.
+    map?.invalidateSize({animate:false, pan:false});
   }
 
   function labelMarker(marker, item) {
@@ -60,7 +61,6 @@
   function fill(keepCentre, preserveTopic = false) {
     const item = catalog[fields.selected_country];
     el('geo-selection').hidden = el('geo-settings').hidden = !item;
-    el('geo-empty').hidden = !!item;
     for (const key of Object.keys(locations[0].fields)) {
       if (key === 'wis2box_topic_hierarchy' && preserveTopic) continue;
       fields[key] = item ? item.fields[key] : '';
@@ -140,7 +140,7 @@
     const b = item.spatial_analysis;
     const bounds = L.latLngBounds([+b.INITIAL_LATITUDE,+b.INITIAL_LONGITUDE],
       [+b.FINAL_LATITUDE,+b.FINAL_LONGITUDE]).extend(centre());
-    const padding = [25,25];
+    const padding = [18,18];
     // Overview zoom is purely visual. Only explicit edits change the saved view.
     if (editMode) {
       map.setView(centre(), Number(fields.map_zoom), {animate:false});
@@ -165,7 +165,7 @@
         pending = null;
       }
       boundary = L.geoJSON(cachedShape.data, {interactive:false, style:{
-        color:'#006970', weight:1.8, fillColor:'#179587', fillOpacity:.14
+        color:'#006970', weight:1.8, fillColor:'#179587', fillOpacity:.29
       }}).addTo(map);
     } catch {
       if (id === generation) {
@@ -185,6 +185,12 @@
     document.querySelector('.country-views').hidden = false;
     map = L.map('country-map', {minZoom:0,maxZoom:15,scrollWheelZoom:false,preferCanvas:true,
       zoomSnap:1,zoomAnimation:false,worldCopyJump:false});
+    // Wrapped translations can also change the footer height after Vue renders.
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => {
+        if (map.getContainer().clientHeight) map.invalidateSize({animate:false});
+      }).observe(map.getContainer());
+    }
     // Keep the packaged atlas below the live tiles. Country boundaries and
     // marker controls remain available even if the tile host is unreachable.
     map.createPane('land').style.zIndex = 150;
@@ -223,10 +229,7 @@
       markers.set(item.notation,point);
       point.on('add',()=>labelMarker(point,item));
       point.on('click', () => {
-        if (fields.selected_country === item.notation) focusCountry();
-        else {
-          vm.choose(item.notation);
-        }
+        vm.choose(item.notation);
       });
       group.addLayer(point);
     }
