@@ -5,6 +5,35 @@ All notable changes to SURFACE CDMS will be documented in this file.
 This project follows Semantic Versioning.
 
 
+## [1.1.0-beta.2] - Unreleased
+
+### Added
+
+- Added Demo installation with a world map, UTC, dedicated branding and fixtures. Demo skips country setup and sets `SURFACE_IS_DEMO=True` in `production.env`.
+- Added restore recovery in the wizard and through `surface install --resume`. After correcting a migration failure, administrators can retry without restoring the database again.
+- Added a choice to enter different credentials or skip administrator creation when a requested username already exists in a restored database.
+- Added optional Docker group membership and a developer setting for `SURFACE_DJANGO_DEBUG`.
+
+### Changed
+
+- Expanded country and territory profiles across WMO Regions III and IV and added Albania. Updated geographic boundaries, time zones, branding and reference data.
+- Reworked the country selector into a searchable directory with flags and ISO codes. The map expands in the overview and displays the selected country's settings in a footer.
+- Updated the Vuetify wizard, backup file picker, progress display and recovery prompts. Resuming a paused installation requires fresh sudo authorization.
+- Updated the installer CLI to account for the current user's Docker permissions.
+- Moved GeoJSON files to Git LFS and expanded the developer release and migration guidance.
+
+### Fixed
+
+- Corrected task counts and progress percentages when resuming a restore.
+- Updated `wx.0080` to avoid pending PostgreSQL trigger events when filling missing persistence windows before applying non-null constraints.
+- Updated `wx.0090` to disambiguate known legacy cloud-height variable names before enforcing uniqueness. Other duplicate names or symbols still require review.
+
+### Restore notes
+
+- The installer applies compatible forward migrations and skips initial and country-specific fixtures on restore. Administrators should review new reference data separately.
+- Duplicate station names or aliases may need manual correction before resuming. The installer does not rename stations automatically.
+
+
 ## [1.1.0-beta.1] · Local testing
 
 - Added the local installer worker, preflight and retention controls, restore migration checks, country branding and the multilingual Atlantic wizard.

@@ -13,6 +13,8 @@ Use this guide to change the installer or application, build the Python package 
 | Make the package available through pip | [PyPI](#11-publish-to-pypi) |
 | Clean up after publication | [Remove the build worktree](#remove-the-build-worktree) |
 
+**Preparing Beta 2 on `release/1.1`?** Go to [Review the Beta 2 changes](#review-the-beta-2-changes) if your version files are already updated. Build in section 6 and test in section 7. For a GitHub-only beta, continue to section 10 and then [save the assets and remove the worktree](#remove-the-build-worktree).
+
 **Releasing Beta 1 from a branch you already pushed?** Start at [Create the release branch once](#create-the-release-branch-once). Then follow sections 6, 7 and 10. Skip sections 8, 9 and 11 for a GitHub-only first beta. Finish with [worktree cleanup](#remove-the-build-worktree).
 
 ### Quick command reference
@@ -21,14 +23,14 @@ From the repository root, create the virtual environment once with `python3 -m v
 
 | Goal | Command |
 | --- | --- |
-| Install the editable CLI and build tools | `make dev` |
-| Refresh the embedded application for local tests | `make artifact` |
+| Install the editable CLI and build tools | `make -C installer dev` |
+| Refresh the embedded application for local tests | `make -C installer artifact` |
 | Edit the wizard | `surface install --dev` |
-| Run smoke tests | `make test` |
-| Check version labels | `make version` |
-| Set the next version when ready | `make version-set VERSION=1.1.0-beta.2` then `make dev` |
-| Create GitHub release files | `make release` then `make verify` |
-| Remove generated installer distributions and build metadata | `make clean` |
+| Run smoke tests | `make -C installer test` |
+| Check version labels | `python scripts/version.py` |
+| Set the next version when ready | `python scripts/version.py --set 1.1.0-beta.2` then `make -C installer dev` |
+| Create GitHub release files | `make -C installer release` then `(cd installer/dist && sha256sum -c SHA256SUMS)` |
+| Remove generated installer distributions and build metadata | `make -C installer clean` |
 
 The build is local. Push reviewed commits using section 4, tag the tested commit and attach the printed files using section 10. Publishing to a Python index is separate.
 
@@ -87,7 +89,9 @@ Use Python 3.10 or newer, venv, Git, GNU Make and Bash. The supported deployment
 
 ```bash
 sudo apt update
-sudo apt install git make python3 python3-venv
+sudo apt install git git-lfs make python3 python3-venv
+git lfs install
+git lfs pull
 ```
 
 Create the development environment once. In later terminals, activate the existing environment.
@@ -95,17 +99,17 @@ Create the development environment once. In later terminals, activate the existi
 ```bash
 python3 -m venv installer/.venv
 source installer/.venv/bin/activate
-make dev
+make -C installer dev
 python -m pip check
 python scripts/version.py
-make artifact
+make -C installer artifact
 surface --version
 surface info
 surface doctor
 surface verify-package
 ```
 
-`make dev` delegates to the installer Makefile. It installs `requirements_dev.txt`, including the editable package and build tools. An editable install reads Python code from the checkout. Restart long-running processes to pick up changes. Rerun the dev target when package metadata or dependencies change.
+`make -C installer dev` uses the installer Makefile. It installs `requirements_dev.txt`, including the editable package and build tools. An editable install reads Python code from the checkout. Restart long-running processes to pick up changes. Rerun the dev target when package metadata or dependencies change.
 
 ### Choose the shortest useful test
 
@@ -161,14 +165,14 @@ Activate the editable environment and run `surface install --dev`. To switch an 
 | --- | --- |
 | HTML, CSS, JavaScript or translations | Save, then refresh the browser. Django reads templates from source and WhiteNoise checks static files per request |
 | Installer Python files | The idle wizard checks the source every second and restarts in the same process. Wait briefly, then refresh. Avoid submitting a form while saving Python |
-| CLI startup, Ansible or package metadata | Restart the wizard explicitly. Rerun `make dev` for package metadata changes |
+| CLI startup, Ansible or package metadata | Restart the wizard explicitly. Rerun `make -C installer dev` for package metadata changes |
 | Main application under `surface/` | Follow the application workflow below. Wizard reload has no effect on Docker |
 
 Use a development checkout for this mode. The wizard stays on loopback with Django debug pages disabled. Reloads respect the installation lock, stop after submission and keep the original one-hour credential deadline. If a Python syntax error stops startup, correct the source and start the wizard again. This mode does not refresh browser tabs automatically.
 
 ### How normal wizard startup works
 
-Both `make dev` from the repository root and `python -m pip install -e .` from `installer/` install the CLI in editable mode. The Make target reads `installer/requirements_dev.txt`, whose first line is `-e .`. It also installs the development tools. Choose the Make target for a full development environment.
+Both `make -C installer dev` from the repository root and `python -m pip install -e .` from `installer/` install the CLI in editable mode. The Make target reads `installer/requirements_dev.txt`, whose first line is `-e .`. It also installs the development tools. Choose the Make target for a full development environment.
 
 Editable mode tells Python where to find the source. A new CLI invocation can read a saved edit, while an already running wizard can keep using its earlier code and assets.
 
@@ -224,7 +228,7 @@ This workflow lets Git track application files while Docker runs them. Use a ded
 
 **First installation in a fresh clone**
 
-1. Complete the editable setup above. Run `make artifact` **while the original source directory is still present**. The installer needs this snapshot to recreate the application. Confirm `surface verify-package` succeeds.
+1. Complete the editable setup above. Run `make -C installer artifact` **while the original source directory is still present**. The installer needs this snapshot to recreate the application. Confirm `surface verify-package` succeeds.
 2. Start `surface install`. Before running the destination checks, open another terminal in the repository root and inspect the original directory.
 
 ```bash
@@ -280,12 +284,22 @@ For a new file, review its contents and stage its exact path. Avoid `git add .`,
 
 ## 3. Test the affected workflows
 
+### Demo mode and application settings
+
+The wizard writes `SURFACE_IS_DEMO=True` for Demo and `False` for fresh installations and restores. The application reads this flag in `surface/api/tempestas_api/settings.py`. Parse the value as a boolean. Keep `SURFACE_DJANGO_DEBUG` independent. Confirm the effective value for each installation type without printing the full environment file.
+
+- On a disposable host, test Demo with debug off. Confirm the wizard skips country setup, uses the world map and UTC, loads the Demo fixtures and shows the Demo restriction page where intended.
+- Test a normal installation with debug on in development. Check that Demo restrictions remain off. Verify restricted API operations separately from page rendering.
+- After changing application code, including `settings.py`, rebuild the archive. Editing the installer in place does not refresh the application inside a previously built wheel.
+
+### Installer and deployment checks
+
 The env/production.env.template under the Ansible project is a package input. Use placeholders only. The wizard writes a private runtime production.env per run. Do not log form bodies, Runner payloads or encoded account values. Base64 is reversible. Add only known-safe diagnostic phrases to tasks.py. Never commit a real environment file.
 
-Run `make test` from installer/. The SUCCESS, FAILURE, TIMEOUT and CANCELLED cases are intentional. The uninstall test uses a fake deployment in a temporary directory. Run `python tests/wizard_restart.py` separately with port 52376 free. Browser coverage is in tests/twilight_smoke.py and needs Playwright plus Chromium. These checks do not prove that a real database can be upgraded. Follow the repository's docs/testing checklists on disposable Ubuntu hosts.
+Run `make -C installer test` from the repository root. The SUCCESS, FAILURE, TIMEOUT and CANCELLED cases are intentional. The uninstall test uses a fake deployment in a temporary directory. Run `python installer/tests/wizard_restart.py` separately with port 52376 free. Browser coverage is in `installer/tests/twilight_smoke.py` and needs Playwright plus Chromium. These checks do not prove that a real database can be upgraded. Follow the repository's docs/testing checklists on disposable Ubuntu hosts.
 
 ```bash
-make test
+make -C installer test
 ```
 
 The smoke tests simulate failures, timeouts, cancellations and uninstall. Check the final exit status. A simulated failure reported as expected is a passing case. Use an isolated test deployment for real lifecycle checks.
@@ -414,7 +428,7 @@ Check `VERSION` and `installer/pyproject.toml`. If they already say `1.1.0-beta.
 
 ### Prepare Beta 2 and later betas
 
-After publishing Beta 1, return to your primary checkout. Start each change from the latest release branch.
+If your changes are already on `release/1.1`, skip the feature branch example. After publishing Beta 1, return to your primary checkout. Start each change from the latest release branch.
 
 ```bash
 git switch release/1.1
@@ -428,16 +442,36 @@ Develop and test the change, then follow section 4. Set the pull request base to
 git switch release/1.1
 git pull --ff-only origin release/1.1
 source installer/.venv/bin/activate
-make version-set VERSION=1.1.0-beta.2
-make dev
-make version
+python scripts/version.py --set 1.1.0-beta.2
+make -C installer dev
+python scripts/version.py
+surface --version
+python -m pip show surface-cdms
 git diff -- VERSION installer/pyproject.toml
 ```
 
 If the primary checkout has no virtual environment yet, create it as described in section 2. Expect `Repository 1.1.0-beta.2 | Python 1.1.0b2 | Git tag v1.1.0-beta.2`. Edit `CHANGELOG.md` to describe changes since Beta 1, supported countries, migration notes and limitations. Review the diff before committing.
 
+### Review the Beta 2 changes
+
+If you already updated the version, continue here. Confirm the changelog date before tagging. Any change to the changelog after building requires a new build from the final commit.
+
+```bash
+git status -sb
+git fetch origin --tags
+git log --oneline v1.1.0-beta.1..HEAD
+git diff --stat v1.1.0-beta.1..HEAD
+git diff --check
+git diff -- VERSION installer/pyproject.toml CHANGELOG.md surface/api/tempestas_api/settings.py docs/development/developer-workflow.md
+```
+
+The tag comparison covers committed changes. Review local edits separately. Confirm the checkout is on `release/1.1` and has no unexpected remote changes before proceeding. For this beta, include the Demo setting and this guide if changed. Adapt the file list for later releases. Check that the application parses the string `False` as false.
+
 ```bash
 git add -- VERSION installer/pyproject.toml CHANGELOG.md
+git add -- surface/api/tempestas_api/settings.py docs/development/developer-workflow.md
+git diff --cached --check
+git diff --cached --stat
 git diff --cached
 git commit -m "Prepare SURFACE CDMS 1.1.0-beta.2"
 git push origin release/1.1
@@ -447,12 +481,12 @@ If branch protection requires review, do the version edit on a short-lived branc
 
 ### Move from beta to release candidate
 
-When features are complete, freeze the scope and repeat the version procedure on `release/1.1` using `make version-set VERSION=1.1.0-rc.1`. Update the commit message and changelog accordingly. Test, tag and publish the RC as a prerelease. Route fixes into the same release branch. If a fix changes a distributed candidate, increment to `1.1.0-rc.2` and repeat. Preserve all previous tags.
+When features are complete, freeze the scope and repeat the version procedure on `release/1.1` using `python scripts/version.py --set 1.1.0-rc.1`. Update the commit message and changelog accordingly. Test, tag and publish the RC as a prerelease. Route fixes into the same release branch. If a fix changes a distributed candidate, increment to `1.1.0-rc.2` and repeat. Preserve all previous tags.
 
 ### Approve and merge the stable release
 
 1. After candidate approval, reconcile any recent changes from `main` through review. Test the combined code and issue another RC if behaviour changed.
-2. On the release line, set `make version-set VERSION=1.1.0`, refresh the editable environment with `make dev`, check `make version`, and finalize the changelog. Commit and push the stable version files using the procedure above.
+2. On the release line, set `python scripts/version.py --set 1.1.0`, refresh the editable environment with `make -C installer dev`, check `python scripts/version.py`, and finalize the changelog. Commit and push the stable version files using the procedure above.
 3. On GitHub, open a pull request with **base** `main` and **compare** `release/1.1`. Include the approved RC tag, test results and upgrade notes. Review any differences from the RC. Merge after checks and review pass.
 4. Fetch the merged result. Compare it with the merge result on GitHub, especially if another change landed on `main`.
 
@@ -460,7 +494,7 @@ When features are complete, freeze the scope and repeat the version procedure on
 git switch main
 git pull --ff-only origin main
 git log -1 --oneline
-make version
+python scripts/version.py
 ```
 
 Build and retest the merged commit using section 6. Confirm `VERSION` is `1.1.0` and the build commit matches the approved result. Tag that tested commit as `v1.1.0`. Leave the prerelease checkbox clear. Publish to PyPI only when approved. Keep the release branch if maintenance work is planned.
@@ -483,16 +517,50 @@ git worktree list
 For **stable only**, set `SOURCE=origin/main` and check `git log -1 --oneline "$SOURCE"` again. If the tip has advanced, select the approved commit by its full hash instead. Confirm you have the expected source before building.
 
 ```bash
-RELEASE_COMMIT=$(git rev-parse "$SOURCE^{commit}")
+SOURCE_COMMIT=$(git rev-parse "$SOURCE^{commit}")
 BUILD_DIR="$(dirname "$REPO")/surface-beta-build"
-git worktree add --detach "$BUILD_DIR" "$RELEASE_COMMIT" &&
+git worktree add --detach "$BUILD_DIR" "$SOURCE_COMMIT" &&
   cd "$BUILD_DIR"
 git status -sb
 git rev-parse HEAD
 git ls-files .github/workflows/
 ```
 
-Stop if the worktree already exists or the printed hash differs from `$RELEASE_COMMIT`. A detached HEAD is expected. Review any tag or release automation before publishing. Do not start a SURFACE deployment inside this temporary worktree.
+Stop if the worktree already exists or the printed hash differs from `$SOURCE_COMMIT`. A detached HEAD is expected. Review any tag or release automation before publishing. Do not start a SURFACE deployment inside this temporary worktree.
+
+### Verify the map files
+
+From the build worktree, run the following. Stop if either command fails.
+
+```bash
+git lfs pull
+git lfs fsck
+git status --short
+```
+
+Check that the working tree is clean. A clean Git status alone cannot establish that the GeoJSON files contain map data. Check for Git LFS pointers and malformed maps before packaging.
+
+```bash
+python - <<'CHECK_MAPS'
+import json
+from pathlib import Path
+
+base = Path("installer/src/surface_cdms/wx_config/static/surface_app")
+maps = sorted(base.rglob("*.geojson"))
+if not maps:
+    raise SystemExit("No GeoJSON files found")
+for path in maps:
+    with path.open(encoding="utf-8-sig") as stream:
+        if stream.read(64).startswith("version https://git-lfs.github.com/spec/"):
+            raise SystemExit(f"Run git lfs pull and recheck {path}")
+        stream.seek(0)
+        try:
+            json.load(stream)
+        except ValueError as exc:
+            raise SystemExit(f"{path}: {exc}")
+print(f"Read {len(maps)} GeoJSON files")
+CHECK_MAPS
+```
 
 ### Build and verify
 
@@ -501,36 +569,89 @@ Stay in the build terminal for sections 6–11. Create a fresh virtual environme
 ```bash
 python3 -m venv installer/.venv
 source installer/.venv/bin/activate
-make dev
-make version
-make release
-make verify
+make -C installer dev
+python scripts/version.py
+make -C installer release
+(cd installer/dist && sha256sum -c SHA256SUMS)
 ```
 
-Stop if any command fails. The root release target delegates to `make -C installer release`. The existing `bash scripts/build_installer_wheel.sh` wrapper remains available. The release target checks the tools, rebuilds the application archive and checksum, runs smoke tests, builds both Python distributions in temporary staging, compares their contents and runs strict Twine metadata checks.
+Stop if any command fails. The release target checks the tools, rebuilds the application archive and checksum, runs smoke tests, builds both Python distributions in temporary staging, compares their contents and runs strict Twine metadata checks.
+
+### Verify the application snapshot
+
+A successful editable installation does not prove the wheel contains your changes. Check the embedded archive against the reviewed application source. Stop on any error or if the Demo setting is absent.
+
+```bash
+ART=installer/src/surface_cdms/artifacts
+APP="surface-app-v$(cat VERSION).tar.gz"
+(cd "$ART" && sha256sum -c SHA256SUMS)
+cmp "dist/$APP" "$ART/$APP"
+SETTINGS=surface/api/tempestas_api/settings.py
+grep -n SURFACE_IS_DEMO "$SETTINGS"
+tar -xOzf "$ART/$APP" "$SETTINGS" | cmp - "$SETTINGS"
+git status --short
+```
+
+The checksum must pass and both `cmp` commands should be silent. The comparison verifies the packaged settings file. Section 7 tests the setting at runtime.
+
+### Finalize the release commit
+
+```bash
+git ls-files -- "$ART"
+git status --short -- "$ART"
+```
+
+If the archive and manifest are already current, or the project deliberately excludes generated files from Git, skip the archive commit. If Git tracks the Beta 1 archive, expect its deletion, the addition of the Beta 2 archive and a changed manifest. Review these paths before continuing. Never stage either `dist/` directory. If the new archive is ignored unexpectedly, stop and check the repository policy.
+
+For the **Beta 1 to Beta 2 transition only**, use a temporary branch in the build worktree so the commit remains reachable. Change the branch name, filenames and version for later releases.
+
+```bash
+git switch -c build/1.1.0-beta.2
+git add -- "$ART/surface-app-v1.1.0-beta.1.tar.gz" "$ART/$APP" "$ART/SHA256SUMS"
+git diff --cached --name-status
+git diff --cached --stat
+```
+
+If only the expected archive changes are staged, commit and rebuild.
+
+```bash
+git commit -m "Bundle the SURFACE 1.1.0-beta.2 application"
+make -C installer release
+(cd installer/dist && sha256sum -c SHA256SUMS)
+git status --short
+```
+
+If rebuilding changes tracked files again, stop and investigate. Repeat the snapshot checks above. Once the tree is clean, record the commit for **every** release, even if no archive commit was needed.
+
+```bash
+RELEASE_COMMIT=$(git rev-parse HEAD)
+git show -s --oneline "$RELEASE_COMMIT"
+```
+
+### Choose the build command
 
 | Command from the root | When to use it |
 | --- | --- |
-| `make check-build` | Diagnose missing build dependencies |
-| `make artifact` | Refresh the application archive for local development |
-| `make package` | Test and package the existing archive when only the installer changed |
-| `make release` | Rebuild everything for a shared version |
+| `make -C installer check-build` | Diagnose missing build dependencies |
+| `make -C installer artifact` | Refresh the application archive for local development |
+| `make -C installer package` | Test and package the existing archive when only the installer changed |
+| `make -C installer release` | Rebuild everything for a shared version |
 
 The package target cannot detect application edits made since the last archive. Use the full release target for the final build. Neither command publishes anything.
 
 ### What gets copied automatically?
 
-`make artifact` creates the application archive and its adjacent `.sha256` file under the root `dist/`. It copies the archive to `installer/src/surface_cdms/artifacts/`, writes the same checksum there as `SHA256SUMS` and verifies it. No manual move is required. This step alone creates no Python distributions.
+`make -C installer artifact` creates the application archive and its adjacent `.sha256` file under the root `dist/`. It copies the archive to `installer/src/surface_cdms/artifacts/`, writes the same checksum there as `SHA256SUMS` and verifies it. No manual move is required. This step alone creates no Python distributions.
 
-`make release` includes that step. For GitHub use only the three printed files under `installer/dist/`.
+`make -C installer release` includes that step. For GitHub use only the three printed files under `installer/dist/`.
 
 ### Identify the files
 
-| Beta 1 output | Use |
+| Beta 2 output | Use |
 | --- | --- |
-| `dist/surface-app-v1.1.0-beta.1.tar.gz` | Application snapshot also copied into the installer's artifacts directory |
-| `installer/dist/surface_cdms-1.1.0b1-py3-none-any.whl` | Installable Python wheel with the embedded application |
-| `installer/dist/surface_cdms-1.1.0b1.tar.gz` | Python source distribution, also called the sdist |
+| `dist/surface-app-v1.1.0-beta.2.tar.gz` | Application snapshot also copied into the installer's artifacts directory |
+| `installer/dist/surface_cdms-1.1.0b2-py3-none-any.whl` | Installable Python wheel with the embedded application |
+| `installer/dist/surface_cdms-1.1.0b2.tar.gz` | Python source distribution, also called the sdist |
 | `installer/dist/SHA256SUMS` | Checksums for the wheel and sdist |
 
 ### Select and verify the exact build
@@ -581,13 +702,33 @@ On a disposable Ubuntu test host, copy the wheel, sdist and manifest into an emp
 sha256sum -c SHA256SUMS
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ./surface_cdms-1.1.0b1-py3-none-any.whl
+python -m pip install ./surface_cdms-1.1.0b2-py3-none-any.whl
 surface verify-package
 surface doctor --preflight --parent "$HOME" --port 8080
 surface install
 ```
 
-Review the destination and any replacement warnings before approving. Test fresh installation and restoration separately. Check login, country assets, worker status and migration results. Record what was tested on Ubuntu 22.04 and 24.04. A successful Python build alone cannot establish that Docker deployment works.
+Review the destination and any replacement warnings before approving. Test Fresh, Restore and Demo separately. Check the Demo restrictions and normal access as described in section 3. Check login, country assets, worker status and migration results. Record what was tested on Ubuntu 22.04 and 24.04. A successful Python build alone cannot establish that Docker deployment works.
+
+### Publish the tested commit to the release branch
+
+If `RELEASE_COMMIT` equals `SOURCE_COMMIT`, the worktree used the already pushed source. Otherwise, after tests pass, review the new commit. For a beta or RC with direct push permission, use the build terminal to fast-forward the remote release branch.
+
+```bash
+git fetch origin
+git log --oneline "$SOURCE_COMMIT..$RELEASE_COMMIT"
+git diff --stat "$SOURCE_COMMIT" "$RELEASE_COMMIT"
+git rev-parse origin/release/1.1
+printf 'Expected starting commit %s\n' "$SOURCE_COMMIT"
+```
+
+Only proceed if the two starting hashes match. If the remote moved, review the changes and rebuild from the approved commit. Never force the push.
+
+```bash
+git push origin "$RELEASE_COMMIT:refs/heads/release/1.1"
+```
+
+For protected branches, push the temporary branch and open a pull request into the release branch. For stable releases, prepare tracked artifacts before merging to `main` and verify them again on the merged commit. If review or merging changes the commit hash, repeat sections 6 and 7 in a new worktree from the approved commit. Later, update the clean primary checkout with `git pull --ff-only` on `release/1.1`.
 
 ## 8. Upgrade an existing tester's CLI
 
@@ -661,13 +802,15 @@ git remote -v
 git status --short
 git show -s --oneline "$RELEASE_COMMIT"
 git branch -r --contains "$RELEASE_COMMIT"
+git status --short
+git rev-parse HEAD
 printf 'Tag %s at %s\n' "$TAG" "$RELEASE_COMMIT"
-make verify
+(cd installer/dist && sha256sum -c SHA256SUMS)
 git tag --list "$TAG"
 git ls-remote --tags origin "refs/tags/$TAG"
 ```
 
-For Beta 1, expect `v1.1.0-beta.1` and `origin/release/1.1` in the branches containing the commit. For stable, require `origin/main`. Confirm the remote is the intended repository, the tested commit has been pushed and both tag queries are empty. If a tag already exists, verify where it points. Reuse it only for the same intended release. Never force-move a published tag.
+For Beta 2, expect `v1.1.0-beta.2` and `origin/release/1.1` in the branches containing the commit. For stable, require `origin/main`. Check that HEAD matches the recorded release commit and the working tree is clean. Confirm the remote is the intended repository, the tested commit has been pushed and both tag queries are empty. If a tag already exists, verify where it points. Reuse it only for the same intended release. Never force-move a published tag.
 
 ```bash
 git tag -a "$TAG" "$RELEASE_COMMIT" -m "SURFACE CDMS $TAG" &&
@@ -678,7 +821,7 @@ git rev-parse "$TAG^{commit}"
 The printed hash should equal the one recorded in section 6. Pushing only the named tag avoids publishing unrelated local tags.
 
 1. Open [SURFACE CDMS releases](https://github.com/NMS-Belize/surface-cdms/releases) and choose **Draft a new release**.
-2. Select the existing tag, for example `v1.1.0-beta.1`. Give it a clear title such as **SURFACE CDMS 1.1.0 Beta 1**.
+2. Select the existing tag, for example `v1.1.0-beta.2`. Give it a clear title such as **SURFACE CDMS 1.1.0 Beta 2**.
 3. Summarize the changes, supported countries, tested systems, install command, restoration behaviour and known issues. Include the tested commit and identify any tests still pending.
 4. Attach the exact wheel, Python sdist and `installer/dist/SHA256SUMS`. GitHub's generated source archives are repository snapshots and may omit generated assets.
 5. Select **This is a pre-release** for betas and RCs. Keep it off for an approved stable version. Save a draft for review, then publish when ready.
@@ -759,7 +902,7 @@ If removal fails, inspect the reported files and preserve local changes. Avoid f
 
 | Symptom | Action |
 | --- | --- |
-| `No module named build` | Activate `installer/.venv`, run `make dev` and `make check-build`. The builder uses `--no-isolation`, so this interpreter needs the build tools |
+| `No module named build` | Activate `installer/.venv`, run `make -C installer dev` and `make -C installer check-build`. The builder uses `--no-isolation`, so this interpreter needs the build tools |
 | Git reports unexpected application changes after a ZIP transfer | Inspect `git diff --summary -- surface/` and `git diff -- surface/`. A change from 100755 to 100644 removes the executable bit. Restore permissions on confirmed files with `chmod +x path/to/file` while preserving content edits |
 | Wrong version or stale wizard | Check `command -v surface`, `python -m pip show surface-cdms` and `python scripts/version.py`. Refresh editable metadata and restart only an idle wizard |
 | Checksums fail or the wrong files appear | Stop. Check the version and manifest from the same build. Recover the verified files or build and test a fresh version |

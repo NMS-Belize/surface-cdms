@@ -43,6 +43,8 @@ CIPHER_SUITE = Fernet(SECRET_ENCRYPTION_KEY)  # Create a reusable cipher suite
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('SURFACE_DJANGO_DEBUG', 'False').lower() == 'true'
 
+SURFACE_IS_DEMO = os.getenv('SURFACE_IS_DEMO', 'False').lower() == 'true'
+
 ALLOWED_HOSTS = ['*']
 
 USE_X_FORWARDED_HOST = True
