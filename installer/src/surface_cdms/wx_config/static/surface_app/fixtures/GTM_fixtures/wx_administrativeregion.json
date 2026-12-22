@@ -1,0 +1,255 @@
+[
+  {
+    "model": "wx.administrativeregion",
+    "pk": 1,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Alta Verapaz",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 2,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Baja Verapaz",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 3,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Chimaltenango",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 4,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Chiquimula",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 5,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "El Progreso",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 6,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Escuintla",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 7,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Guatemala",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 8,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Huehuetenango",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 9,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Izabal",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 10,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Jalapa",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 11,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Jutiapa",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 12,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Petén",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 13,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Quetzaltenango",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 14,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Quiché",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 15,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Retalhuleu",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 16,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Sacatepéquez",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 17,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "San Marcos",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 18,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Santa Rosa",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 19,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Sololá",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 20,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Suchitepéquez",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 21,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Totonicapán",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 22,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Zacapa",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 23,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  }
+]

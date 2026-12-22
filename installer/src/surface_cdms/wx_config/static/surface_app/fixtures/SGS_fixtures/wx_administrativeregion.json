@@ -1,0 +1,13 @@
+[
+  {
+    "model": "wx.administrativeregion",
+    "pk": 1,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "South Georgia and the South Sandwich Islands",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  }
+]

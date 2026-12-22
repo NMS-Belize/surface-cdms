@@ -268,5 +268,545 @@
             "FINAL_LATITUDE": "13.337846",
             "FINAL_LONGITUDE": "-59.415779"
         }
+    },
+    {
+        "notation": "ALB",
+        "country_center_lat": "41.163983",
+        "country_center_lng": "20.163120",
+        "map_zoom": "8",
+        "topic_hierarchy": "",
+        "timezone_name": "Europe/Tirane",
+        "timezone_offset": "60",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "39.6068352",
+            "INITIAL_LONGITUDE": "19.2720902",
+            "FINAL_LATITUDE": "42.6849916",
+            "FINAL_LONGITUDE": "21.0541506"
+        }
+    },
+    {
+        "notation": "ARG",
+        "country_center_lat": "-40.518014",
+        "country_center_lng": "-63.617146",
+        "map_zoom": "4",
+        "topic_hierarchy": "origin/a/wis2/ar-smn/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Argentina/Buenos_Aires",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-55.3846667",
+            "INITIAL_LONGITUDE": "-73.7718516",
+            "FINAL_LATITUDE": "-21.4542869",
+            "FINAL_LONGITUDE": "-53.4624400"
+        }
+    },
+    {
+        "notation": "ABW",
+        "country_center_lat": "12.517649",
+        "country_center_lng": "-69.964813",
+        "map_zoom": "12",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Aruba",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "12.4099643",
+            "INITIAL_LONGITUDE": "-70.0655578",
+            "FINAL_LATITUDE": "12.6252893",
+            "FINAL_LONGITUDE": "-69.8640674"
+        }
+    },
+    {
+        "notation": "BMU",
+        "country_center_lat": "32.319179",
+        "country_center_lng": "-64.766957",
+        "map_zoom": "12",
+        "topic_hierarchy": "",
+        "timezone_name": "Atlantic/Bermuda",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "32.2461118",
+            "INITIAL_LONGITUDE": "-64.8888078",
+            "FINAL_LATITUDE": "32.3921874",
+            "FINAL_LONGITUDE": "-64.6451056"
+        }
+    },
+    {
+        "notation": "BOL",
+        "country_center_lat": "-16.405115",
+        "country_center_lng": "-63.566077",
+        "map_zoom": "6",
+        "topic_hierarchy": "origin/a/wis2/bo-senamhi/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/La_Paz",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-23.0294320",
+            "INITIAL_LONGITUDE": "-69.7885006",
+            "FINAL_LATITUDE": "-9.5476471",
+            "FINAL_LONGITUDE": "-57.3436524"
+        }
+    },
+    {
+        "notation": "BES",
+        "country_center_lat": "14.856573",
+        "country_center_lng": "-65.683256",
+        "map_zoom": "10",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Kralendijk",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "11.9683966",
+            "INITIAL_LONGITUDE": "-68.4756305",
+            "FINAL_LATITUDE": "17.7066480",
+            "FINAL_LONGITUDE": "-62.8908809"
+        }
+    },
+    {
+        "notation": "BRA",
+        "country_center_lat": "-15.162176",
+        "country_center_lng": "-51.447770",
+        "map_zoom": "5",
+        "topic_hierarchy": "origin/a/wis2/br-inmet/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Sao_Paulo",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-34.1323755",
+            "INITIAL_LONGITUDE": "-74.4698888",
+            "FINAL_LATITUDE": "5.6573199",
+            "FINAL_LONGITUDE": "-28.4256504"
+        }
+    },
+    {
+        "notation": "CHL",
+        "country_center_lat": "-39.385144",
+        "country_center_lng": "-87.937266",
+        "map_zoom": "4",
+        "topic_hierarchy": "origin/a/wis2/cl-meteochile/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Santiago",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-56.3026234",
+            "INITIAL_LONGITUDE": "-109.8840540",
+            "FINAL_LATITUDE": "-17.1224690",
+            "FINAL_LONGITUDE": "-65.9904772"
+        }
+    },
+    {
+        "notation": "COL",
+        "country_center_lat": "4.730418",
+        "country_center_lng": "-74.299382",
+        "map_zoom": "6",
+        "topic_hierarchy": "origin/a/wis2/co-ideam/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Bogota",
+        "timezone_offset": "-300",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-4.4146329",
+            "INITIAL_LONGITUDE": "-81.8721901",
+            "FINAL_LATITUDE": "13.7565037",
+            "FINAL_LONGITUDE": "-66.7265741"
+        }
+    },
+    {
+        "notation": "CRI",
+        "country_center_lat": "8.365432",
+        "country_center_lng": "-84.832417",
+        "map_zoom": "8",
+        "topic_hierarchy": "origin/a/wis2/cr-imn/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Costa_Rica",
+        "timezone_offset": "-360",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "5.4420523",
+            "INITIAL_LONGITUDE": "-87.1473881",
+            "FINAL_LATITUDE": "11.2670449",
+            "FINAL_LONGITUDE": "-82.5174452"
+        }
+    },
+    {
+        "notation": "CUB",
+        "country_center_lat": "21.557295",
+        "country_center_lng": "-79.541249",
+        "map_zoom": "7",
+        "topic_hierarchy": "origin/a/wis2/cu-insmet/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Havana",
+        "timezone_offset": "-300",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "19.7934487",
+            "INITIAL_LONGITUDE": "-85.0577824",
+            "FINAL_LATITUDE": "23.2999479",
+            "FINAL_LONGITUDE": "-74.0247159"
+        }
+    },
+    {
+        "notation": "CUW",
+        "country_center_lat": "12.185657",
+        "country_center_lng": "-68.901121",
+        "map_zoom": "11",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Curacao",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "11.9743708",
+            "INITIAL_LONGITUDE": "-69.1676360",
+            "FINAL_LATITUDE": "12.3967742",
+            "FINAL_LONGITUDE": "-68.6346056"
+        }
+    },
+    {
+        "notation": "DOM",
+        "country_center_lat": "18.746032",
+        "country_center_lng": "-70.167363",
+        "map_zoom": "9",
+        "topic_hierarchy": "origin/a/wis2/do-indomet/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Santo_Domingo",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "17.5216376",
+            "INITIAL_LONGITUDE": "-72.0428978",
+            "FINAL_LATITUDE": "19.9616109",
+            "FINAL_LONGITUDE": "-68.2918274"
+        }
+    },
+    {
+        "notation": "ECU",
+        "country_center_lat": "-1.676459",
+        "country_center_lng": "-83.619425",
+        "map_zoom": "7",
+        "topic_hierarchy": "origin/a/wis2/ec-inamhi/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Guayaquil",
+        "timezone_offset": "-300",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-5.0781301",
+            "INITIAL_LONGITUDE": "-92.1794293",
+            "FINAL_LATITUDE": "1.7311316",
+            "FINAL_LONGITUDE": "-75.0594207"
+        }
+    },
+    {
+        "notation": "SLV",
+        "country_center_lat": "13.802928",
+        "country_center_lng": "-88.903986",
+        "map_zoom": "9",
+        "topic_hierarchy": "",
+        "timezone_name": "America/El_Salvador",
+        "timezone_offset": "-360",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "13.1457694",
+            "INITIAL_LONGITUDE": "-90.1389949",
+            "FINAL_LATITUDE": "14.4582400",
+            "FINAL_LONGITUDE": "-87.6689776"
+        }
+    },
+    {
+        "notation": "FLK",
+        "country_center_lat": "-51.722611",
+        "country_center_lng": "-59.526235",
+        "map_zoom": "9",
+        "topic_hierarchy": "",
+        "timezone_name": "Atlantic/Stanley",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-52.4203104",
+            "INITIAL_LONGITUDE": "-61.3540251",
+            "FINAL_LATITUDE": "-51.0139769",
+            "FINAL_LONGITUDE": "-57.6984439"
+        }
+    },
+    {
+        "notation": "GUF",
+        "country_center_lat": "3.929778",
+        "country_center_lng": "-53.132165",
+        "map_zoom": "8",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Cayenne",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "2.0743323",
+            "INITIAL_LONGITUDE": "-54.6449547",
+            "FINAL_LATITUDE": "5.7811063",
+            "FINAL_LONGITUDE": "-51.6193746"
+        }
+    },
+    {
+        "notation": "GRL",
+        "country_center_lat": "76.237038",
+        "country_center_lng": "-42.217030",
+        "map_zoom": "4",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Nuuk",
+        "timezone_offset": "-120",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "59.5542145",
+            "INITIAL_LONGITUDE": "-73.6740446",
+            "FINAL_LATITUDE": "83.8725154",
+            "FINAL_LONGITUDE": "-10.7600162"
+        }
+    },
+    {
+        "notation": "GLP",
+        "country_center_lat": "16.173553",
+        "country_center_lng": "-61.405640",
+        "map_zoom": "10",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Guadeloupe",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "15.8256673",
+            "INITIAL_LONGITUDE": "-61.8175047",
+            "FINAL_LATITUDE": "16.5208262",
+            "FINAL_LONGITUDE": "-60.9937752"
+        }
+    },
+    {
+        "notation": "GTM",
+        "country_center_lat": "15.784415",
+        "country_center_lng": "-90.233597",
+        "map_zoom": "8",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Guatemala",
+        "timezone_offset": "-360",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "13.6905578",
+            "INITIAL_LONGITUDE": "-92.2865098",
+            "FINAL_LATITUDE": "17.8568658",
+            "FINAL_LONGITUDE": "-88.1806834"
+        }
+    },
+    {
+        "notation": "HTI",
+        "country_center_lat": "19.061208",
+        "country_center_lng": "-73.064138",
+        "map_zoom": "9",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Port-au-Prince",
+        "timezone_offset": "-300",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "18.0053079",
+            "INITIAL_LONGITUDE": "-74.5176664",
+            "FINAL_LATITUDE": "20.1104276",
+            "FINAL_LONGITUDE": "-71.6106103"
+        }
+    },
+    {
+        "notation": "HND",
+        "country_center_lat": "15.211371",
+        "country_center_lng": "-86.247118",
+        "map_zoom": "8",
+        "topic_hierarchy": "origin/a/wis2/hn-cenaos/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Tegucigalpa",
+        "timezone_offset": "-360",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "12.9353886",
+            "INITIAL_LONGITUDE": "-89.4261248",
+            "FINAL_LATITUDE": "17.4630353",
+            "FINAL_LONGITUDE": "-83.0681110"
+        }
+    },
+    {
+        "notation": "MTQ",
+        "country_center_lat": "14.633753",
+        "country_center_lng": "-61.019389",
+        "map_zoom": "11",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Martinique",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "14.3838827",
+            "INITIAL_LONGITUDE": "-61.2330075",
+            "FINAL_LATITUDE": "14.8833393",
+            "FINAL_LONGITUDE": "-60.8057697"
+        }
+    },
+    {
+        "notation": "MEX",
+        "country_center_lat": "23.961318",
+        "country_center_lng": "-102.534698",
+        "map_zoom": "6",
+        "topic_hierarchy": "origin/a/wis2/mx-smn/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Mexico_City",
+        "timezone_offset": "-360",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "14.3646139",
+            "INITIAL_LONGITUDE": "-118.6854864",
+            "FINAL_LATITUDE": "32.8945020",
+            "FINAL_LONGITUDE": "-86.3839094"
+        }
+    },
+    {
+        "notation": "NIC",
+        "country_center_lat": "12.881901",
+        "country_center_lng": "-85.205759",
+        "map_zoom": "8",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Managua",
+        "timezone_offset": "-360",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "10.6703066",
+            "INITIAL_LONGITUDE": "-87.7354224",
+            "FINAL_LATITUDE": "15.0741449",
+            "FINAL_LONGITUDE": "-82.6760961"
+        }
+    },
+    {
+        "notation": "PAN",
+        "country_center_lat": "8.419477",
+        "country_center_lng": "-80.108258",
+        "map_zoom": "8",
+        "topic_hierarchy": "origin/a/wis2/pa-imhpa/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Panama",
+        "timezone_offset": "-300",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "7.1814794",
+            "INITIAL_LONGITUDE": "-83.1121460",
+            "FINAL_LATITUDE": "9.6535283",
+            "FINAL_LONGITUDE": "-77.1043700"
+        }
+    },
+    {
+        "notation": "PRY",
+        "country_center_lat": "-23.504744",
+        "country_center_lng": "-58.447823",
+        "map_zoom": "7",
+        "topic_hierarchy": "origin/a/wis2/py-dinac-dmh/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Asuncion",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-27.6698433",
+            "INITIAL_LONGITUDE": "-62.7344080",
+            "FINAL_LATITUDE": "-19.2037274",
+            "FINAL_LONGITUDE": "-54.1612381"
+        }
+    },
+    {
+        "notation": "PER",
+        "country_center_lat": "-9.307823",
+        "country_center_lng": "-75.010905",
+        "map_zoom": "6",
+        "topic_hierarchy": "origin/a/wis2/pe-senamhi/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Lima",
+        "timezone_offset": "-300",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-18.5208328",
+            "INITIAL_LONGITUDE": "-81.4640906",
+            "FINAL_LATITUDE": "0.1539939",
+            "FINAL_LONGITUDE": "-68.5577194"
+        }
+    },
+    {
+        "notation": "PRI",
+        "country_center_lat": "18.223115",
+        "country_center_lng": "-66.591217",
+        "map_zoom": "9",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Puerto_Rico",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "17.9169204",
+            "INITIAL_LONGITUDE": "-67.9647469",
+            "FINAL_LATITUDE": "18.5287711",
+            "FINAL_LONGITUDE": "-65.2176863"
+        }
+    },
+    {
+        "notation": "BLM",
+        "country_center_lat": "17.923092",
+        "country_center_lng": "-62.868141",
+        "map_zoom": "14",
+        "topic_hierarchy": "",
+        "timezone_name": "America/St_Barthelemy",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "17.8712021",
+            "INITIAL_LONGITUDE": "-62.9487236",
+            "FINAL_LATITUDE": "17.9749660",
+            "FINAL_LONGITUDE": "-62.7875589"
+        }
+    },
+    {
+        "notation": "MAF",
+        "country_center_lat": "18.085668",
+        "country_center_lng": "-63.061667",
+        "map_zoom": "14",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Marigot",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "18.0445467",
+            "INITIAL_LONGITUDE": "-63.1555931",
+            "FINAL_LATITUDE": "18.1267790",
+            "FINAL_LONGITUDE": "-62.9677399"
+        }
+    },
+    {
+        "notation": "SPM",
+        "country_center_lat": "46.947788",
+        "country_center_lng": "-56.250142",
+        "map_zoom": "11",
+        "topic_hierarchy": "",
+        "timezone_name": "America/Miquelon",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "46.7470170",
+            "INITIAL_LONGITUDE": "-56.4086247",
+            "FINAL_LATITUDE": "47.1478080",
+            "FINAL_LONGITUDE": "-56.0916594"
+        }
+    },
+    {
+        "notation": "SGS",
+        "country_center_lat": "-56.827469",
+        "country_center_lng": "-32.163177",
+        "map_zoom": "7",
+        "topic_hierarchy": "",
+        "timezone_name": "Atlantic/South_Georgia",
+        "timezone_offset": "-120",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-59.5277549",
+            "INITIAL_LONGITUDE": "-38.2055025",
+            "FINAL_LATITUDE": "-53.9174227",
+            "FINAL_LONGITUDE": "-26.1208516"
+        }
+    },
+    {
+        "notation": "SUR",
+        "country_center_lat": "3.925259",
+        "country_center_lng": "-56.027024",
+        "map_zoom": "8",
+        "topic_hierarchy": "origin/a/wis2/sr-metservice/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Paramaribo",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "1.7917261",
+            "INITIAL_LONGITUDE": "-58.1085046",
+            "FINAL_LATITUDE": "6.0533545",
+            "FINAL_LONGITUDE": "-53.9455441"
+        }
+    },
+    {
+        "notation": "URY",
+        "country_center_lat": "-32.569604",
+        "country_center_lng": "-55.805908",
+        "map_zoom": "7",
+        "topic_hierarchy": "origin/a/wis2/uy-inumet/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Montevideo",
+        "timezone_offset": "-180",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "-35.0221680",
+            "INITIAL_LONGITUDE": "-58.4920302",
+            "FINAL_LATITUDE": "-30.0481044",
+            "FINAL_LONGITUDE": "-53.1197856"
+        }
+    },
+    {
+        "notation": "VEN",
+        "country_center_lat": "8.250598",
+        "country_center_lng": "-66.603372",
+        "map_zoom": "7",
+        "topic_hierarchy": "origin/a/wis2/ve-inameh/data/core/weather/surface-based-observations/synop",
+        "timezone_name": "America/Caracas",
+        "timezone_offset": "-240",
+        "spatial_analysis": {
+            "INITIAL_LATITUDE": "0.4987791",
+            "INITIAL_LONGITUDE": "-73.5269042",
+            "FINAL_LATITUDE": "15.8534847",
+            "FINAL_LONGITUDE": "-59.6798393"
+        }
     }
 ]

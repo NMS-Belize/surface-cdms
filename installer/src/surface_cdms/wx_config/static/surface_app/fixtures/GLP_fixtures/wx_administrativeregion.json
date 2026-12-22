@@ -1,0 +1,365 @@
+[
+  {
+    "model": "wx.administrativeregion",
+    "pk": 1,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Anse-Bertrand",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 2,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Baie-Mahault",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 3,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Baillif",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 4,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Basse-Terre",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 5,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Bouillante",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 6,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Capesterre-Belle-Eau",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 7,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Capesterre-de-Marie-Galante",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 8,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Deshaies",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 9,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Gourbeyre",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 10,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Goyave",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 11,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Grand-Bourg",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 12,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "La Désirade",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 13,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Lamentin",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 14,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Le Gosier",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 15,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Le Moule",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 16,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Les Abymes",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 17,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Morne-à-l'Eau",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 18,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Petit-Bourg",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 19,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Petit-Canal",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 20,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Pointe-à-Pitre",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 21,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Pointe-Noire",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 22,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Port-Louis",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 23,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Saint-Claude",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 24,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Saint-François",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 25,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Saint-Louis",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 26,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Sainte-Anne",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 27,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Sainte-Rose",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 28,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Terre-de-Bas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 29,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Terre-de-Haut",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 30,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Trois-Rivières",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 31,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Vieux-Fort",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 32,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Vieux-Habitants",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 33,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  }
+]
