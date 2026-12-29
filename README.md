@@ -1,27 +1,59 @@
 # SURFACE CDMS
 
-SURFACE CDMS is a weather and climate data management system.
+**Version 1.1.0** · Ubuntu 22.04 and 24.04 LTS (AMD64)
 
-This repository contains the SURFACE CDMS installer and management CLI, along with the SURFACE application source.
+SURFACE CDMS manages weather and climate observations. This repository includes the application, the installation wizard and the `surface` command-line tool.
 
-THE SURFACE-CDMS user manual can be downloaded [HERE](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link)
-
-## Testing the 1.1 beta
-
-This checkout contains a local prerelease. The last stable release in this project history is 1.0.0. Use the local wheel to test the beta. The public installation instructions below concern published versions.
-
+- [User manual](https://drive.google.com/file/d/1yXNMtJANoSxN-3roaM9hh5OzoR3vKAC9/view?usp=drive_link)
+- [Installation and recovery](installer/README.md)
 - [Developer handbook and release instructions](docs/development/developer-workflow.md)
-- [CLI and recovery](installer/README.md)
+- [Changelog](CHANGELOG.md)
 
-Supported installer hosts are Ubuntu 22.04 and 24.04 LTS on AMD64.
+## Install SURFACE CDMS 1.1.0
 
-This repository contains:
+Use a regular account with sudo access. If you are replacing an installation, first save an independent database backup and a copy of your environment settings.
 
-- The `surface-cdms` installer package
-- The `surface` command-line tool
-- The SURFACE application source under `surface/`
-- A build process for packaging the SURFACE app into the installer wheel
-- CLI commands for installing, managing, inspecting, and uninstalling SURFACE
+### 1. Prepare Ubuntu
+
+```bash
+sudo apt update
+sudo apt install -y pipx curl
+pipx ensurepath
+```
+
+Open a new terminal so the shell can find commands installed by pipx.
+
+### 2. Install the command-line tool
+
+Once the [1.1.0 release](https://github.com/NMS-Belize/surface-cdms/releases/tag/v1.1.0) is published, download the wheel and verify its checksum.
+
+```bash
+mkdir -p ~/surface-1.1.0 && cd ~/surface-1.1.0
+base=https://github.com/NMS-Belize/surface-cdms/releases/download/v1.1.0
+wheel=surface_cdms-1.1.0-py3-none-any.whl
+curl -fL -o "$wheel" "$base/$wheel" &&
+curl -fL -o SHA256SUMS "$base/SHA256SUMS" &&
+grep -F "$wheel" SHA256SUMS | sha256sum -c - &&
+pipx install "./$wheel"
+```
+
+Check that the wheel filename is followed by `OK`. If verification fails, stop and download both files again.
+
+Alternatively, once version 1.1.0 is available on PyPI, install it directly with `pipx install surface-cdms==1.1.0`.
+
+### 3. Verify the package and launch the wizard
+
+```bash
+surface --version
+surface verify-package
+surface install
+```
+
+Confirm the version is `1.1.0` and the package check passes before starting the installation. Follow the wizard to set up a new installation, restore a backup or try the demo.
+
+<img width="696" height="388" alt="SURFACE installation wizard" src="https://github.com/user-attachments/assets/89106300-8eac-43ca-a599-169b7a919708" />
+
+When restoring a database, the installer applies compatible migrations and skips the initial and country-specific fixtures. Review any additional reference data separately.
 
 ## What is included?
 
@@ -44,30 +76,6 @@ surface uninstall
 ```
 
 The installer uses a packaged same-version SURFACE app artifact instead of cloning the SURFACE application from a separate repository.
-
-## Recommended Installation Method
-
-The recommended way to install the SURFACE CDMS CLI is with `pipx`.
-
-`pipx` installs Python CLI tools in isolated environments, which helps avoid dependency conflicts with other Python software on the system.
-
-```bash
-pipx install surface-cdms
-```
-
-After installation, check that the command is available:
-
-```bash
-surface --version
-surface info
-surface doctor
-```
-
-Then start the installer:
-
-```bash
-surface install
-```
 
 ## Basic Usage
 
@@ -121,7 +129,7 @@ surface containers
 
 This shows the Docker Compose containers for the installed SURFACE deployment.
 
-This command can be executed with escalated priviledges using the `--sudo` flag.
+Use the `--sudo` flag if Docker requires elevated privileges.
 
 ### View logs
 
@@ -131,7 +139,7 @@ surface logs api --tail 50
 surface logs api --follow
 ```
 
-This command can be executed with escalated priviledges using the `--sudo` flag.
+Use the `--sudo` flag if Docker requires elevated privileges.
 
 ### Start services
 
@@ -139,7 +147,7 @@ This command can be executed with escalated priviledges using the `--sudo` flag.
 surface up
 ```
 
-This command can be executed with escalated priviledges using the `--sudo` flag.
+Use the `--sudo` flag if Docker requires elevated privileges.
 
 ### Stop services
 
@@ -147,7 +155,7 @@ This command can be executed with escalated priviledges using the `--sudo` flag.
 surface down
 ```
 
-This command can be executed with escalated priviledges using the `--sudo` flag.
+Use the `--sudo` flag if Docker requires elevated privileges.
 
 ### Restart services
 
@@ -155,7 +163,7 @@ This command can be executed with escalated priviledges using the `--sudo` flag.
 surface restart
 ```
 
-This command can be executed with escalated priviledges using the `--sudo` flag.
+Use the `--sudo` flag if Docker requires elevated privileges.
 
 ### Uninstall SURFACE CDMS
 
@@ -178,4 +186,3 @@ surface uninstall --keep-images
 SURFACE CDMS is licensed under the GNU General Public License v3.0.
 
 See `LICENSE` for details.
-
