@@ -5,6 +5,27 @@ All notable changes to SURFACE CDMS will be documented in this file.
 This project follows Semantic Versioning.
 
 
+## [1.1.0-rc.1] - 2026-12-28
+
+### Changed
+
+- Renamed Fresh installation to New installation throughout the installer.
+- Simplified installation instructions and improved wizard navigation feedback.
+- Updated the installer exit button styling.
+- Improved the Demo installation disclaimer to clarify feature limitations.
+- Hid developer-specific configuration options from the installation wizard.
+- Updated translations to reflect the revised installer terminology.
+- Set the default WIS2 topic hierarchy to Unknown for 18 country and territory configurations where no topic was previously defined.
+
+### Fixed
+
+- Corrected the System Checks navigation indicator so non-blocking review items no longer prevent the step from displaying as complete.
+
+### Maintenance
+
+- Updated installer smoke tests and developer documentation to reflect the revised installation terminology.
+
+
 ## [1.1.0-beta.3] - 2026-12-22
 
 ### Added
