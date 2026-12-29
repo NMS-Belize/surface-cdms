@@ -1169,7 +1169,7 @@ class VariableViewSet(viewsets.ModelViewSet):
 
 class StationMetadataViewSet(viewsets.ModelViewSet):
     permission_classes = (IsAuthenticated,)
-    queryset = Station.objects.all()
+    queryset = Station.objects.exclude(is_reference=True)
     serializer_class = serializers.StationMetadataSerializer
 
     def get_serializer_class(self):
@@ -1181,14 +1181,6 @@ class StationMetadataViewSet(viewsets.ModelViewSet):
 class StationViewSet(viewsets.ModelViewSet):
     permission_classes = (IsAuthenticated,)
     queryset = Station.objects.exclude(is_reference=True)
-
-    # queryset = Station.objects.all().select_related("country").order_by("name")
-    # def put(self, request, *args, **kwargs):
-    #     station_object = Station.objects.get()
-    #     data = request.data
-
-    #     station_object.save()
-    # serializer = serializers.StationSerializerWrite
         
 
     def get_serializer_class(self):

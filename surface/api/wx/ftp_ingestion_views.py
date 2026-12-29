@@ -397,7 +397,7 @@ def ftp_job_detail(request, pk):
 def ftp_references(request):
     return JsonResponse({
         'ftp_servers': ([{'id': f.pk, 'name': f.name} for f in FTPServer.objects.all().order_by('name', 'pk')]),
-        'stations': [{'id': s.pk, 'name': str(s)} for s in Station.objects.all().order_by('pk')],
+        'stations': [{'id': s.pk, 'name': str(s)} for s in Station.objects.exclude(is_reference=True).order_by('pk')],
         'decoders': [{'id': d.pk, 'name': str(d)} for d in Decoder.objects.all().order_by('pk')],
         'statuses': [{'id': st.pk, 'name': str(st)} for st in StationDataFileStatus.objects.all().order_by('pk')],
     })

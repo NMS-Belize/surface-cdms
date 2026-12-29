@@ -348,7 +348,7 @@ def lrgs_references(request):
             note = str(exc)
         decoders.append({"id": decoder.pk, "name": decoder.name, "note": note})
     return JsonResponse({
-        "stations": [{"id": x.pk, "name": str(x)} for x in Station.objects.all().order_by("pk")],
+        "stations": [{"id": x.pk, "name": str(x)} for x in Station.objects.exclude(is_reference=True).order_by("pk")],
         "decoders": decoders,
         "intervals": [{"id": x.pk, "name": str(x)} for x in Interval.objects.all().order_by("pk")],
         "formats": [{"id": x.pk, "name": str(x)} for x in Format.objects.all().order_by("pk")],
