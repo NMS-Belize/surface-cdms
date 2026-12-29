@@ -4,7 +4,7 @@
   const strings = `
 Demo|Demostración|Démonstration
 Demo installation|Instalación de demostración|Installation de démonstration
-Demo uses a world map, UTC and demo fixtures. No country setup is needed.|La demostración usa un mapa mundial, UTC y datos de demostración. No es necesario configurar un país.|La démonstration utilise une carte du monde, UTC et des données de démonstration. Aucun pays à configurer.
+Demo uses a world map, UTC and demo fixtures. No country setup is needed. Some features may not work.|La demostración utiliza un mapa mundial, UTC y elementos de demostración. No es necesario realizar ninguna configuración por país. Es posible que algunas funciones no estén operativas.|La démonstration utilise une carte du monde, le temps universel coordonné (UTC) et des données de démonstration. Aucune configuration par pays n’est requise. Certaines fonctionnalités pourraient ne pas fonctionner.
 World map · UTC · Create administrator and load demo fixtures|Mapa mundial · UTC · Crear administrador y cargar datos de demostración|Carte du monde · UTC · Créer un administrateur et charger les données de démonstration
 Replace the symbolic link with a regular file.|Reemplaza el enlace simbólico por un archivo normal.|Remplacez le lien symbolique par un fichier ordinaire.
 File missing. Check the folder and filename.|Archivo ausente. Revisa la carpeta y el nombre.|Fichier manquant. Vérifiez le dossier et le nom du fichier.
