@@ -5,6 +5,67 @@ All notable changes to SURFACE CDMS will be documented in this file.
 This project follows Semantic Versioning.
 
 
+## [1.1.0] - 2026-12-29
+
+SURFACE CDMS 1.1.0 introduces a redesigned installation experience,
+expanded international support, improved deployment recovery and
+enhanced default quality control configurations.
+
+### Installation and Deployment
+
+- Redesigned the multilingual installation wizard and navigation.
+- Introduced a local installation worker and improved system compatibility checks.
+- Added dedicated System Checks with blocking and non-blocking results.
+- Added Demo installation with dedicated branding, a world map and demonstration fixtures.
+- Improved backup selection, installation progress monitoring and error reporting.
+- Added protection and management of previous installations.
+- Improved Docker permission handling and administrator verification.
+
+### Database Restoration and Recovery
+
+- Added recovery and continuation of interrupted database migrations.
+- Added installation recovery through the wizard and surface install --resume.
+- Improved compatibility checks for restored databases.
+- Preserved existing database configurations by skipping initial and country-specific fixtures during restoration.
+- Improved handling of existing administrator accounts during restoration.
+- Corrected migration issues affecting persistence thresholds and legacy cloud-height variables.
+
+### International Support
+
+- Expanded support to 52 country and territory profiles.
+- Expanded geographical coverage across WMO Regions III and IV, including additional support for Albania.
+- Introduced country-specific branding, geographical boundaries, administrative regions and timezone configurations.
+- Added a searchable country directory with flags, ISO codes and interactive map previews.
+- Updated default WIS2 topic hierarchy configurations.
+
+### Quality Control
+
+- Added seven default reference stations.
+- Added 1,064 default reference station-variable assignments.
+- Added 2,976 monthly range thresholds.
+- Added 252 step thresholds.
+- Added 318 persistence thresholds.
+
+### Application Improvements
+
+- Excluded reference stations from FTP and LRGS ingestion station selection.
+- Excluded reference stations from the station metadata queryset.
+- Enabled the station map basemap by default.
+
+### Maintenance
+
+- Improved installer translations and configuration terminology.
+- Expanded automated installation, recovery and package integrity tests.
+- Standardized application artifact generation and release packaging.
+- Updated developer and release documentation.
+
+### Upgrade Notes
+
+- Existing database installations retain their configurations during restoration.
+- Additional reference stations and quality control fixtures may require manual installation when restoring an existing database.
+- Administrators should review country-specific WIS2 topic hierarchy settings before operational use.
+
+
 ## [1.1.0-rc.1] - 2026-12-28
 
 ### Changed
