@@ -457,7 +457,7 @@ with tempfile.TemporaryDirectory() as temp:
         page.reload()
         page.wait_for_selector('.deployment-facts')
         facts = page.inner_text('.deployment-facts')
-        assert 'Jamaica' not in facts and '1.0.0' not in facts and 'Fresh installation' in facts
+        assert 'Jamaica' not in facts and '1.0.0' not in facts and 'New installation' in facts
         assert not page.is_visible('#restore-result')
         # Exercise actual Vue submission, but intercept it before deployment.
         from urllib.parse import parse_qs

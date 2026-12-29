@@ -15,7 +15,7 @@ This project follows Semantic Versioning.
 
 ### Changed
 
-- Updated the embedded SURFACE application to include the default reference station fixtures for fresh installations.
+- Updated the embedded SURFACE application to include the default reference station fixtures for fresh (new) installations.
 
 
 ## [1.1.0-beta.2] - 2026-12-22

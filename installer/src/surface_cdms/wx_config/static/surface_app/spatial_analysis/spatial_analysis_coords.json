@@ -274,7 +274,7 @@
         "country_center_lat": "41.163983",
         "country_center_lng": "20.163120",
         "map_zoom": "8",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "Europe/Tirane",
         "timezone_offset": "60",
         "spatial_analysis": {
@@ -304,7 +304,7 @@
         "country_center_lat": "12.517649",
         "country_center_lng": "-69.964813",
         "map_zoom": "12",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Aruba",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -319,7 +319,7 @@
         "country_center_lat": "32.319179",
         "country_center_lng": "-64.766957",
         "map_zoom": "12",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "Atlantic/Bermuda",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -349,7 +349,7 @@
         "country_center_lat": "14.856573",
         "country_center_lng": "-65.683256",
         "map_zoom": "10",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Kralendijk",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -439,7 +439,7 @@
         "country_center_lat": "12.185657",
         "country_center_lng": "-68.901121",
         "map_zoom": "11",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Curacao",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -484,7 +484,7 @@
         "country_center_lat": "13.802928",
         "country_center_lng": "-88.903986",
         "map_zoom": "9",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/El_Salvador",
         "timezone_offset": "-360",
         "spatial_analysis": {
@@ -499,7 +499,7 @@
         "country_center_lat": "-51.722611",
         "country_center_lng": "-59.526235",
         "map_zoom": "9",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "Atlantic/Stanley",
         "timezone_offset": "-180",
         "spatial_analysis": {
@@ -514,7 +514,7 @@
         "country_center_lat": "3.929778",
         "country_center_lng": "-53.132165",
         "map_zoom": "8",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Cayenne",
         "timezone_offset": "-180",
         "spatial_analysis": {
@@ -529,7 +529,7 @@
         "country_center_lat": "76.237038",
         "country_center_lng": "-42.217030",
         "map_zoom": "4",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Nuuk",
         "timezone_offset": "-120",
         "spatial_analysis": {
@@ -544,7 +544,7 @@
         "country_center_lat": "16.173553",
         "country_center_lng": "-61.405640",
         "map_zoom": "10",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Guadeloupe",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -559,7 +559,7 @@
         "country_center_lat": "15.784415",
         "country_center_lng": "-90.233597",
         "map_zoom": "8",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Guatemala",
         "timezone_offset": "-360",
         "spatial_analysis": {
@@ -574,7 +574,7 @@
         "country_center_lat": "19.061208",
         "country_center_lng": "-73.064138",
         "map_zoom": "9",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Port-au-Prince",
         "timezone_offset": "-300",
         "spatial_analysis": {
@@ -604,7 +604,7 @@
         "country_center_lat": "14.633753",
         "country_center_lng": "-61.019389",
         "map_zoom": "11",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Martinique",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -634,7 +634,7 @@
         "country_center_lat": "12.881901",
         "country_center_lng": "-85.205759",
         "map_zoom": "8",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Managua",
         "timezone_offset": "-360",
         "spatial_analysis": {
@@ -694,7 +694,7 @@
         "country_center_lat": "18.223115",
         "country_center_lng": "-66.591217",
         "map_zoom": "9",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Puerto_Rico",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -709,7 +709,7 @@
         "country_center_lat": "17.923092",
         "country_center_lng": "-62.868141",
         "map_zoom": "14",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/St_Barthelemy",
         "timezone_offset": "-240",
         "spatial_analysis": {
@@ -724,7 +724,7 @@
         "country_center_lat": "46.947788",
         "country_center_lng": "-56.250142",
         "map_zoom": "11",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "America/Miquelon",
         "timezone_offset": "-180",
         "spatial_analysis": {
@@ -739,7 +739,7 @@
         "country_center_lat": "-56.827469",
         "country_center_lng": "-32.163177",
         "map_zoom": "7",
-        "topic_hierarchy": "",
+        "topic_hierarchy": "Unknown",
         "timezone_name": "Atlantic/South_Georgia",
         "timezone_offset": "-120",
         "spatial_analysis": {

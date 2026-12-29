@@ -136,7 +136,7 @@ with tempfile.TemporaryDirectory() as directory:
         rt.save(root/"approved.json",approved(form))
         pf.guard(root,"reserve")
         assert dest.is_dir()
-        print("Fresh installation reservation passed")
+        print("New installation reservation passed")
         # Simulate a restart before the original worker can publish a result.
         from surface_cdms.previous import inventory
         with rt.installation_lock():

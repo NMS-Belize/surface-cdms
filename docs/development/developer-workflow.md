@@ -213,7 +213,7 @@ Work under `installer/src/surface_cdms/wx_config/static/surface_app/`. Use the s
 2. Add the basemap and shape image under `spatial_analysis/ISO3_spatial_analysis/` and the matching data under `fixtures/ISO3_fixtures/`. Replace `ISO3` with the country code.
 3. Supply `logo.png`, `logo_stripped.png`, `circle_logo_small.png`, `flag.png`, `agency.png` and `org_logo.png` in `branding/ISO3/`. Keep the two permanent footer logos unchanged.
 4. Run `(cd installer && python tests/country_smoke.py)`. Preview the map, defaults, logos and browser tab icon. Check that Git includes the new GeoJSON files and PNGs.
-5. Confirm a fresh installation copies the selected files directly into `surface/api/static/images/branding/` without an extra country folder. Existing default images should remain intact.
+5. Confirm a fresh (new) installation copies the selected files directly into `surface/api/static/images/branding/` without an extra country folder. Existing default images should remain intact.
 
 ### Develop the main application inside the Git checkout
 
@@ -286,7 +286,7 @@ For a new file, review its contents and stage its exact path. Avoid `git add .`,
 
 ### Demo mode and application settings
 
-The wizard writes `SURFACE_IS_DEMO=True` for Demo and `False` for fresh installations and restores. The application reads this flag in `surface/api/tempestas_api/settings.py`. Parse the value as a boolean. Keep `SURFACE_DJANGO_DEBUG` independent. Confirm the effective value for each installation type without printing the full environment file.
+The wizard writes `SURFACE_IS_DEMO=True` for Demo and `False` for fresh (new) installations and restores. The application reads this flag in `surface/api/tempestas_api/settings.py`. Parse the value as a boolean. Keep `SURFACE_DJANGO_DEBUG` independent. Confirm the effective value for each installation type without printing the full environment file.
 
 - On a disposable host, test Demo with debug off. Confirm the wizard skips country setup, uses the world map and UTC, loads the Demo fixtures and shows the Demo restriction page where intended.
 - Test a normal installation with debug on in development. Check that Demo restrictions remain off. Verify restricted API operations separately from page rendering.
@@ -845,7 +845,7 @@ python -m twine upload --repository-url https://upload.pypi.org/legacy/ \
   --username __token__ "$WHEEL" "$SDIST"
 ```
 
-Check the public project page and compare both file hashes to the manifest. Verify a fresh installation from the published index.
+Check the public project page and compare both file hashes to the manifest. Verify a fresh (new) installation from the published index.
 
 ```bash
 (

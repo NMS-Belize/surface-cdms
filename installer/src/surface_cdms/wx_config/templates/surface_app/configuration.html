@@ -19,7 +19,8 @@
     <v-btn depressed v-for="(title,i) in steps" v-if="!demo || i!==2" :key="title" text dark class="tablinks" :class="[{active:step===i},'step-'+indicators[i]]"
            :aria-label="indicatorLabel(i)"
            :aria-current="step===i?'step':null" @click="go(i)">
-      <i aria-hidden="true">[[ step===i||indicators[i]==='pending'?(demo && i>2?i:i+1):indicators[i]==='done'?'✓':'!' ]]</i><span class="step-name">[[ t(title) ]]</span>
+      <i aria-hidden="true">[[ step===i||indicators[i]==='pending'?(demo && i>2?i:i+1):indicators[i]==='done'?'✓':'!' ]]</i>
+      <span class="step-name">[[ t(title) ]]</span>
     </v-btn>
   </nav>
   <form method="post" id="installation" ref="setup" data-checks="{% url 'installer-preflight' %}" @submit="submit" novalidate>
@@ -35,7 +36,7 @@
       </v-alert>
       <div v-show="step===0" id="tab0">
         <h2>[[ t('Installation & Startup Configuration') ]]</h2>
-        <p>[[ t('Submit within one hour of starting the wizard. Running installations will continue after this period. Choose your installation directory and whether to restore a backup.') ]]</p>
+        <p>[[ t('Choose your installation directory and whether to restore a backup. The installation wizard will timeout after 1 hour of inactivity.') ]]</p>
         <div class="pair path">
           <v-text-field v-model="f.surface_repo_path" id="id_surface_repo_path" :label="label('surface_repo_path')" outlined dense hide-details></v-text-field>
           <v-text-field v-model="f.surface_port" id="id_surface_port" :label="label('surface_port')" type="number" min="1" max="65535" outlined dense hide-details></v-text-field>

@@ -29,7 +29,7 @@
       <div v-if="brand.version"><span>[[ t('Version') ]]</span><b>[[ brand.version ]]</b></div>
       <div><span>[[ t('Elapsed') ]]</span><b id="elapsed">[[ elapsed ]]</b></div>
       <div v-if="run.port"><span>[[ t('Application address') ]]</span><b>http://localhost:[[ run.port ]]/</b></div>
-      <div><span>[[ t('Database') ]]</span><b>[[ t(run.restored?'Restored':'Fresh installation') ]]</b></div>
+      <div><span>[[ t('Database') ]]</span><b>[[ t(run.restored?'Restored':'New installation') ]]</b></div>
     </div>
     <v-progress-linear v-if="!success" id="progress-container" :color="tone" :value="run.progress || 0" height="10" rounded></v-progress-linear>
     <div v-if="!success || (run.message && run.message!=='Installation successful.')" id="status" role="status">[[ t(statusText) ]]</div>

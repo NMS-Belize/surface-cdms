@@ -136,7 +136,7 @@ class SurfaceConfigurationForm(forms.Form):
 
     with_data = forms.ChoiceField(
         label="Installation type", 
-        choices=[('no', 'Fresh installation'), ('yes', 'Restore a database backup'), ('demo', 'Demo installation')],
+        choices=[('no', 'New installation'), ('yes', 'Restore a database backup'), ('demo', 'Demo installation')],
         required=True, 
         initial='no',
         widget=forms.RadioSelect(attrs={'class': 'form-check-input',})

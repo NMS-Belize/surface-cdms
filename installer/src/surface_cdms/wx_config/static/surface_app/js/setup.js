@@ -17,7 +17,7 @@
       f: config.initial,
       demoBrand: config.demo_brand,
       installModes: [
-        { id: 'fresh', value: 'no', label: 'Fresh installation' },
+        { id: 'fresh', value: 'no', label: 'New installation' },
         { id: 'backup', value: 'yes', label: 'Restore a database backup' },
         { id: 'demo', value: 'demo', label: 'Demo installation' },
       ],
@@ -142,8 +142,6 @@
             ? 'pending'
             : !this.ticket || this.rows.some((r) => r.status === 'fail')
             ? 'invalid'
-            : this.rows.some((r) => r.status === 'warning')
-            ? 'attention'
             : 'done'
         );
         states.push(
@@ -201,7 +199,7 @@
       },
       summary() {
         if (this.demo) return this.t('World map · UTC · Create administrator and load demo fixtures');
-        if (!this.restore) return this.t('Fresh installation · Create administrator and load initial data');
+        if (!this.restore) return this.t('New installation · Create administrator and load initial data');
         return [
           this.t('Restore from') + ' ' + (this.ftp ? 'FTP' : this.t('Home')),
           this.t(this.admin ? 'Add administrator' : 'Keep existing accounts'),

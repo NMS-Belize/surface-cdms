@@ -231,11 +231,11 @@ Reinstallation requires confirmation on the Summary tab.|Confirma la reinstalaci
 Could not complete checks. Run them again.|Vuelve a ejecutar las comprobaciones.|Relancez les vérifications.
 Complete all required fields before installing.|Completa los campos obligatorios antes de instalar.|Remplissez les champs obligatoires avant l’installation.
 Installation & Startup Configuration|Instalación e inicio|Installation et démarrage
-Submit within one hour of starting the wizard. Running installations will continue after this period. Choose your installation directory and whether to restore a backup.|Elige la carpeta de instalación y si deseas restaurar una copia. Inicia la instalación durante la primera hora. Las instalaciones en curso continuarán después.|Choisissez le dossier et le mode de restauration. Lancez l’installation dans l’heure qui suit l’ouverture. Toute installation en cours se poursuivra ensuite.
+Choose your installation directory and whether to restore a backup. The installation wizard will timeout after 1 hour of inactivity.|Elige el directorio de instalación y decide si deseas restaurar una copia de seguridad. El asistente de instalación se cerrará tras 1 hora de inactividad.|Choisissez votre répertoire d’installation et indiquez si vous souhaitez restaurer une sauvegarde. L’assistant d’installation se fermera automatiquement après une heure d’inactivité.
 Path to clone SURFACE repository:|Directorio de instalación de SURFACE|Dossier d’installation de SURFACE
 SURFACE Port:|Puerto de SURFACE|Port de SURFACE
 Installation type|Tipo de instalación|Type d’installation
-Fresh installation|Instalación nueva|Nouvelle installation
+New installation|Instalación nueva|Nouvelle installation
 Restore a database backup|Restaurar una copia de la base de datos|Restaurer une sauvegarde de la base
 Choose a PostgreSQL 13 physical backup (.tar.gz) outside the installation directory. Have the original|Elige una copia física de PostgreSQL 13 (.tar.gz) fuera del directorio de instalación. Prepara el archivo original|Choisissez une sauvegarde physique PostgreSQL 13 (.tar.gz) hors du dossier d’installation. Préparez le fichier d’origine
 ready for the Security tab.|para la sección Seguridad.|pour la section Sécurité.
@@ -308,7 +308,7 @@ LRGS Password:|Contraseña LRGS|Mot de passe LRGS
 Configuration Summary|Resumen de configuración|Résumé de la configuration
 If satisfied with the SURFACE configuration settings, click the installation button to proceed.|Revisa la configuración y pulsa el botón de instalación para continuar.|Vérifiez les paramètres puis cliquez sur le bouton d’installation pour continuer.
 These values make up the production variables for this installation.|Estos valores definen las variables de producción.|Ces valeurs définissent les variables de production.
-Fresh installation · Create administrator and load initial data|Instalación nueva · Crear administrador y cargar datos iniciales|Nouvelle installation · Création du compte administrateur et chargement des données initiales
+New installation · Create administrator and load initial data|Instalación nueva · Crear administrador y cargar datos iniciales|Nouvelle installation · Création du compte administrateur et chargement des données initiales
 Country ISO3 Code:|Código ISO3 del país|Code ISO3 du pays
 Map Latitude:|Latitud del mapa|Latitude de la carte
 Map Longitude:|Longitud del mapa|Longitude de la carte

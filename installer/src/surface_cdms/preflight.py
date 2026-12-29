@@ -195,7 +195,7 @@ def report(data, archive, password=None, network=True):
         replacing = state[0] == "replace"
         plan.update(target=str(target), state=state, parent=[ancestor.as_posix(), *fingerprint(ancestor)[:2]])
         add("Destination", str(target))
-        add("Installation", f"Existing SURFACE · recorded version {version}" if replacing else "Fresh installation",
+        add("Installation", f"Existing SURFACE · recorded version {version}" if replacing else "New installation",
             "warning" if replacing else "pass")
         free = shutil.disk_usage(ancestor).free
         add("Free disk space", f"{free/GIB:.1f} GiB · existing files stay on disk",
