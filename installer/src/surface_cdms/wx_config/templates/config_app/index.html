@@ -38,7 +38,7 @@
       {% endif %}
       <form method="post" action="{% url 'shutdown' %}">
         {% csrf_token %}
-        <v-btn outlined block large color="error" type="submit" class="entry-exit"><v-icon left>mdi-logout</v-icon>[[ t('Exit installer') ]]</v-btn>
+        <v-btn block large color="error" type="submit"depressed><v-icon left>mdi-logout</v-icon>[[ t('Exit installer') ]]</v-btn>
       </form>
     {% else %}
       <div class="running-label"><v-progress-circular indeterminate color="primary"></v-progress-circular>[[ t('Installation in progress…') ]]</div>

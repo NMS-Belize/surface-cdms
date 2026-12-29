@@ -965,9 +965,6 @@ section {
 #installer-ui .v-chip {
   font-weight: 600;
 }
-#installer-ui .entry-exit {
-  color: #bc3030 !important;
-}
 
 /* Keep all confirmation controls outside the tinted Vuetify alert. */
 #replace-panel {
