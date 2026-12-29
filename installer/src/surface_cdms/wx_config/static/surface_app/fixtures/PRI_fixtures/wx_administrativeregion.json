@@ -1,0 +1,871 @@
+[
+  {
+    "model": "wx.administrativeregion",
+    "pk": 1,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Adjuntas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 2,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Aguada",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 3,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Aguadilla",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 4,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Aguas Buenas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 5,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Aibonito",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 6,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Añasco",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 7,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Arecibo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 8,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Arroyo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 9,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Barceloneta",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 10,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Barranquitas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 11,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Bayamón",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 12,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Cabo Rojo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 13,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Caguas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 14,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Camuy",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 15,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Canóvanas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 16,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Carolina",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 17,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Cataño",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 18,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Cayey",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 19,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Ceiba",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 20,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Ciales",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 21,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Cidra",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 22,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Coamo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 23,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Comerío",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 24,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Corozal",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 25,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Culebra",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 26,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Dorado",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 27,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Fajardo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 28,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Florida",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 29,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Guánica",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 30,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Guayama",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 31,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Guayanilla",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 32,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Guaynabo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 33,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Gurabo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 34,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Hatillo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 35,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Hormigueros",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 36,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Humacao",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 37,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Isabela",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 38,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Jayuya",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 39,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Juana Díaz",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 40,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Juncos",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 41,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Lajas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 42,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Lares",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 43,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Las Marías",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 44,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Las Piedras",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 45,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Loíza",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 46,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Luquillo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 47,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Manatí",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 48,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Maricao",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 49,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Maunabo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 50,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Mayagüez",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 51,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Moca",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 52,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Morovis",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 53,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Naguabo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 54,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Naranjito",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 55,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Orocovis",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 56,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Patillas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 57,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Peñuelas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 58,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Ponce",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 59,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Quebradillas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 60,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Rincón",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 61,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Río Grande",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 62,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Sabana Grande",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 63,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Salinas",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 64,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "San Germán",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 65,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "San Juan",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 66,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "San Lorenzo",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 67,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "San Sebastián",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 68,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Santa Isabel",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 69,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Toa Alta",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 70,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Toa Baja",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 71,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Trujillo Alto",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 72,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Utuado",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 73,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Vega Alta",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 74,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Vega Baja",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 75,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Vieques",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 76,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Villalba",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 77,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Yabucoa",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 78,
+    "fields": {
+      "created_at": "2015-01-21T17:01:28Z",
+      "updated_at": "2015-01-21T17:01:28Z",
+      "name": "Yauco",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  },
+  {
+    "model": "wx.administrativeregion",
+    "pk": 79,
+    "fields": {
+      "created_at": "2025-03-30T01:49:31.532Z",
+      "updated_at": "2025-03-30T01:49:31.532Z",
+      "name": "Not Specified",
+      "administrative_region_type_id": 5,
+      "country_id": 1
+    }
+  }
+]

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="srf-container" style="
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      min-height: 50vh;
+      padding: 0 1rem;
+    ">
+
+    <!-- Main Heading -->
+    <h4>
+      Feature Unavailable in Demo Mode
+    </h4>
+
+    <!-- Thin Separator Line -->
+    <hr style="
+        width: 200px;
+        border: none;
+        border-top: 1px solid #ccc;
+        margin: 0.5rem 0 1.5rem;
+      "
+    >
+
+    <!-- Restricted Access Icon -->
+    <i class="material-icons mb-2" style="font-size: 35px;">
+        lock_outline
+    </i>
+
+    <!-- Explanatory Text -->
+    <p style="color: #555;">
+       You are currently using the demo version of SURFACE.
+       <br>
+       Access to this feature is restricted in demo mode and is
+       available in the full version of SURFACE.
+    </p>
+
+    <!-- Return Link -->
+    <a href="{% url 'stations-map' %}" style="
+        margin-top: 1.5rem;
+        color: #007BFF;
+      ">
+      Return to the Station Map
+    </a>
+  </div>
+{% endblock %}

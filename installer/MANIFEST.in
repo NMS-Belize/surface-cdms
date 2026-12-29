@@ -13,3 +13,9 @@ exclude src/surface_cdms/wx_config/db.sqlite3
 recursive-exclude src/surface_cdms/wx_config/productionfiles *
 recursive-exclude src/surface_cdms/wx_config/ansible/surface_app/artifacts *
 recursive-exclude src/surface_cdms/wx_playbook/artifacts *
+
+include Makefile tox.ini requirements*.txt requirements.in
+recursive-include tests *.py
+recursive-include scripts *.py
+recursive-exclude * become_password connection_password extravars *.sqlite3 *.log
+recursive-exclude * *.env

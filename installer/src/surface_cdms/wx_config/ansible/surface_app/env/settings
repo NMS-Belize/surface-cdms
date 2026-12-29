@@ -1,3 +1,4 @@
 ---
-idle_timeout: 432000
-job_timeout: 432000
+idle_timeout: 43200
+job_timeout: 43200
+pexpect_timeout: 1

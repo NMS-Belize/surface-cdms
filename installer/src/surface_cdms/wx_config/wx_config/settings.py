@@ -11,6 +11,8 @@ https://docs.djangoproject.com/en/4.1/ref/settings/
 """
 
 import os
+from surface_cdms import runtime
+runtime.initialize()
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -22,10 +24,11 @@ STATIC_DIR = BASE_DIR / 'static' # static DIR
 # See https://docs.djangoproject.com/en/4.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-5s(17$_#xt=q6y2g_4nf^6j^68*03d95qwvl3ibx51hr@j#cl5'
+import secrets
+SECRET_KEY = secrets.token_urlsafe(48)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0']
 
@@ -84,7 +87,7 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': runtime.DATABASE,
     }
 }
 
@@ -125,7 +128,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
-STATIC_ROOT = BASE_DIR / 'productionfiles'
+STATIC_ROOT = runtime.ROOT / 'static'
 
 STATICFILES_DIRS = [STATIC_DIR,]
 
@@ -134,9 +137,17 @@ STATICFILES_DIRS = [STATIC_DIR,]
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Celery settings
-CELERY_BROKER_URL = "redis://localhost:52377/0"
-CELERY_RESULT_BACKEND = "redis://localhost:52377/0"
-
 # app versions
 APP_VERSION_LABEL = str(os.getenv('SURFACE_CDMS_VERSION'))
+# Keep DEBUG disabled even during development. Resolve the current source
+# on each request without exposing debug pages or stale collected assets.
+if os.environ.get("SURFACE_WIZARD_DEV") == "1":
+    STATIC_ROOT = None
+    WHITENOISE_AUTOREFRESH = True
+    WHITENOISE_USE_FINDERS = True
+    WHITENOISE_MAX_AGE = 0
+    TEMPLATES[0]["APP_DIRS"] = False
+    TEMPLATES[0]["OPTIONS"]["loaders"] = [
+        "django.template.loaders.filesystem.Loader",
+        "django.template.loaders.app_directories.Loader",
+    ]

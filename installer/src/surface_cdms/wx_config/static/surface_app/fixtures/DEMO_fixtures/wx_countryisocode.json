@@ -1,0 +1,2246 @@
+[
+{
+  "model": "wx.countryisocode",
+  "pk": 1,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Afghanistan (4)",
+    "description": "ISO 3166-1 numeric code for Afghanistan",
+    "notation": "4"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 2,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Albania (8)",
+    "description": "ISO 3166-1 numeric code for Albania",
+    "notation": "8"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 3,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Algeria (12)",
+    "description": "ISO 3166-1 numeric code for Algeria",
+    "notation": "12"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 4,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Andorra (20)",
+    "description": "ISO 3166-1 numeric code for Andorra",
+    "notation": "20"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 5,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Angola (24)",
+    "description": "ISO 3166-1 numeric code for Angola",
+    "notation": "24"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 6,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Antigua and Barbuda (28)",
+    "description": "ISO 3166-1 numeric code for Antigua and Barbuda",
+    "notation": "28"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 7,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Argentina (32)",
+    "description": "ISO 3166-1 numeric code for Argentina",
+    "notation": "32"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 8,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Armenia (51)",
+    "description": "ISO 3166-1 numeric code for Armenia",
+    "notation": "51"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 9,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Australia (36)",
+    "description": "ISO 3166-1 numeric code for Australia",
+    "notation": "36"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 10,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Austria (40)",
+    "description": "ISO 3166-1 numeric code for Austria",
+    "notation": "40"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 11,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Azerbaijan (31)",
+    "description": "ISO 3166-1 numeric code for Azerbaijan",
+    "notation": "31"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 12,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Bahamas (44)",
+    "description": "ISO 3166-1 numeric code for Bahamas",
+    "notation": "44"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 13,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Bahrain (48)",
+    "description": "ISO 3166-1 numeric code for Bahrain",
+    "notation": "48"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 14,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Bangladesh (50)",
+    "description": "ISO 3166-1 numeric code for Bangladesh",
+    "notation": "50"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 15,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Barbados (52)",
+    "description": "ISO 3166-1 numeric code for Barbados",
+    "notation": "52"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 16,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Belarus (112)",
+    "description": "ISO 3166-1 numeric code for Belarus",
+    "notation": "112"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 17,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Belgium (56)",
+    "description": "ISO 3166-1 numeric code for Belgium",
+    "notation": "56"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 18,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Belize (84)",
+    "description": "ISO 3166-1 numeric code for Belize",
+    "notation": "84"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 19,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Benin (204)",
+    "description": "ISO 3166-1 numeric code for Benin",
+    "notation": "204"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 20,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Bhutan (64)",
+    "description": "ISO 3166-1 numeric code for Bhutan",
+    "notation": "64"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 21,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Bolivia (68)",
+    "description": "ISO 3166-1 numeric code for Bolivia",
+    "notation": "68"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 22,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Bosnia and Herzegovina (70)",
+    "description": "ISO 3166-1 numeric code for Bosnia and Herzegovina",
+    "notation": "70"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 23,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Botswana (72)",
+    "description": "ISO 3166-1 numeric code for Botswana",
+    "notation": "72"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 24,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Brazil (76)",
+    "description": "ISO 3166-1 numeric code for Brazil",
+    "notation": "76"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 25,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Brunei (96)",
+    "description": "ISO 3166-1 numeric code for Brunei",
+    "notation": "96"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 26,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Bulgaria (100)",
+    "description": "ISO 3166-1 numeric code for Bulgaria",
+    "notation": "100"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 27,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Burkina Faso (854)",
+    "description": "ISO 3166-1 numeric code for Burkina Faso",
+    "notation": "854"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 28,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Burundi (108)",
+    "description": "ISO 3166-1 numeric code for Burundi",
+    "notation": "108"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 29,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Cabo Verde (132)",
+    "description": "ISO 3166-1 numeric code for Cabo Verde",
+    "notation": "132"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 30,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Cambodia (116)",
+    "description": "ISO 3166-1 numeric code for Cambodia",
+    "notation": "116"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 31,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Cameroon (120)",
+    "description": "ISO 3166-1 numeric code for Cameroon",
+    "notation": "120"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 32,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Canada (124)",
+    "description": "ISO 3166-1 numeric code for Canada",
+    "notation": "124"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 33,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Central African Republic (140)",
+    "description": "ISO 3166-1 numeric code for Central African Republic",
+    "notation": "140"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 34,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Chad (148)",
+    "description": "ISO 3166-1 numeric code for Chad",
+    "notation": "148"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 35,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Chile (152)",
+    "description": "ISO 3166-1 numeric code for Chile",
+    "notation": "152"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 36,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "China (156)",
+    "description": "ISO 3166-1 numeric code for China",
+    "notation": "156"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 37,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Colombia (170)",
+    "description": "ISO 3166-1 numeric code for Colombia",
+    "notation": "170"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 38,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Comoros (174)",
+    "description": "ISO 3166-1 numeric code for Comoros",
+    "notation": "174"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 39,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Congo (Congo-Brazzaville) (178)",
+    "description": "ISO 3166-1 numeric code for Congo (Congo-Brazzaville)",
+    "notation": "178"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 40,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Congo (Democratic Republic) (180)",
+    "description": "ISO 3166-1 numeric code for Congo (Democratic Republic)",
+    "notation": "180"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 41,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Costa Rica (188)",
+    "description": "ISO 3166-1 numeric code for Costa Rica",
+    "notation": "188"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 42,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Croatia (191)",
+    "description": "ISO 3166-1 numeric code for Croatia",
+    "notation": "191"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 43,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Cuba (192)",
+    "description": "ISO 3166-1 numeric code for Cuba",
+    "notation": "192"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 44,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Cyprus (196)",
+    "description": "ISO 3166-1 numeric code for Cyprus",
+    "notation": "196"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 45,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Czech Republic (203)",
+    "description": "ISO 3166-1 numeric code for Czech Republic",
+    "notation": "203"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 46,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Denmark (208)",
+    "description": "ISO 3166-1 numeric code for Denmark",
+    "notation": "208"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 47,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Djibouti (262)",
+    "description": "ISO 3166-1 numeric code for Djibouti",
+    "notation": "262"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 48,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Dominica (212)",
+    "description": "ISO 3166-1 numeric code for Dominica",
+    "notation": "212"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 49,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Dominican Republic (214)",
+    "description": "ISO 3166-1 numeric code for Dominican Republic",
+    "notation": "214"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 50,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Ecuador (218)",
+    "description": "ISO 3166-1 numeric code for Ecuador",
+    "notation": "218"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 51,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Egypt (818)",
+    "description": "ISO 3166-1 numeric code for Egypt",
+    "notation": "818"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 52,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "El Salvador (222)",
+    "description": "ISO 3166-1 numeric code for El Salvador",
+    "notation": "222"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 53,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Equatorial Guinea (226)",
+    "description": "ISO 3166-1 numeric code for Equatorial Guinea",
+    "notation": "226"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 54,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Eritrea (232)",
+    "description": "ISO 3166-1 numeric code for Eritrea",
+    "notation": "232"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 55,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Estonia (233)",
+    "description": "ISO 3166-1 numeric code for Estonia",
+    "notation": "233"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 56,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Eswatini (748)",
+    "description": "ISO 3166-1 numeric code for Eswatini",
+    "notation": "748"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 57,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Ethiopia (231)",
+    "description": "ISO 3166-1 numeric code for Ethiopia",
+    "notation": "231"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 58,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Fiji (242)",
+    "description": "ISO 3166-1 numeric code for Fiji",
+    "notation": "242"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 59,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Finland (246)",
+    "description": "ISO 3166-1 numeric code for Finland",
+    "notation": "246"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 60,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "France (250)",
+    "description": "ISO 3166-1 numeric code for France",
+    "notation": "250"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 61,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Gabon (266)",
+    "description": "ISO 3166-1 numeric code for Gabon",
+    "notation": "266"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 62,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Gambia (270)",
+    "description": "ISO 3166-1 numeric code for Gambia",
+    "notation": "270"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 63,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Georgia (268)",
+    "description": "ISO 3166-1 numeric code for Georgia",
+    "notation": "268"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 64,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Germany (276)",
+    "description": "ISO 3166-1 numeric code for Germany",
+    "notation": "276"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 65,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Ghana (288)",
+    "description": "ISO 3166-1 numeric code for Ghana",
+    "notation": "288"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 66,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Greece (300)",
+    "description": "ISO 3166-1 numeric code for Greece",
+    "notation": "300"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 67,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Grenada (308)",
+    "description": "ISO 3166-1 numeric code for Grenada",
+    "notation": "308"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 68,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Guatemala (320)",
+    "description": "ISO 3166-1 numeric code for Guatemala",
+    "notation": "320"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 69,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Guinea (324)",
+    "description": "ISO 3166-1 numeric code for Guinea",
+    "notation": "324"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 70,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Guinea-Bissau (624)",
+    "description": "ISO 3166-1 numeric code for Guinea-Bissau",
+    "notation": "624"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 71,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Guyana (328)",
+    "description": "ISO 3166-1 numeric code for Guyana",
+    "notation": "328"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 72,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Haiti (332)",
+    "description": "ISO 3166-1 numeric code for Haiti",
+    "notation": "332"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 73,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Honduras (340)",
+    "description": "ISO 3166-1 numeric code for Honduras",
+    "notation": "340"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 74,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Hungary (348)",
+    "description": "ISO 3166-1 numeric code for Hungary",
+    "notation": "348"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 75,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Iceland (352)",
+    "description": "ISO 3166-1 numeric code for Iceland",
+    "notation": "352"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 76,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "India (356)",
+    "description": "ISO 3166-1 numeric code for India",
+    "notation": "356"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 77,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Indonesia (360)",
+    "description": "ISO 3166-1 numeric code for Indonesia",
+    "notation": "360"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 78,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Iran (364)",
+    "description": "ISO 3166-1 numeric code for Iran",
+    "notation": "364"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 79,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Iraq (368)",
+    "description": "ISO 3166-1 numeric code for Iraq",
+    "notation": "368"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 80,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Ireland (372)",
+    "description": "ISO 3166-1 numeric code for Ireland",
+    "notation": "372"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 81,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Israel (376)",
+    "description": "ISO 3166-1 numeric code for Israel",
+    "notation": "376"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 82,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Italy (380)",
+    "description": "ISO 3166-1 numeric code for Italy",
+    "notation": "380"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 83,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Jamaica (388)",
+    "description": "ISO 3166-1 numeric code for Jamaica",
+    "notation": "388"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 84,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Japan (392)",
+    "description": "ISO 3166-1 numeric code for Japan",
+    "notation": "392"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 85,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Jordan (400)",
+    "description": "ISO 3166-1 numeric code for Jordan",
+    "notation": "400"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 86,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Kazakhstan (398)",
+    "description": "ISO 3166-1 numeric code for Kazakhstan",
+    "notation": "398"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 87,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Kenya (404)",
+    "description": "ISO 3166-1 numeric code for Kenya",
+    "notation": "404"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 88,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Kiribati (296)",
+    "description": "ISO 3166-1 numeric code for Kiribati",
+    "notation": "296"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 89,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Korea (North) (408)",
+    "description": "ISO 3166-1 numeric code for Korea (North)",
+    "notation": "408"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 90,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Korea (South) (410)",
+    "description": "ISO 3166-1 numeric code for Korea (South)",
+    "notation": "410"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 91,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Kuwait (414)",
+    "description": "ISO 3166-1 numeric code for Kuwait",
+    "notation": "414"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 92,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Kyrgyzstan (417)",
+    "description": "ISO 3166-1 numeric code for Kyrgyzstan",
+    "notation": "417"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 93,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Laos (418)",
+    "description": "ISO 3166-1 numeric code for Laos",
+    "notation": "418"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 94,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Latvia (428)",
+    "description": "ISO 3166-1 numeric code for Latvia",
+    "notation": "428"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 95,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Lebanon (422)",
+    "description": "ISO 3166-1 numeric code for Lebanon",
+    "notation": "422"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 96,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Lesotho (426)",
+    "description": "ISO 3166-1 numeric code for Lesotho",
+    "notation": "426"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 97,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Liberia (430)",
+    "description": "ISO 3166-1 numeric code for Liberia",
+    "notation": "430"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 98,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Libya (434)",
+    "description": "ISO 3166-1 numeric code for Libya",
+    "notation": "434"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 99,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Liechtenstein (438)",
+    "description": "ISO 3166-1 numeric code for Liechtenstein",
+    "notation": "438"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 100,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Lithuania (440)",
+    "description": "ISO 3166-1 numeric code for Lithuania",
+    "notation": "440"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 101,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Luxembourg (442)",
+    "description": "ISO 3166-1 numeric code for Luxembourg",
+    "notation": "442"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 102,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Madagascar (450)",
+    "description": "ISO 3166-1 numeric code for Madagascar",
+    "notation": "450"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 103,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Malawi (454)",
+    "description": "ISO 3166-1 numeric code for Malawi",
+    "notation": "454"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 104,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Malaysia (458)",
+    "description": "ISO 3166-1 numeric code for Malaysia",
+    "notation": "458"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 105,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Maldives (462)",
+    "description": "ISO 3166-1 numeric code for Maldives",
+    "notation": "462"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 106,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Mali (466)",
+    "description": "ISO 3166-1 numeric code for Mali",
+    "notation": "466"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 107,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Malta (470)",
+    "description": "ISO 3166-1 numeric code for Malta",
+    "notation": "470"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 108,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Marshall Islands (584)",
+    "description": "ISO 3166-1 numeric code for Marshall Islands",
+    "notation": "584"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 109,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Mauritania (478)",
+    "description": "ISO 3166-1 numeric code for Mauritania",
+    "notation": "478"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 110,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Mauritius (480)",
+    "description": "ISO 3166-1 numeric code for Mauritius",
+    "notation": "480"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 111,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Mexico (484)",
+    "description": "ISO 3166-1 numeric code for Mexico",
+    "notation": "484"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 112,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Micronesia (583)",
+    "description": "ISO 3166-1 numeric code for Micronesia",
+    "notation": "583"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 113,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Moldova (498)",
+    "description": "ISO 3166-1 numeric code for Moldova",
+    "notation": "498"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 114,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Monaco (492)",
+    "description": "ISO 3166-1 numeric code for Monaco",
+    "notation": "492"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 115,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Mongolia (496)",
+    "description": "ISO 3166-1 numeric code for Mongolia",
+    "notation": "496"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 116,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Montenegro (499)",
+    "description": "ISO 3166-1 numeric code for Montenegro",
+    "notation": "499"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 117,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Morocco (504)",
+    "description": "ISO 3166-1 numeric code for Morocco",
+    "notation": "504"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 118,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Mozambique (508)",
+    "description": "ISO 3166-1 numeric code for Mozambique",
+    "notation": "508"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 119,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Myanmar (Burma) (104)",
+    "description": "ISO 3166-1 numeric code for Myanmar (Burma)",
+    "notation": "104"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 120,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Namibia (516)",
+    "description": "ISO 3166-1 numeric code for Namibia",
+    "notation": "516"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 121,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Nauru (520)",
+    "description": "ISO 3166-1 numeric code for Nauru",
+    "notation": "520"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 122,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Nepal (524)",
+    "description": "ISO 3166-1 numeric code for Nepal",
+    "notation": "524"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 123,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Netherlands (528)",
+    "description": "ISO 3166-1 numeric code for Netherlands",
+    "notation": "528"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 124,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "New Zealand (554)",
+    "description": "ISO 3166-1 numeric code for New Zealand",
+    "notation": "554"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 125,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Nicaragua (558)",
+    "description": "ISO 3166-1 numeric code for Nicaragua",
+    "notation": "558"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 126,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Niger (562)",
+    "description": "ISO 3166-1 numeric code for Niger",
+    "notation": "562"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 127,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Nigeria (566)",
+    "description": "ISO 3166-1 numeric code for Nigeria",
+    "notation": "566"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 128,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "North Macedonia (807)",
+    "description": "ISO 3166-1 numeric code for North Macedonia",
+    "notation": "807"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 129,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Norway (578)",
+    "description": "ISO 3166-1 numeric code for Norway",
+    "notation": "578"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 130,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Oman (512)",
+    "description": "ISO 3166-1 numeric code for Oman",
+    "notation": "512"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 131,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Pakistan (586)",
+    "description": "ISO 3166-1 numeric code for Pakistan",
+    "notation": "586"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 132,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Palau (585)",
+    "description": "ISO 3166-1 numeric code for Palau",
+    "notation": "585"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 133,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Panama (591)",
+    "description": "ISO 3166-1 numeric code for Panama",
+    "notation": "591"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 134,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Papua New Guinea (598)",
+    "description": "ISO 3166-1 numeric code for Papua New Guinea",
+    "notation": "598"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 135,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Paraguay (600)",
+    "description": "ISO 3166-1 numeric code for Paraguay",
+    "notation": "600"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 136,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Peru (604)",
+    "description": "ISO 3166-1 numeric code for Peru",
+    "notation": "604"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 137,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Philippines (608)",
+    "description": "ISO 3166-1 numeric code for Philippines",
+    "notation": "608"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 138,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Poland (616)",
+    "description": "ISO 3166-1 numeric code for Poland",
+    "notation": "616"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 139,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Portugal (620)",
+    "description": "ISO 3166-1 numeric code for Portugal",
+    "notation": "620"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 140,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Qatar (634)",
+    "description": "ISO 3166-1 numeric code for Qatar",
+    "notation": "634"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 141,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Romania (642)",
+    "description": "ISO 3166-1 numeric code for Romania",
+    "notation": "642"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 142,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Russia (643)",
+    "description": "ISO 3166-1 numeric code for Russia",
+    "notation": "643"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 143,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Rwanda (646)",
+    "description": "ISO 3166-1 numeric code for Rwanda",
+    "notation": "646"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 144,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Saint Kitts and Nevis (659)",
+    "description": "ISO 3166-1 numeric code for Saint Kitts and Nevis",
+    "notation": "659"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 145,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Saint Lucia (662)",
+    "description": "ISO 3166-1 numeric code for Saint Lucia",
+    "notation": "662"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 146,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Saint Vincent and the Grenadines (670)",
+    "description": "ISO 3166-1 numeric code for Saint Vincent and the Grenadines",
+    "notation": "670"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 147,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Samoa (882)",
+    "description": "ISO 3166-1 numeric code for Samoa",
+    "notation": "882"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 148,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "San Marino (674)",
+    "description": "ISO 3166-1 numeric code for San Marino",
+    "notation": "674"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 149,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Sao Tome and Principe (678)",
+    "description": "ISO 3166-1 numeric code for Sao Tome and Principe",
+    "notation": "678"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 150,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Saudi Arabia (682)",
+    "description": "ISO 3166-1 numeric code for Saudi Arabia",
+    "notation": "682"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 151,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Senegal (686)",
+    "description": "ISO 3166-1 numeric code for Senegal",
+    "notation": "686"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 152,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Serbia (688)",
+    "description": "ISO 3166-1 numeric code for Serbia",
+    "notation": "688"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 153,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Seychelles (690)",
+    "description": "ISO 3166-1 numeric code for Seychelles",
+    "notation": "690"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 154,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Sierra Leone (694)",
+    "description": "ISO 3166-1 numeric code for Sierra Leone",
+    "notation": "694"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 155,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Singapore (702)",
+    "description": "ISO 3166-1 numeric code for Singapore",
+    "notation": "702"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 156,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Slovakia (703)",
+    "description": "ISO 3166-1 numeric code for Slovakia",
+    "notation": "703"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 157,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Slovenia (705)",
+    "description": "ISO 3166-1 numeric code for Slovenia",
+    "notation": "705"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 158,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Solomon Islands (90)",
+    "description": "ISO 3166-1 numeric code for Solomon Islands",
+    "notation": "90"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 159,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Somalia (706)",
+    "description": "ISO 3166-1 numeric code for Somalia",
+    "notation": "706"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 160,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "South Africa (710)",
+    "description": "ISO 3166-1 numeric code for South Africa",
+    "notation": "710"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 161,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "South Sudan (728)",
+    "description": "ISO 3166-1 numeric code for South Sudan",
+    "notation": "728"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 162,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Spain (724)",
+    "description": "ISO 3166-1 numeric code for Spain",
+    "notation": "724"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 163,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Sri Lanka (144)",
+    "description": "ISO 3166-1 numeric code for Sri Lanka",
+    "notation": "144"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 164,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Sudan (729)",
+    "description": "ISO 3166-1 numeric code for Sudan",
+    "notation": "729"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 165,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Suriname (740)",
+    "description": "ISO 3166-1 numeric code for Suriname",
+    "notation": "740"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 166,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Sweden (752)",
+    "description": "ISO 3166-1 numeric code for Sweden",
+    "notation": "752"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 167,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Switzerland (756)",
+    "description": "ISO 3166-1 numeric code for Switzerland",
+    "notation": "756"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 168,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Syria (760)",
+    "description": "ISO 3166-1 numeric code for Syria",
+    "notation": "760"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 169,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Taiwan (158)",
+    "description": "ISO 3166-1 numeric code for Taiwan",
+    "notation": "158"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 170,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Tajikistan (762)",
+    "description": "ISO 3166-1 numeric code for Tajikistan",
+    "notation": "762"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 171,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Tanzania (834)",
+    "description": "ISO 3166-1 numeric code for Tanzania",
+    "notation": "834"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 172,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Thailand (764)",
+    "description": "ISO 3166-1 numeric code for Thailand",
+    "notation": "764"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 173,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Timor-Leste (626)",
+    "description": "ISO 3166-1 numeric code for Timor-Leste",
+    "notation": "626"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 174,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Togo (768)",
+    "description": "ISO 3166-1 numeric code for Togo",
+    "notation": "768"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 175,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Tonga (776)",
+    "description": "ISO 3166-1 numeric code for Tonga",
+    "notation": "776"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 176,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Trinidad and Tobago (780)",
+    "description": "ISO 3166-1 numeric code for Trinidad and Tobago",
+    "notation": "780"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 177,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Tunisia (788)",
+    "description": "ISO 3166-1 numeric code for Tunisia",
+    "notation": "788"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 178,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Turkey (792)",
+    "description": "ISO 3166-1 numeric code for Turkey",
+    "notation": "792"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 179,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Turkmenistan (795)",
+    "description": "ISO 3166-1 numeric code for Turkmenistan",
+    "notation": "795"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 180,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Turks and Caicos (796)",
+    "description": "ISO 3166-1 numeric code for Turks and Caicos",
+    "notation": "796"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 181,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Tuvalu (798)",
+    "description": "ISO 3166-1 numeric code for Tuvalu",
+    "notation": "798"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 182,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Uganda (800)",
+    "description": "ISO 3166-1 numeric code for Uganda",
+    "notation": "800"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 183,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Ukraine (804)",
+    "description": "ISO 3166-1 numeric code for Ukraine",
+    "notation": "804"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 184,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "United Arab Emirates (784)",
+    "description": "ISO 3166-1 numeric code for United Arab Emirates",
+    "notation": "784"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 185,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "United Kingdom (826)",
+    "description": "ISO 3166-1 numeric code for United Kingdom",
+    "notation": "826"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 186,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "United States (840)",
+    "description": "ISO 3166-1 numeric code for United States",
+    "notation": "840"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 187,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Uruguay (858)",
+    "description": "ISO 3166-1 numeric code for Uruguay",
+    "notation": "858"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 188,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Uzbekistan (860)",
+    "description": "ISO 3166-1 numeric code for Uzbekistan",
+    "notation": "860"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 189,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Vanuatu (548)",
+    "description": "ISO 3166-1 numeric code for Vanuatu",
+    "notation": "548"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 190,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Vatican City (Holy See) (336)",
+    "description": "ISO 3166-1 numeric code for Vatican City (Holy See)",
+    "notation": "336"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 191,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Venezuela (862)",
+    "description": "ISO 3166-1 numeric code for Venezuela",
+    "notation": "862"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 192,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Vietnam (704)",
+    "description": "ISO 3166-1 numeric code for Vietnam",
+    "notation": "704"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 193,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Western Sahara (732)",
+    "description": "ISO 3166-1 numeric code for Western Sahara",
+    "notation": "732"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 194,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Yemen (887)",
+    "description": "ISO 3166-1 numeric code for Yemen",
+    "notation": "887"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 195,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Zambia (894)",
+    "description": "ISO 3166-1 numeric code for Zambia",
+    "notation": "894"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 196,
+  "fields": {
+    "created_at": "2024-09-03T18:28:39.370Z",
+    "updated_at": "2024-09-04T13:28:39.370Z",
+    "name": "Zimbabwe (716)",
+    "description": "ISO 3166-1 numeric code for Zimbabwe",
+    "notation": "716"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 197,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Legacy Code (20000)",
+    "description": "Legacy Station Code (20000)",
+    "notation": "20000"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 198,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Montserrat (500)",
+    "description": "ISO 3166-1 numeric code for Montserrat",
+    "notation": "500"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 199,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "British Virgin Islands (92)",
+    "description": "ISO 3166-1 numeric code for British Virgin Islands",
+    "notation": "92"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 200,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Cayman Islands (136)",
+    "description": "ISO 3166-1 numeric code for Cayman Islands",
+    "notation": "136"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 201,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Curaçao (531)",
+    "description": "ISO 3166-1 numeric code for Curaçao",
+    "notation": "531"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 202,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Aruba (533)",
+    "description": "ISO 3166-1 numeric code for Aruba",
+    "notation": "533"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 203,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Sint Maarten [Dutch part] (534)",
+    "description": "ISO 3166-1 numeric code for Sint Maarten [Dutch part]",
+    "notation": "534"
+  }
+},
+{
+  "model": "wx.countryisocode",
+  "pk": 204,
+  "fields": {
+    "created_at": "2025-04-07T18:28:39.370Z",
+    "updated_at": "2025-04-07T18:38:39.370Z",
+    "name": "Saint Martin [French part] (663)",
+    "description": "ISO 3166-1 numeric code for Saint Martin [French part]",
+    "notation": "663"
+  }
+}
+]

@@ -20,6 +20,12 @@ class StationForm(forms.ModelForm):
         queryset=UTCOffsetMinutes.objects.all(),
         to_field_name="minutes",  # Store minutes in the database
     )
+    
+    reference_station = forms.ModelChoiceField(
+        queryset=Station.objects.filter(is_reference=True),
+        required=False,
+        empty_label="Select a reference station",
+    )
 
     # configured dropdown for watershed option
     watershed = forms.ChoiceField(required=False)
@@ -47,7 +53,7 @@ class StationForm(forms.ModelForm):
             # 'is_automatic' : 'Conventional or Automatic',
             'network' : 'Network (Local)',
             'profile' : 'Type of Station (Local Profile)',
-            'region' : 'Local Administrative Region',
+            'region' : 'Administrative Region',
             'wmo_station_plataform' : 'Station/Platform model (WMO)',
             'data_type': 'Data Communication Method',
             'observer' : 'Local Observer Name',

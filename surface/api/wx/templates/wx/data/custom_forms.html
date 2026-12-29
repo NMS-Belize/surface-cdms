@@ -1,0 +1,570 @@
+{% extends "base.html" %}
+{% load wx_filters static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/capture_grid.css' %}">
+<link rel="stylesheet" href="{% static 'css/observation_panel.css' %}">
+<style>
+  .cf-page, .cf-page .cf-app {width:100%;min-width:0;background:#fff!important}
+  .cf-page [v-cloak] {display:none!important}
+  .cf-page .v-application--wrap {min-height:0;min-width:0}
+  .cf-shell {min-width:0;padding:10px 18px 42px;color:#303030}
+  .cf-heading,.cf-tools,.cf-meta,.cf-actions,.cf-legend {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  .cf-heading,.cf-tools {justify-content:space-between}
+  .cf-heading {margin-bottom:20px}
+  .cf-eyebrow {font-size:12px;font-weight:600;color:#1976d2;margin-bottom:7px}
+  .cf-heading .srf-display-1 {display:block;margin:0 0 10px}
+  .cf-shell .cf-heading p,.cf-shell .cf-empty p {margin:0;color:#666;font-size:13px}
+  .cf-empty,.cf-tools {border:1px solid #e5e7eb;border-radius:5px}
+
+  .cf-query { padding: 17px 18px 8px; border: 1px solid #e5e7eb; border-radius: 5px; background: #fff; }
+  
+  .cf-query-heading { margin-bottom: 17px; }
+  .cf-query-heading h2 { margin: 0 0 3px; font-size: 16px; font-weight: 500; color: #333; }
+  .cf-query-heading p { margin: 0; font-size: 12px; color: #757575; }
+
+  .sc-caption { display: flex; align-items: flex-start; gap: 7px; margin: 10px 0 17px; color: #757575; font-size: 12px; line-height: 1.5; }
+  .sc-caption .v-icon, .sc-draft-note .v-icon, .sc-dialog-info .v-icon { flex-shrink: 0; }
+
+  .cf-shell h2 {font-size:16px;font-weight:500;color:#303030}
+  .cf-fields {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 210px auto;gap:16px;align-items:center;margin-top:16px}
+  .cf-fields>* {min-width:0}
+  .cf-meta {font-size:13px;margin-top:14px;color: #757575;gap:8px 18px}
+  .cf-meta span,.cf-legend span,.cf-count {display:inline-flex;align-items:center;gap:6px}
+  .cf-description {margin-top:10px;font-size:13px;overflow-wrap:anywhere; color: #757575;}
+  .cf-empty {text-align:center;padding:40px 14px}
+  .cf-empty h2 {margin:8px 0 4px}
+  .cf-tools {padding:11px 12px;background:#f9fafb;margin-bottom:12px}
+  .cf-actions {gap:9px}
+  .cf-count {font-size:13px;color:#555;gap:10px;flex-wrap:wrap}
+  .cf-legend {font-size:12px;color:#505050;gap:8px 18px;margin-bottom:12px}
+  .cf-legend i.cf-swatch {width:11px;height:11px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002}
+  .cf-page .cf-grid {
+    width:100%;height:62vh;min-height:285px;
+    --ag-header-background-color:#edf2f5;
+    --ag-header-foreground-color:#263238;
+    --ag-odd-row-background-color:#fafbfc;
+    --ag-row-hover-color:#edf6fb;
+    --ag-border-color:#d6dde1;
+    --ag-font-size:13px;
+    --ag-font-family:inherit;
+    --ag-range-selection-border-color:#1976d2;
+  }
+  .cf-grid .ag-root-wrapper {border-radius:5px}
+  .cf-grid .ag-header-cell {font-weight:600}
+  .cf-grid .ag-header-cell-label {justify-content:center}
+  .cf-grid .ag-header-cell-text {text-align:center}
+  .cf-grid .cf-row-lock {color:#546e7a;margin-right:7px}
+  .cf-grid .cf-row-lock.validated {color:#6a1b9a}
+  .cf-grid .ag-cell {border-right:1px solid #e4e8eb;font-variant-numeric:tabular-nums}
+  .cf-grid .cf-slot {background-color:#f1f5f6;color:#35464d;font-weight:600}
+  .cf-shell .cf-protected {background-color:#f0e5fa!important;color:#49186a!important}
+  .cf-shell .cf-blocked {background-color:#e6e6e6!important;color:#555}
+  .cf-shell .cf-dirty {background-color:#fff4cc!important}
+  .cf-shell .cf-invalid {background-color:#fde8e8!important;color:#951b23!important;box-shadow:inset 0 -2px #c62828}
+  .cf-action-btn.v-btn { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px; }
+  @media(max-width:1050px){.cf-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:650px){
+    .cf-shell{padding:10px 10px 32px}
+    .cf-fields{grid-template-columns:minmax(0,1fr)}
+    .cf-heading,.cf-tools{align-items:flex-start}
+    .cf-query{padding:0px 14px 14px}
+  }
+</style>
+<div class="srf-container cf-page">
+  <div id="app" v-cloak>
+    <v-app class="cf-app">
+      <main class="cf-shell">
+        {% csrf_token %}
+        <header class="cf-heading">
+          <div>
+            <div class="cf-eyebrow">Data Capture</div>
+            <span class="srf-display-1 text-uppercase">Custom Forms</span>
+            <p>Enter and review observations using a station’s local date and time.</p>
+          </div>
+          {% if request|has_any_feature_permission:"system-management:write" %}
+                    <v-btn outlined color="primary" class="cf-action-btn"
+                           :disabled="frozen" @click="configureCapture">
+                        <v-icon left small>mdi-cog-outline</v-icon>
+                        [[ form ? 'Configure form' : 'Manage forms' ]]
+                    </v-btn>
+                    {% endif %}
+        </header>
+
+        <section v-if="form">
+          <section class="cf-query" aria-label="Custom capture options">
+            <div class="cf-query-heading">
+                <h2>Load Observations</h2>
+                <p>Daily forms use non-synoptic stations. Intraday forms use synoptic stations.</p>
+            </div>
+
+            <div class="cf-fields">
+              <v-autocomplete 
+                label="Form" 
+                prepend-inner-icon="mdi-clipboard-text-outline" 
+                :items="forms" 
+                item-text="name" 
+                item-value="slug"
+                v-model="slug" 
+                @change="resetStation" 
+                :disabled="frozen" 
+                dense 
+                outlined 
+                persistent-hint
+                hint="*Required"
+              ></v-autocomplete>
+
+              <v-autocomplete 
+                label="Station" 
+                prepend-inner-icon="mdi-map-marker-outline" 
+                v-model="station" :items="stations[form.kind]"
+                :item-text="s => s.name + ' · ' + s.code" 
+                item-value="id"
+                @change="chooseDate" 
+                :disabled="frozen" 
+                dense 
+                outlined
+                persistent-hint
+                hint="*Required"
+                ></v-autocomplete>
+
+              <v-menu
+                v-model="periodMenu"
+                :close-on-content-click="false"
+                :disabled="frozen || !station"
+                offset-y
+                min-width="auto"
+                max-width="290"
+              >
+                <template v-slot:activator="{on,attrs}">
+                  <v-text-field
+                    :value="period"
+                    :label="daily ? 'Month' : 'Date'"
+                    :disabled="frozen || !station"
+                    prepend-inner-icon="mdi-calendar-month-outline"
+                    v-bind="attrs"
+                    v-on="on"
+                    readonly 
+                    dense 
+                    outlined 
+                    persistent-hint
+                    hint="*Required"
+                  ></v-text-field>
+                </template>
+                <v-date-picker
+                  :key="form.kind"
+                  :value="period || null"
+                  :type="daily ? 'month' : 'date'"
+                  :max="latestPeriod"
+                  no-title
+                  @input="selectPeriod"
+                ></v-date-picker>
+              </v-menu>
+              <v-btn color="primary" depressed height="40" :disabled="!station || !period || frozen" @click="load">
+                <v-icon left small>mdi-table-large</v-icon>
+                Load form
+              </v-btn>
+            </div>
+
+            <p v-if="form.description" class="cf-description">[[ form.description ]]</p>
+
+            <div class="cf-meta">
+              <span><v-icon small color="warning">mdi-clock-outline</v-icon>[[ schedule ]]</span>
+              <span><v-icon small color="warning">mdi-map-marker-outline</v-icon>Active manual [[ daily ? 'non-synoptic' : 'synoptic' ]] stations only</span>
+            </div>
+          </section>
+
+          <div class="sc-caption">
+              <v-icon color="primary" size="16">mdi-information-outline</v-icon>
+              <span>The reporting date uses the station’s local time.<template v-if="!daily"> Switching to UTC changes only the displayed times. The schedule stays in local time.</template></span>
+          </div>
+        </section>
+
+        <v-alert v-else type="info" text>No active custom forms are available.</v-alert>
+        
+
+        <v-progress-linear v-if="busy" indeterminate></v-progress-linear>
+
+        <v-alert dense dismissible v-if="error" type="error" text>[[ error ]]</v-alert>
+
+        <v-btn v-if="job && !busy" outlined @click="resume">Check submission</v-btn>
+        <div v-if="form && !loaded && !busy && !error && !job" class="cf-empty">
+          <v-icon size="36" color="blue-grey lighten-2">mdi-table-large</v-icon>
+          <h2>[[ form.name ]]</h2>
+          <p>Choose a station and [[ daily ? 'month' : 'date' ]], then select Load form.</p>
+        </div>
+        <section v-show="loaded" aria-label="Observations">
+          <div class="cf-tools">
+            <div class="cf-actions">
+              <v-btn v-if="canWrite" color="success" depressed :disabled="!dirty || busy || !!job || !!rangeError" @click="submit(false)">
+                <v-icon left small>mdi-content-save-outline</v-icon>Save changes
+              </v-btn>
+              <v-btn v-if="canWrite" color="blue-grey darken-2" outlined :disabled="!dirty || busy || !!job" @click="ask='discard'">
+                <v-icon left small>mdi-undo</v-icon>Discard
+              </v-btn>
+
+              <v-btn v-if="canDelete" color="error" depressed :disabled="!selected || frozen" @click="ask='delete'">
+                <v-icon left small>mdi-delete-outline</v-icon>Delete selected
+                <span v-if="selected" class="ml-1">([[ selected ]])</span>
+              </v-btn>
+
+              <v-btn-toggle
+                v-if="!daily && stationOffset !== null"
+                :value="useUTC"
+                mandatory
+                dense
+                color="primary"
+                aria-label="Display times in"
+                @change="setClock"
+              >
+                <v-btn :value="false" class="cf-action-btn">Local</v-btn>
+                <v-btn :value="true" class="cf-action-btn">UTC</v-btn>
+              </v-btn-toggle>
+
+            </div>
+            <div class="cf-count" aria-live="polite">
+              <span>[[ rowCount ]] [[ rowCount === 1 ? 'row' : 'rows' ]] · [[ columnCount ]] [[ columnCount === 1 ? 'variable' : 'variables' ]]</span>
+              <v-chip v-if="dirty" small label color="amber lighten-4" text-color="brown darken-3">
+                [[ dirty ]] unsaved [[ dirty === 1 ? 'change' : 'changes' ]]
+              </v-chip>
+            </div>
+          </div>
+          <div class="cf-legend">
+            <span v-if="canDelete">[[ selectionNote ]]</span>
+            <span v-if="useUTC">−1d and +1d indicate the previous and next UTC dates.</span>
+            <span><v-icon small color="purple darken-3">mdi-lock</v-icon>Validated and locked</span>
+            <span><i class="cf-swatch cf-blocked"></i>Different observation time or frequency</span>
+            <span><i class="cf-swatch cf-dirty"></i>Unsaved</span>
+            <span><v-icon small>mdi-comment-text-outline</v-icon>Has remarks</span>
+          </div>
+          <v-alert v-if="rangeError" text type="error" dense role="alert">[[ rangeError ]]</v-alert>
+          {% include "wx/data/observation_panel.html" %}
+            <input v-capture-scroll class="capture-scroll" type="range" min="0" step="1"
+                   aria-label="Scroll observation columns horizontally">
+          <div class="ag-theme-balham cf-grid" ref="grid"></div>
+        </section>
+        <v-dialog :value="!!ask" @input="ask=''" max-width="470">
+          <v-card>
+            <v-card-title>[[ ask==='delete' ? 'Delete selected readings?' : 'Discard unsaved edits?' ]]</v-card-title>
+            <v-card-text>[[ ask==='delete' ? 'This removes the displayed observations in selected rows from SURFACE, including other forms that show them.' : 'Your edits will be replaced with the last loaded values.' ]]</v-card-text>
+            <v-card-actions>
+              <v-spacer></v-spacer>
+              <v-btn depressed color="success" @click="ask=''">Cancel</v-btn>
+              <v-btn depressed color="error" @click="confirmAction">[[ ask==='delete' ? 'Delete' : 'Discard' ]]</v-btn>
+            </v-card-actions>
+          </v-card>
+        </v-dialog>
+        <v-snackbar v-model="showCodeError" bottom color="error">[[ codeError ]]</v-snackbar>
+        <v-snackbar v-model="success" bottom color="success">[[ message ]]</v-snackbar>
+      </main>
+    </v-app>
+  </div>
+</div>
+{% endblock %}
+{% block localjavascript %}
+{% include "wx/data/capture_scroll.html" %}
+{{ custom_options|json_script:"custom-options" }}
+<script src="{% static 'js/capture_grid.js' %}"></script>
+<script src="{% static 'js/observation_panel.js' %}"></script>
+<script>
+(function () {
+  const options = JSON.parse(document.getElementById('custom-options').textContent);
+  const requested = new URLSearchParams(location.search).get('form');
+  const initial = options.forms.find(f => f.slug === requested) || options.forms[0];
+  const canWrite = {% if request|has_any_feature_permission:"custom-forms:write" %}true{% else %}false{% endif %};
+  const canDelete = {% if request|has_any_feature_permission:"custom-forms:delete" %}true{% else %}false{% endif %};
+  const urls = {
+    load:"{% url 'load-custom-form' %}", save:"{% url 'save-custom-form' %}",
+    delete:"{% url 'delete-custom-form' %}", task:"{% url 'task_status' 'TASKID' %}"
+  };
+  let grid, snapshot, columnSignature;
+
+  // A validated reading can lock a time slot even outside the visible layout.
+  // Keep the server lock authoritative even if none of its cells are displayed.
+  function rowLock(row) {
+    const cells = Object.values(row.cells);
+    if (cells.some(c=>c.validated)) return 'Validated reading in this row';
+    if (cells.some(c=>c.blocked)) return 'Unavailable reading with a conflicting time or frequency';
+    if (row.locked) return 'Row protected by the server, possibly by a validated reading outside this form';
+    return '';
+  }
+
+  function slotRenderer(p) {
+    const span=document.createElement('span');
+    if(canDelete && p.data.locked){
+      const icon=document.createElement('i');
+      icon.className='mdi mdi-lock cf-row-lock'+(p.data.reason.startsWith('Validated')?' validated':'');
+      icon.setAttribute('role','img');
+      icon.setAttribute('aria-label',p.data.reason);
+      span.appendChild(icon);
+    }
+    span.appendChild(document.createTextNode(p.valueFormatted ?? p.value));
+    return span;
+  }
+  const changes = new Map();
+  const invalid = new Map();
+  function checkRange(column, text) {
+    if (column.kind !== 'numeric' || !text) return '';
+    const n = Number(text);
+    if (!Number.isFinite(n) || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) {
+      return 'Enter a valid number.';
+    }
+    if (!Number.isFinite(column.max)) return 'Global maximum is not defined.';
+    if (!Number.isFinite(column.min)) return 'Global minimum is not defined.';
+    return n < column.min || n > column.max ? 'Value must be between ' + column.min + ' and ' + column.max + '.' : '';
+  }
+  const key = (i,id) => i + ':' + id;
+  const original = (i,id) => snapshot.rows[i].cells[id] || {};
+  const field = id => 'v' + id;
+  const captureId = def => /^v[0-9]+$/.test(def.field) ? Number(def.field.slice(1)) : null;
+  const clean = value => String(value == null ? '' : value).trim();
+  const signedObserver = "{{ request.user.username|escapejs }} - {{ request.user.get_full_name|escapejs }}".trim();
+  function sameReading(col,a,b) {
+    return clean(a)===clean(b) || (col.kind==='numeric' && !!clean(a) && !!clean(b) &&
+      Number.isFinite(Number(a)) && Number(a)===Number(b));
+  }
+  const customPanel = observationPanel({
+    write:canWrite,
+    visible:vm=>vm.loaded,
+    busy:vm=>vm.busy || !!vm.job,
+    ids:()=>snapshot.columns.map(c=>c.id),
+    id:captureId,
+    describe(vm,row,id){
+      const col=snapshot.columns.find(c=>c.id===id);
+      if(!col) return null;
+      const old=original(row.index,id), value=row[field(id)];
+      return {
+        label:vm.slotLabel(row.label,true),title:col.title,value,numeric:col.kind==='numeric',
+        observer:sameReading(col,value,old.value) ? old.observer : (clean(value) ? signedObserver : ''),
+        note:row.notes[id], locked:old.validated || old.blocked,
+        status:old.blocked?'Unavailable':'Validated'
+      };
+    },
+    change(vm,row,id,note){
+      vm.$set(row.notes,id,note);
+      vm.track(row,id,false);
+    },
+    refresh(vm,row){
+      grid.refreshCells({rowNodes:[grid.getDisplayedRowAtIndex(row.index)],force:true});
+    }
+  });
+  new Vue({
+    mixins:[customPanel],
+    el:'#app', vuetify:new Vuetify(), delimiters:['[[',']]'],
+    data:() => ({
+      ...options, slug:initial && initial.slug, station:null, period:'', error:'', message:'', codeError:'', showCodeError:false,
+      selectionNote:'', busy:false, loaded:false, success:false, job:'', selected:0, dirty:0,
+      useUTC:false, periodMenu:false, latestPeriod:'', rangeError:'', ask:'', rowCount:0, columnCount:0, canWrite, canDelete
+    }),
+    computed:{
+      form(){return this.forms.find(f => f.slug===this.slug);},
+      daily(){return this.form?.kind==='daily';},
+      frozen(){return this.busy || !!this.job || this.dirty>0;},
+      stationOffset(){
+        const station=this.stations[this.form?.kind]?.find(s=>s.id===this.station);
+        const offset=station?.utc_offset_minutes;
+        return offset == null || offset === '' || !Number.isFinite(Number(offset)) ? null : Number(offset);
+      },
+      schedule(){
+        if(this.daily) return 'Daily';
+        if(!this.form) return "";
+        const n=this.form.minutes;
+        return 'Every '+(n%60 ? n+' min' : n/60+' h')+' · '+
+          (this.form.schedule==='range' ? this.form.start+'–'+this.form.end : 'Full day');
+      }
+    },
+    mounted(){
+      grid=agGrid.createGrid(this.$refs.grid,{
+        rowHeight:34, headerHeight:44,
+        ...SurfaceCaptureGrid.navigation,
+        context:{snackbar:message=>{this.codeError=message;this.showCodeError=true;}},
+        columnDefs:[], rowData:[], rowSelection:'multiple', suppressRowClickSelection:true,
+        stopEditingWhenCellsLoseFocus:true, undoRedoCellEditing:true,
+        defaultColDef:{sortable:false,resizable:true,suppressMovable:true},
+        isRowSelectable:node=>canDelete && !!(node.data && !node.data.locked && node.data.present),
+        onSelectionChanged:()=>{this.selected=grid.getSelectedRows().length;},
+        onCellValueChanged:e=>this.track(e.data,captureId(e.colDef)),
+        enableBrowserTooltips:true,
+        onCellFocused:this.pickReading
+      });
+      window.addEventListener('beforeunload',e=>{
+        if(this.dirty || this.job){e.preventDefault();e.returnValue='';}
+      });
+    },
+    methods:{
+      // Format only. Keep local labels, snapshot indexes and submission tokens intact.
+      slotLabel(label,full=false){
+        if(this.daily) return full ? this.period+' · '+label : label;
+        if(!this.useUTC || this.stationOffset === null){
+          return full ? this.period+' · '+label+' local' : label;
+        }
+        const [h,m]=label.split(':').map(Number);
+        const minutes=h*60+m-this.stationOffset;
+        const instant=new Date(Date.parse(this.period+'T00:00:00Z')+minutes*60000).toISOString();
+        const time=instant.slice(11,16);
+        if(full) return instant.slice(0,10)+' · '+time+' UTC';
+        return time+(minutes<0 ? ' −1d' : minutes>=1440 ? ' +1d' : '');
+      },
+      setClock(utc){
+        if(this.daily || this.stationOffset===null || typeof utc!=='boolean' || utc===this.useUTC) return;
+        this.useUTC=utc;
+        grid.refreshHeader();
+        grid.refreshCells({columns:['label'],force:true});
+      },
+      configureCapture(){
+        if(this.frozen) return;
+        const target = new URL("{% url 'system-management' %}", window.location.origin);
+        target.searchParams.set('tab','2');
+        if(this.form) target.searchParams.set('form',this.form.slug);
+        window.location.assign(target.href);
+      },
+      selectPeriod(value){
+        this.periodMenu=false;
+        if(value!==this.period){this.period=value;this.invalidate();}
+      },
+      invalidate(){this.useUTC=false;this.loaded=false;this.resetReading();this.error='';this.selected=0;grid.deselectAll();},
+      resetStation(){this.periodMenu=false;this.latestPeriod='';this.station=null;this.period='';this.invalidate();},
+      chooseDate(){
+        this.invalidate();
+        const s=this.stations[this.form.kind].find(s=>s.id===this.station);
+        if(s) this.latestPeriod=this.period=new Date(Date.now()+s.utc_offset_minutes*60000).toISOString().slice(0,this.daily?7:10);
+      },
+      async load(){
+        this.busy=true;
+        this.invalidate();
+        try{
+          const response=await axios.get(urls.load,{params:{slug:this.slug,station:this.station,period:this.period}});
+          snapshot=response.data;
+          Object.assign(this.form,snapshot.form);
+          this.draw();
+        }catch(e){this.error=e.response?.data?.message || 'Could not load the form.';}
+        finally{this.busy=false;}
+      },
+      draw(){
+        invalid.clear();this.rangeError='';changes.clear();this.dirty=0;this.resetReading();this.selected=0;
+        grid.deselectAll();
+        const cols=snapshot.columns.map(c=>{
+          const get=p=>original(p.data.index,c.id);
+          return {
+            field:field(c.id),headerName:c.title,headerTooltip:c.name+' · '+c.symbol,
+            minWidth:136,flex:1,wrapHeaderText:true,autoHeaderHeight:true,cellDataType:false,
+            editable:p=>canWrite && !this.busy && !this.job && !get(p).validated && !get(p).blocked,
+            cellEditor:c.codes.length?SurfaceCaptureGrid.CodeEditor:'agTextCellEditor',
+            cellEditorParams:c.codes.length?{values:c.codes,allowMissing:false}:{maxLength:60},
+            cellClassRules:{
+              'reading-comment':p=>!!p.data.notes[c.id],
+              'cf-protected':p=>!!get(p).validated,'cf-blocked':p=>!!get(p).blocked,
+              'cf-dirty':p=>changes.has(key(p.data.index,c.id)),
+              'cf-invalid':p=>invalid.has(key(p.data.index,c.id))
+            },
+            tooltipValueGetter:p=>this.readingTooltip(p.data,c.id,invalid.get(key(p.data.index,c.id)) ||
+              (get(p).blocked?'Different observation time or frequency':get(p).validated?'Validated':''))
+          };
+        });
+        const rows=snapshot.rows.map((r,index)=>{
+          const reason=rowLock(r);
+          const row={index,label:r.label,reason,locked:!!reason,present:Object.keys(r.cells).length>0,notes:{}};
+          for(const [id,c] of Object.entries(r.cells)){row[field(id)]=c.value;row.notes[id]=c.note;}
+          return row;
+        });
+        this.rowCount=rows.length;
+        this.columnCount=cols.length;
+        const selectable=rows.filter(r=>r.present && !r.locked).length;
+        const locked=rows.filter(r=>r.locked).length;
+        this.selectionNote=selectable+' selectable · '+locked+' protected · '+
+          (rows.length-selectable-locked)+' empty'+(locked?' · Hover over a locked day or time for details.':'');
+        // A new snapshot always replaces the rows and versions. Reuse the
+        // existing column definitions only when all column metadata matches.
+        const signature=JSON.stringify([this.daily,snapshot.columns]);
+        if(columnSignature!==signature){
+          grid.setGridOption('rowData',[]);
+          grid.setGridOption('columnDefs',[{field:'label',suppressNavigable:true,headerValueGetter:()=>this.daily?'Day':this.useUTC?'UTC':'Local',
+            valueFormatter:p=>this.slotLabel(p.value),
+            cellRenderer:slotRenderer,
+            tooltipValueGetter:p=>this.slotLabel(p.value,true)+(canDelete && p.data.reason?' · '+p.data.reason:''),
+            width:this.daily?116:158,pinned:'left',lockPinned:true,cellClass:'cf-slot',
+            checkboxSelection:canDelete},...cols]);
+          columnSignature=signature;
+        }
+        grid.refreshHeader();
+        grid.setGridOption('rowData',rows);
+        this.loaded=true;
+      },
+      track(row,id,refresh=true){
+        this.readingVersion++;
+        const index=row.index, old=original(index,id), k=key(index,id);
+        const value=clean(row[field(id)]), note=row.notes[id] || '';
+        const column=snapshot.columns.find(c=>c.id===id);
+        const same=sameReading(column,value,old.value);
+        if(same && note===(old.note || '')) changes.delete(k);
+        else changes.set(k,{index,id,value:value || null,note,version:old.version});
+
+        const problem=!same && changes.has(k) ? checkRange(column,value) : '';
+        if(problem) invalid.set(k,row.label+(this.daily?'':' local')+' · '+column.title+' · '+problem);
+        else invalid.delete(k);
+        this.rangeError=invalid.size ? invalid.values().next().value : '';
+        this.dirty=changes.size;
+        if(refresh) grid.refreshCells({rowNodes:[grid.getDisplayedRowAtIndex(index)],force:true});
+      },
+      confirmAction(){
+        const deleting=this.ask==='delete';this.ask='';
+        if(deleting) this.submit(true); else {this.error='';this.draw();}
+      },
+      async submit(deleting){
+        grid.stopEditing();
+        // AG Grid dispatches the final cell change asynchronously.
+        await this.$nextTick();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(this.job || this.busy || this.rangeError || (deleting && (!canDelete || this.dirty))) return;
+        let batch=[...changes.values()];
+        if(deleting){
+          batch=[];
+          for(const row of grid.getSelectedRows()){
+            for(const [id,c] of Object.entries(snapshot.rows[row.index].cells)){
+              batch.push({index:row.index,id:Number(id),version:c.version,value:null});
+            }
+          }
+        }
+        if(!batch.length) return;
+        if(batch.some(c=>c.value===null && !c.version)){
+          this.error='Enter a reading before adding remarks.';return;
+        }
+        this.busy=true;this.error='';
+        try{
+          const result=await axios.post(deleting?urls.delete:urls.save,{token:snapshot.token,changes:batch});
+          this.job=result.data.task;
+          await this.resume();
+        }catch(e){this.error=e.response?.data?.message || 'Submission failed. Verify the stored readings before retrying.';}
+        finally{this.busy=false;}
+      },
+      async resume(){
+        this.busy=true;this.error='';
+        try{
+          // Check quick jobs early, then return to the one-second cadence.
+          // Keep the original total wait budget and manual status recovery.
+          for(let n=0;n<92;n++){
+            const delay=[150,350,500][n] ?? 1000;
+            await new Promise(resolve=>setTimeout(resolve,delay));
+            const result=await axios.get(urls.task.replace('TASKID',this.job));
+            if(result.data.status==='failed'){
+              this.job='';
+              throw new Error('Submission failed');
+            }
+            if(result.data.status!=='completed') continue;
+            this.job='';
+            const data=result.data.data;
+            if(data.conflict){this.error=data.conflict;return;}
+            this.message=data.saved+' saved · '+data.cleared+' cleared';
+            this.success=true;changes.clear();this.dirty=0;
+            await this.load();return;
+          }
+          this.error='Still processing. Check the submission again shortly.';
+        }catch(e){
+          if(e.response?.data?.status==='failed') this.job='';
+          this.error=this.job?'Could not confirm completion. Check submission again.':'Save failed. Your edits are retained.';
+        }finally{this.busy=false;}
+      }
+    }
+  });
+})();
+</script>
+{% endblock %}

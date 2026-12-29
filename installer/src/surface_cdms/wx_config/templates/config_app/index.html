@@ -1,96 +1,50 @@
-<!DOCTYPE html>
-{% load static %}
-<html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta http-equiv="x-ua-compatible" content="ie=edge">
-
-        <link rel="icon" type="image/png" href="{% static 'surface_app/images/circle_logo_small.png' %}">
-        <link rel="stylesheet" href="{% static 'config_app/css/style.css' %}">
-        <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
-
-        <title>Surface Installer</title>
-    </head>
-
-    <body>
-        <!-- Add the accent background -->
-        <div class="accent_background"></div>
-
-        <section>
-            <!-- SURFACE Logo -->
-            <div class="logo"></div>
-
-            <!-- Installation type selection -->
-            <div class="option-container">
-                {% if allow_surface_install %}
-
-                    <form id="installTypeForm" method="post">
-                        {% csrf_token %}
-                        {% for radio in surface_form.install_type %}
-                        {% if not forloop.first %}
-                            {{ radio.tag }}
-                            <label class="option {{ radio.choice_label|lower }}-btn" for="{{ radio.id_for_label }}">
-                                <!-- {{ radio.choice_label }} Install -->
-                                Install
-                            </label>
-                        {% endif %}
-                        {% endfor %}
-                    </form>
-
-                {% else %}
-
-                    <!-- add either .local or .remote to match the selected install type -->
-                    <div class="install-progress-container" role="status" aria-live="polite">
-                        <div class="install-pulse" aria-hidden="true">
-                            <div class="pulse-circle"></div>
-                            <div class="pulse-lines">
-                            <div class="pulse-line"></div>
-                            <div class="pulse-line short"></div>
-                            </div>
-                        </div>
-
-                        <div class="install-info">
-                            <p class="install-text">Installation in progress…</p>
-                            <div class="view-progress">
-                            <a href="{% url 'config-complete' task_id=surface_task_id %}" class="btn btn-progress">View Progress</a>
-                            </div>
-                        </div>
-                    </div>
-
-                {% endif %}
-
-            </div>
-        </section>
-
-        <!-- <div class="credit">
-            <a href="https://www.vecteezy.com/free-vector/globe-grid" target="_blank" rel="noopener noreferrer">Globe Grid Vectors by Vecteezy</a>
-        </div>  -->
-        
-        <!-- Release Version -->
-        <div class="version-label">
-            <a href="#" class="version-content">
-
-                <img
-                class="version-flag"
-                src="{% static 'config_app/images/bz_flag.png' %}"
-                alt="Flag"
-                >
-
-                <span>{{ APP_VERSION_LABEL }}</span>
-
-                <img
-                class="version-flag"
-                src="{% static 'config_app/images/nms_logo.png' %}"
-                alt="Flag"
-                >
-
-            </a>
-        </div>
-
-        <!-- Including js file -->
-        <script src="{% static 'config_app/js/script.js' %}"></script>
-
-    </body>
-
-</html>
+{% extends "base.html" %}
+{% block page %}surface-landing{% endblock %}
+{% block header %}{% include "language.html" %}{% endblock %}
+{% block data %}{% if last_run %}{{ last_run.status|json_script:"last-status" }}{% endif %}{% endblock %}
+{% block content %}
+<section>
+  <div class="logo"></div>
+  <div class="entry-actions">
+    {% if allow_surface_install %}
+      {% if checkpoint %}
+      <div class="mb-3">
+        <b>[[ t('Installation paused') ]] · {{ checkpoint.country }}</b>
+        <p class="text-body-2 text-break mb-2">{{ checkpoint.surface_repo_path }}</p>
+        <v-btn block large depressed color="primary" id="welcome-resume" href="{% url 'config-complete' task_id=checkpoint.installation_id %}">[[ t('Resume installation') ]]</v-btn>
+      </div>
+      {% endif %}
+      {% if authenticated %}
+      <form id="installTypeForm" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="install_type" value="local">
+        {% if checkpoint %}
+        <v-checkbox dense hide-details v-model="startNew" :label="t('Start over and give up this recovery when a new run begins.')"></v-checkbox>
+        <input type="hidden" name="start_new" :value="startNew?'{{ checkpoint.installation_id|escapejs }}':''">
+        <v-btn outlined block class="mt-2" :disabled="!startNew" type="submit">[[ t('Start new installation') ]]</v-btn>
+        {% else %}
+        <v-btn block large depressed color="primary" class="entry-install" type="submit">[[ t('Install') ]]</v-btn>
+        {% endif %}
+      </form>
+      {% elif not checkpoint %}
+      <p>[[ t('Session finished. Exit and run') ]] <code>surface install</code> [[ t('again to authenticate.') ]]</p>
+      {% endif %}
+      {% if last_run %}
+      <a class="last-run" href="{% url 'config-complete' task_id=last_run.task_id %}">
+        <span><b>[[ t('Last installation') ]]</b><time>{{ last_run.started_at|date:"d M Y · H:i T" }}</time></span>
+        <v-chip small :class="statusChip(status)">[[ status==='RECOVERY_REQUIRED'?t('Paused'):status ]]</v-chip>
+        <v-icon small>mdi-chevron-right</v-icon>
+      </a>
+      {% endif %}
+      <form method="post" action="{% url 'shutdown' %}">
+        {% csrf_token %}
+        <v-btn block large color="error" type="submit"depressed><v-icon left>mdi-logout</v-icon>[[ t('Exit installer') ]]</v-btn>
+      </form>
+    {% else %}
+      <div class="running-label"><v-progress-circular indeterminate color="primary"></v-progress-circular>[[ t('Installation in progress…') ]]</div>
+      <v-btn depressed color="primary" href="{% url 'config-complete' task_id=surface_task_id %}">[[ t('View Progress') ]]</v-btn>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script>surfacePage({data:{startNew:false,status:JSON.parse(document.getElementById('last-status')?.textContent || '""')}})</script>{% endblock %}

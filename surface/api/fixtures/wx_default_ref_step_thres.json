@@ -1,0 +1,3026 @@
+[
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 116,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.507Z",
+    "updated_at": "2026-10-23T15:51:06.507Z",
+    "station": 905,
+    "variable": 10,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 117,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.512Z",
+    "updated_at": "2026-10-23T15:51:06.512Z",
+    "station": 905,
+    "variable": 12,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 118,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.516Z",
+    "updated_at": "2026-10-23T15:51:06.516Z",
+    "station": 905,
+    "variable": 16,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 119,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.519Z",
+    "updated_at": "2026-10-23T15:51:06.519Z",
+    "station": 905,
+    "variable": 14,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 120,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.523Z",
+    "updated_at": "2026-10-23T15:51:06.523Z",
+    "station": 905,
+    "variable": 18,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 121,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.525Z",
+    "updated_at": "2026-10-23T15:51:06.525Z",
+    "station": 905,
+    "variable": 106,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 122,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.528Z",
+    "updated_at": "2026-10-23T15:51:06.528Z",
+    "station": 905,
+    "variable": 4052,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 123,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.531Z",
+    "updated_at": "2026-10-23T15:51:06.531Z",
+    "station": 905,
+    "variable": 105,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 124,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.535Z",
+    "updated_at": "2026-10-23T15:51:06.535Z",
+    "station": 905,
+    "variable": 104,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 125,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.540Z",
+    "updated_at": "2026-10-23T15:51:06.540Z",
+    "station": 905,
+    "variable": 40,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 126,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.544Z",
+    "updated_at": "2026-10-23T15:51:06.544Z",
+    "station": 905,
+    "variable": 4053,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 127,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.548Z",
+    "updated_at": "2026-10-23T15:51:06.548Z",
+    "station": 905,
+    "variable": 4054,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 128,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.552Z",
+    "updated_at": "2026-10-23T15:51:06.552Z",
+    "station": 905,
+    "variable": 101,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 129,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.556Z",
+    "updated_at": "2026-10-23T15:51:06.556Z",
+    "station": 905,
+    "variable": 0,
+    "step_min": -220.0,
+    "step_max": 220.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 130,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.560Z",
+    "updated_at": "2026-10-23T15:51:06.560Z",
+    "station": 905,
+    "variable": 61,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 131,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.564Z",
+    "updated_at": "2026-10-23T15:51:06.564Z",
+    "station": 905,
+    "variable": 60,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 132,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.568Z",
+    "updated_at": "2026-10-23T15:51:06.568Z",
+    "station": 905,
+    "variable": 4010,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 133,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.572Z",
+    "updated_at": "2026-10-23T15:51:06.572Z",
+    "station": 905,
+    "variable": 4011,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 134,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.577Z",
+    "updated_at": "2026-10-23T15:51:06.577Z",
+    "station": 905,
+    "variable": 30,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 135,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.581Z",
+    "updated_at": "2026-10-23T15:51:06.581Z",
+    "station": 905,
+    "variable": 34,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 136,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.584Z",
+    "updated_at": "2026-10-23T15:51:06.584Z",
+    "station": 905,
+    "variable": 33,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 137,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.588Z",
+    "updated_at": "2026-10-23T15:51:06.588Z",
+    "station": 905,
+    "variable": 32,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 138,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.591Z",
+    "updated_at": "2026-10-23T15:51:06.591Z",
+    "station": 905,
+    "variable": 21,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 139,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.594Z",
+    "updated_at": "2026-10-23T15:51:06.594Z",
+    "station": 905,
+    "variable": 23,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 140,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.598Z",
+    "updated_at": "2026-10-23T15:51:06.598Z",
+    "station": 905,
+    "variable": 77,
+    "step_min": -12.0,
+    "step_max": 12.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 141,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.602Z",
+    "updated_at": "2026-10-23T15:51:06.602Z",
+    "station": 905,
+    "variable": 100,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 142,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.606Z",
+    "updated_at": "2026-10-23T15:51:06.606Z",
+    "station": 905,
+    "variable": 102,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 143,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.610Z",
+    "updated_at": "2026-10-23T15:51:06.610Z",
+    "station": 905,
+    "variable": 103,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 144,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.652Z",
+    "updated_at": "2026-10-23T16:02:25.652Z",
+    "station": 906,
+    "variable": 10,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 145,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.656Z",
+    "updated_at": "2026-10-23T16:02:25.656Z",
+    "station": 906,
+    "variable": 12,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 146,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.660Z",
+    "updated_at": "2026-10-23T16:02:25.660Z",
+    "station": 906,
+    "variable": 16,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 147,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.664Z",
+    "updated_at": "2026-10-23T16:02:25.664Z",
+    "station": 906,
+    "variable": 14,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 148,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.668Z",
+    "updated_at": "2026-10-23T16:02:25.668Z",
+    "station": 906,
+    "variable": 18,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 149,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.672Z",
+    "updated_at": "2026-10-23T16:02:25.672Z",
+    "station": 906,
+    "variable": 106,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 150,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.675Z",
+    "updated_at": "2026-10-23T16:02:25.675Z",
+    "station": 906,
+    "variable": 4052,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 151,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.680Z",
+    "updated_at": "2026-10-23T16:02:25.680Z",
+    "station": 906,
+    "variable": 105,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 152,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.684Z",
+    "updated_at": "2026-10-23T16:02:25.684Z",
+    "station": 906,
+    "variable": 104,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 153,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.688Z",
+    "updated_at": "2026-10-23T16:02:25.688Z",
+    "station": 906,
+    "variable": 40,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 154,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.692Z",
+    "updated_at": "2026-10-23T16:02:25.692Z",
+    "station": 906,
+    "variable": 4053,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 155,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.696Z",
+    "updated_at": "2026-10-23T16:02:25.696Z",
+    "station": 906,
+    "variable": 4054,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 156,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.700Z",
+    "updated_at": "2026-10-23T16:02:25.700Z",
+    "station": 906,
+    "variable": 101,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 157,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.704Z",
+    "updated_at": "2026-10-23T16:02:25.704Z",
+    "station": 906,
+    "variable": 0,
+    "step_min": -300.0,
+    "step_max": 300.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 158,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.708Z",
+    "updated_at": "2026-10-23T16:02:25.708Z",
+    "station": 906,
+    "variable": 61,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 159,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.712Z",
+    "updated_at": "2026-10-23T16:02:25.712Z",
+    "station": 906,
+    "variable": 60,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 160,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.716Z",
+    "updated_at": "2026-10-23T16:02:25.716Z",
+    "station": 906,
+    "variable": 4010,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 161,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.719Z",
+    "updated_at": "2026-10-23T16:02:25.719Z",
+    "station": 906,
+    "variable": 4011,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 162,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.723Z",
+    "updated_at": "2026-10-23T16:02:25.723Z",
+    "station": 906,
+    "variable": 30,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 163,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.727Z",
+    "updated_at": "2026-10-23T16:02:25.727Z",
+    "station": 906,
+    "variable": 34,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 164,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.731Z",
+    "updated_at": "2026-10-23T16:02:25.731Z",
+    "station": 906,
+    "variable": 33,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 165,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.735Z",
+    "updated_at": "2026-10-23T16:02:25.735Z",
+    "station": 906,
+    "variable": 32,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 166,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.739Z",
+    "updated_at": "2026-10-23T16:02:25.739Z",
+    "station": 906,
+    "variable": 21,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 167,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.743Z",
+    "updated_at": "2026-10-23T16:02:25.743Z",
+    "station": 906,
+    "variable": 23,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 168,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.747Z",
+    "updated_at": "2026-10-23T16:02:25.747Z",
+    "station": 906,
+    "variable": 77,
+    "step_min": -12.0,
+    "step_max": 12.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 169,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.751Z",
+    "updated_at": "2026-10-23T16:02:25.751Z",
+    "station": 906,
+    "variable": 100,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 170,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.755Z",
+    "updated_at": "2026-10-23T16:02:25.755Z",
+    "station": 906,
+    "variable": 102,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 171,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.759Z",
+    "updated_at": "2026-10-23T16:02:25.759Z",
+    "station": 906,
+    "variable": 103,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 172,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.833Z",
+    "updated_at": "2026-10-23T16:03:25.833Z",
+    "station": 902,
+    "variable": 10,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 173,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.837Z",
+    "updated_at": "2026-10-23T16:03:25.837Z",
+    "station": 902,
+    "variable": 12,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 174,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.841Z",
+    "updated_at": "2026-10-23T16:03:25.841Z",
+    "station": 902,
+    "variable": 16,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 175,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.845Z",
+    "updated_at": "2026-10-23T16:03:25.845Z",
+    "station": 902,
+    "variable": 14,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 176,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.850Z",
+    "updated_at": "2026-10-23T16:03:25.850Z",
+    "station": 902,
+    "variable": 18,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 177,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.854Z",
+    "updated_at": "2026-10-23T16:03:25.854Z",
+    "station": 902,
+    "variable": 106,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 178,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.858Z",
+    "updated_at": "2026-10-23T16:03:25.858Z",
+    "station": 902,
+    "variable": 4052,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 179,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.862Z",
+    "updated_at": "2026-10-23T16:03:25.862Z",
+    "station": 902,
+    "variable": 105,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 180,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.866Z",
+    "updated_at": "2026-10-23T16:03:25.866Z",
+    "station": 902,
+    "variable": 104,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 181,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.870Z",
+    "updated_at": "2026-10-23T16:03:25.870Z",
+    "station": 902,
+    "variable": 40,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 182,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.875Z",
+    "updated_at": "2026-10-23T16:03:25.875Z",
+    "station": 902,
+    "variable": 4053,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 183,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.879Z",
+    "updated_at": "2026-10-23T16:03:25.879Z",
+    "station": 902,
+    "variable": 4054,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 184,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.883Z",
+    "updated_at": "2026-10-23T16:03:25.883Z",
+    "station": 902,
+    "variable": 101,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 185,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.889Z",
+    "updated_at": "2026-10-23T16:03:25.889Z",
+    "station": 902,
+    "variable": 0,
+    "step_min": -250.0,
+    "step_max": 250.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 186,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.895Z",
+    "updated_at": "2026-10-23T16:03:25.895Z",
+    "station": 902,
+    "variable": 61,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 187,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.900Z",
+    "updated_at": "2026-10-23T16:03:25.900Z",
+    "station": 902,
+    "variable": 60,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 188,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.905Z",
+    "updated_at": "2026-10-23T16:03:25.905Z",
+    "station": 902,
+    "variable": 4010,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 189,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.909Z",
+    "updated_at": "2026-10-23T16:03:25.909Z",
+    "station": 902,
+    "variable": 4011,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 190,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.914Z",
+    "updated_at": "2026-10-23T16:03:25.914Z",
+    "station": 902,
+    "variable": 30,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 191,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.920Z",
+    "updated_at": "2026-10-23T16:03:25.920Z",
+    "station": 902,
+    "variable": 34,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 192,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.926Z",
+    "updated_at": "2026-10-23T16:03:25.926Z",
+    "station": 902,
+    "variable": 33,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 193,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.930Z",
+    "updated_at": "2026-10-23T16:03:25.930Z",
+    "station": 902,
+    "variable": 32,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 194,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.933Z",
+    "updated_at": "2026-10-23T16:03:25.933Z",
+    "station": 902,
+    "variable": 21,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 195,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.937Z",
+    "updated_at": "2026-10-23T16:03:25.937Z",
+    "station": 902,
+    "variable": 23,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 196,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.941Z",
+    "updated_at": "2026-10-23T16:03:25.941Z",
+    "station": 902,
+    "variable": 77,
+    "step_min": -12.0,
+    "step_max": 12.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 197,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.945Z",
+    "updated_at": "2026-10-23T16:03:25.945Z",
+    "station": 902,
+    "variable": 100,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 198,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.950Z",
+    "updated_at": "2026-10-23T16:03:25.950Z",
+    "station": 902,
+    "variable": 102,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 199,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.954Z",
+    "updated_at": "2026-10-23T16:03:25.954Z",
+    "station": 902,
+    "variable": 103,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 200,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.618Z",
+    "updated_at": "2026-10-23T16:05:17.618Z",
+    "station": 904,
+    "variable": 10,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 201,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.621Z",
+    "updated_at": "2026-10-23T16:05:17.621Z",
+    "station": 904,
+    "variable": 12,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 202,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.625Z",
+    "updated_at": "2026-10-23T16:05:17.625Z",
+    "station": 904,
+    "variable": 16,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 203,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.629Z",
+    "updated_at": "2026-10-23T16:05:17.629Z",
+    "station": 904,
+    "variable": 14,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 204,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.633Z",
+    "updated_at": "2026-10-23T16:05:17.633Z",
+    "station": 904,
+    "variable": 18,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 205,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.637Z",
+    "updated_at": "2026-10-23T16:05:17.637Z",
+    "station": 904,
+    "variable": 106,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 206,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.641Z",
+    "updated_at": "2026-10-23T16:05:17.641Z",
+    "station": 904,
+    "variable": 4052,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 207,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.645Z",
+    "updated_at": "2026-10-23T16:05:17.645Z",
+    "station": 904,
+    "variable": 105,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 208,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.649Z",
+    "updated_at": "2026-10-23T16:05:17.649Z",
+    "station": 904,
+    "variable": 104,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 209,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.655Z",
+    "updated_at": "2026-10-23T16:05:17.655Z",
+    "station": 904,
+    "variable": 40,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 210,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.660Z",
+    "updated_at": "2026-10-23T16:05:17.660Z",
+    "station": 904,
+    "variable": 4053,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 211,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.663Z",
+    "updated_at": "2026-10-23T16:05:17.664Z",
+    "station": 904,
+    "variable": 4054,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 212,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.667Z",
+    "updated_at": "2026-10-23T16:05:17.667Z",
+    "station": 904,
+    "variable": 101,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 213,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.671Z",
+    "updated_at": "2026-10-23T16:05:17.671Z",
+    "station": 904,
+    "variable": 0,
+    "step_min": -260.0,
+    "step_max": 260.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 214,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.675Z",
+    "updated_at": "2026-10-23T16:05:17.675Z",
+    "station": 904,
+    "variable": 61,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 215,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.679Z",
+    "updated_at": "2026-10-23T16:05:17.679Z",
+    "station": 904,
+    "variable": 60,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 216,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.683Z",
+    "updated_at": "2026-10-23T16:05:17.683Z",
+    "station": 904,
+    "variable": 4010,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 217,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.687Z",
+    "updated_at": "2026-10-23T16:05:17.687Z",
+    "station": 904,
+    "variable": 4011,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 218,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.691Z",
+    "updated_at": "2026-10-23T16:05:17.691Z",
+    "station": 904,
+    "variable": 30,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 219,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.696Z",
+    "updated_at": "2026-10-23T16:05:17.696Z",
+    "station": 904,
+    "variable": 34,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 220,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.700Z",
+    "updated_at": "2026-10-23T16:05:17.700Z",
+    "station": 904,
+    "variable": 33,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 221,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.704Z",
+    "updated_at": "2026-10-23T16:05:17.704Z",
+    "station": 904,
+    "variable": 32,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 222,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.708Z",
+    "updated_at": "2026-10-23T16:05:17.708Z",
+    "station": 904,
+    "variable": 21,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 223,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.712Z",
+    "updated_at": "2026-10-23T16:05:17.712Z",
+    "station": 904,
+    "variable": 23,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 224,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.716Z",
+    "updated_at": "2026-10-23T16:05:17.716Z",
+    "station": 904,
+    "variable": 77,
+    "step_min": -12.0,
+    "step_max": 12.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 225,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.719Z",
+    "updated_at": "2026-10-23T16:05:17.719Z",
+    "station": 904,
+    "variable": 100,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 226,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.721Z",
+    "updated_at": "2026-10-23T16:05:17.721Z",
+    "station": 904,
+    "variable": 102,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 227,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.726Z",
+    "updated_at": "2026-10-23T16:05:17.726Z",
+    "station": 904,
+    "variable": 103,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 228,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.417Z",
+    "updated_at": "2026-10-23T16:57:57.417Z",
+    "station": 907,
+    "variable": 10,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 229,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.421Z",
+    "updated_at": "2026-10-23T16:57:57.421Z",
+    "station": 907,
+    "variable": 12,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 230,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.426Z",
+    "updated_at": "2026-10-23T16:57:57.426Z",
+    "station": 907,
+    "variable": 16,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 231,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.430Z",
+    "updated_at": "2026-10-23T16:57:57.430Z",
+    "station": 907,
+    "variable": 14,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 232,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.434Z",
+    "updated_at": "2026-10-23T16:57:57.434Z",
+    "station": 907,
+    "variable": 18,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 233,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.438Z",
+    "updated_at": "2026-10-23T16:57:57.438Z",
+    "station": 907,
+    "variable": 106,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 234,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.442Z",
+    "updated_at": "2026-10-23T16:57:57.442Z",
+    "station": 907,
+    "variable": 4052,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 235,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.447Z",
+    "updated_at": "2026-10-23T16:57:57.447Z",
+    "station": 907,
+    "variable": 105,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 236,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.451Z",
+    "updated_at": "2026-10-23T16:57:57.451Z",
+    "station": 907,
+    "variable": 104,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 237,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.455Z",
+    "updated_at": "2026-10-23T16:57:57.455Z",
+    "station": 907,
+    "variable": 19,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 238,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.459Z",
+    "updated_at": "2026-10-23T16:57:57.459Z",
+    "station": 907,
+    "variable": 4008,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 239,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.463Z",
+    "updated_at": "2026-10-23T16:57:57.463Z",
+    "station": 907,
+    "variable": 4009,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 240,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.467Z",
+    "updated_at": "2026-10-23T16:57:57.467Z",
+    "station": 907,
+    "variable": 40,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 241,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.471Z",
+    "updated_at": "2026-10-23T16:57:57.471Z",
+    "station": 907,
+    "variable": 4053,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 242,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.475Z",
+    "updated_at": "2026-10-23T16:57:57.475Z",
+    "station": 907,
+    "variable": 4054,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 243,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.479Z",
+    "updated_at": "2026-10-23T16:57:57.479Z",
+    "station": 907,
+    "variable": 101,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 244,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.483Z",
+    "updated_at": "2026-10-23T16:57:57.483Z",
+    "station": 907,
+    "variable": 0,
+    "step_min": -260.0,
+    "step_max": 260.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 245,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.487Z",
+    "updated_at": "2026-10-23T16:57:57.487Z",
+    "station": 907,
+    "variable": 61,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 246,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.491Z",
+    "updated_at": "2026-10-23T16:57:57.491Z",
+    "station": 907,
+    "variable": 60,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 247,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.495Z",
+    "updated_at": "2026-10-23T16:57:57.495Z",
+    "station": 907,
+    "variable": 4010,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 248,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.499Z",
+    "updated_at": "2026-10-23T16:57:57.499Z",
+    "station": 907,
+    "variable": 4011,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 249,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.503Z",
+    "updated_at": "2026-10-23T16:57:57.503Z",
+    "station": 907,
+    "variable": 30,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 250,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.506Z",
+    "updated_at": "2026-10-23T16:57:57.506Z",
+    "station": 907,
+    "variable": 34,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 251,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.511Z",
+    "updated_at": "2026-10-23T16:57:57.511Z",
+    "station": 907,
+    "variable": 33,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 252,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.515Z",
+    "updated_at": "2026-10-23T16:57:57.515Z",
+    "station": 907,
+    "variable": 32,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 253,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.519Z",
+    "updated_at": "2026-10-23T16:57:57.519Z",
+    "station": 907,
+    "variable": 21,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 254,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.523Z",
+    "updated_at": "2026-10-23T16:57:57.523Z",
+    "station": 907,
+    "variable": 23,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 255,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.528Z",
+    "updated_at": "2026-10-23T16:57:57.528Z",
+    "station": 907,
+    "variable": 77,
+    "step_min": -12.0,
+    "step_max": 12.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 256,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.532Z",
+    "updated_at": "2026-10-23T16:57:57.532Z",
+    "station": 907,
+    "variable": 100,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 257,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.538Z",
+    "updated_at": "2026-10-23T16:57:57.538Z",
+    "station": 907,
+    "variable": 102,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 258,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.543Z",
+    "updated_at": "2026-10-23T16:57:57.543Z",
+    "station": 907,
+    "variable": 103,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 259,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.626Z",
+    "updated_at": "2026-10-23T17:01:24.626Z",
+    "station": 903,
+    "variable": 10,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 260,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.630Z",
+    "updated_at": "2026-10-23T17:01:24.630Z",
+    "station": 903,
+    "variable": 12,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 261,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.634Z",
+    "updated_at": "2026-10-23T17:01:24.634Z",
+    "station": 903,
+    "variable": 16,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 262,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.638Z",
+    "updated_at": "2026-10-23T17:01:24.638Z",
+    "station": 903,
+    "variable": 14,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 263,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.642Z",
+    "updated_at": "2026-10-23T17:01:24.642Z",
+    "station": 903,
+    "variable": 18,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 264,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.646Z",
+    "updated_at": "2026-10-23T17:01:24.646Z",
+    "station": 903,
+    "variable": 11,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 265,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.650Z",
+    "updated_at": "2026-10-23T17:01:24.650Z",
+    "station": 903,
+    "variable": 19,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 266,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.653Z",
+    "updated_at": "2026-10-23T17:01:24.653Z",
+    "station": 903,
+    "variable": 4008,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 267,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.655Z",
+    "updated_at": "2026-10-23T17:01:24.655Z",
+    "station": 903,
+    "variable": 4009,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 268,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.659Z",
+    "updated_at": "2026-10-23T17:01:24.659Z",
+    "station": 903,
+    "variable": 40,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 269,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.662Z",
+    "updated_at": "2026-10-23T17:01:24.662Z",
+    "station": 903,
+    "variable": 4053,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 270,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.666Z",
+    "updated_at": "2026-10-23T17:01:24.666Z",
+    "station": 903,
+    "variable": 4054,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 271,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.670Z",
+    "updated_at": "2026-10-23T17:01:24.670Z",
+    "station": 903,
+    "variable": 101,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 272,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.674Z",
+    "updated_at": "2026-10-23T17:01:24.674Z",
+    "station": 903,
+    "variable": 0,
+    "step_min": -270.0,
+    "step_max": 270.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 273,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.678Z",
+    "updated_at": "2026-10-23T17:01:24.678Z",
+    "station": 903,
+    "variable": 34,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 274,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.682Z",
+    "updated_at": "2026-10-23T17:01:24.682Z",
+    "station": 903,
+    "variable": 33,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 275,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.686Z",
+    "updated_at": "2026-10-23T17:01:24.686Z",
+    "station": 903,
+    "variable": 32,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 276,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.690Z",
+    "updated_at": "2026-10-23T17:01:24.690Z",
+    "station": 903,
+    "variable": 21,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 277,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.694Z",
+    "updated_at": "2026-10-23T17:01:24.694Z",
+    "station": 903,
+    "variable": 23,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 278,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.699Z",
+    "updated_at": "2026-10-23T17:01:24.699Z",
+    "station": 903,
+    "variable": 77,
+    "step_min": -12.0,
+    "step_max": 12.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 279,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.702Z",
+    "updated_at": "2026-10-23T17:01:24.702Z",
+    "station": 903,
+    "variable": 100,
+    "step_min": -1.0,
+    "step_max": 1.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 280,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.706Z",
+    "updated_at": "2026-10-23T17:01:24.706Z",
+    "station": 903,
+    "variable": 102,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 281,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.711Z",
+    "updated_at": "2026-10-23T17:01:24.711Z",
+    "station": 903,
+    "variable": 103,
+    "step_min": 0.0,
+    "step_max": 350.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90000,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 0,
+    "step_min": -20.0,
+    "step_max": 20.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90001,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1,
+    "step_min": -0.8,
+    "step_max": 0.8
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90010,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 10,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90011,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 11,
+    "step_min": -37.0,
+    "step_max": 37.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90012,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 12,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90013,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 13,
+    "step_min": -37.0,
+    "step_max": 37.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90014,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 14,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90015,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 15,
+    "step_min": -37.0,
+    "step_max": 37.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90016,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 16,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90017,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 17,
+    "step_min": -37.0,
+    "step_max": 37.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90018,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 18,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90019,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 19,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90020,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 20,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90021,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 21,
+    "step_min": -0.5,
+    "step_max": 0.5
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90022,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 22,
+    "step_min": -1.8,
+    "step_max": 1.8
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90023,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 23,
+    "step_min": -0.5,
+    "step_max": 0.5
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90024,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 24,
+    "step_min": -1.8,
+    "step_max": 1.8
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90025,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 25,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90026,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 26,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90027,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 27,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90028,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 28,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90029,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 30,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90030,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 31,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90031,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 32,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90032,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 33,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90033,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 34,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90037,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 50,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90038,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 51,
+    "step_min": -20.0,
+    "step_max": 20.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90039,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 52,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90040,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 53,
+    "step_min": -50.0,
+    "step_max": 50.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90042,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 55,
+    "step_min": -60.0,
+    "step_max": 60.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90043,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-30T16:49:53.937Z",
+    "station": 0,
+    "variable": 56,
+    "step_min": -360.0,
+    "step_max": 360.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90046,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 59,
+    "step_min": -60.0,
+    "step_max": 60.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90047,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 60,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90048,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 61,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90049,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 62,
+    "step_min": -0.3,
+    "step_max": 0.3
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90050,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 63,
+    "step_min": -0.1,
+    "step_max": 0.1
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90053,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 72,
+    "step_min": -1000.0,
+    "step_max": 1000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90054,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 73,
+    "step_min": -1000.0,
+    "step_max": 1000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90055,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 74,
+    "step_min": -1000.0,
+    "step_max": 1000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90056,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 75,
+    "step_min": -1000.0,
+    "step_max": 1000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90061,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 80,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90062,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 81,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90063,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 82,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90072,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 200,
+    "step_min": -4.0,
+    "step_max": 4.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90073,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 201,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90075,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1001,
+    "step_min": -8.0,
+    "step_max": 8.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90079,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1005,
+    "step_min": -8.0,
+    "step_max": 8.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90080,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1006,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90081,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1007,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90082,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1008,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90083,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1009,
+    "step_min": -8.0,
+    "step_max": 8.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90084,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1010,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90085,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1011,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90086,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1012,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90087,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1013,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90088,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1014,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90089,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1015,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90090,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1016,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90091,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1017,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90092,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1018,
+    "step_min": -8.0,
+    "step_max": 8.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90093,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1019,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90094,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1020,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90097,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-30T16:48:22.294Z",
+    "station": 0,
+    "variable": 4007,
+    "step_min": -5.0,
+    "step_max": 5.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90098,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4008,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90099,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4009,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90100,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4010,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90101,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4011,
+    "step_min": -10.0,
+    "step_max": 10.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90102,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4013,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90103,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4014,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90104,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4015,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90106,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4017,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90107,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4018,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90108,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4019,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90109,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4020,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90110,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4021,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90111,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4022,
+    "step_min": -3.0,
+    "step_max": 3.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90134,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4045,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90135,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4046,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90136,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4047,
+    "step_min": -9.0,
+    "step_max": 9.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90145,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4057,
+    "step_min": -0.5,
+    "step_max": 0.5
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90146,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4058,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90147,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4059,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90148,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4060,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90149,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4061,
+    "step_min": -65000.0,
+    "step_max": 65000.0
+  }
+},
+{
+  "model": "wx.qcstepthreshold",
+  "pk": 90151,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4063,
+    "step_min": -60.0,
+    "step_max": 60.0
+  }
+}
+]

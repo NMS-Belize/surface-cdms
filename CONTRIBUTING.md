@@ -2,7 +2,7 @@
 
 Contributions are welcome.
 
-SURFACE CDMS is currently in early alpha development. The project structure, installer, and release process are still being organized.
+See [installer development](docs/development/developer-workflow.md) for the execution flow and country files.
 
 ## Reporting issues
 
@@ -42,15 +42,12 @@ If a change modifies files inside the top-level `surface/` directory, rebuild th
 Pull requests should include a clear summary, the type of change, what was tested, and any notes reviewers should pay attention to.
 
 
+## Database changes
+
+**Whenever we introduce a new database constraint, we should include a data migration that prepares existing production databases for that constraint wherever a safe, deterministic correction exists.**
+
+Follow the [constraint migration checklist](docs/development/developer-workflow.md#prepare-existing-data-for-new-constraints) and include upgrade test results in the pull request.
+
 ## Versioning
 
-SURFACE CDMS follows Semantic Versioning.
-
-Early releases use alpha versions such as:
-
-```text
-0.1.0-alpha.1
-0.1.0-alpha.2
-```
-
-Release notes should be added to `CHANGELOG.md`.
+Follow [the release guide](docs/development/developer-workflow.md#6-build-the-release). Record changes in CHANGELOG.md.

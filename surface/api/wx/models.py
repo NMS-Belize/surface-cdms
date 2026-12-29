@@ -170,10 +170,12 @@ class Variable(BaseModel):
 
     symbol = models.CharField(
         max_length=8,
+        unique=True
     )
 
     name = models.CharField(
         max_length=40,
+        unique=True
     )
 
     sampling_operation = models.ForeignKey(
@@ -226,10 +228,10 @@ class Variable(BaseModel):
     step_hourly = models.FloatField(null=True, blank=True, verbose_name = 'Global threshold (Automatic) Step')
 
     persistence = models.FloatField(null=True, blank=True, verbose_name = 'Global threshold (Manual) Persistence Variance')
-    persistence_window = models.IntegerField(null=True, blank=True, verbose_name = 'Global threshold (Manual) Persistence Window (in hours)',)    
+    persistence_window = models.IntegerField(default=96, verbose_name = 'Global threshold (Manual) Persistence Window (In hours. Default is 96 hours)',)    
 
     persistence_hourly = models.FloatField(null=True, blank=True, verbose_name = 'Global threshold (Automatic) Persistence Variance')
-    persistence_window_hourly = models.IntegerField(null=True, blank=True, verbose_name = 'Global threshold (Automatic) Persistence Window (in hours)',)
+    persistence_window_hourly = models.IntegerField(default=1, verbose_name = 'Global threshold (Automatic) Persistence Window (In hours. Default is 1 hour)',)
 
 
     default_representation = models.CharField(
@@ -390,10 +392,11 @@ class Watershed(models.Model):
     shape_area = models.FloatField()
     geom = models.MultiPolygonField(srid=4326)
 
+
 class Station(BaseModel):    
-    name = models.CharField(max_length=256)
+    name = models.CharField(max_length=256, unique=True)
     
-    alias_name = models.CharField(max_length=256, null=True, blank=True)
+    alias_name = models.CharField(max_length=256, null=True, blank=True, unique=True)
     
     begin_date = models.DateTimeField(null=True)
     
@@ -412,7 +415,7 @@ class Station(BaseModel):
         MaxValueValidator(90.)
     ])
     
-    elevation = models.FloatField(null=True)
+    elevation = models.FloatField(null=True, verbose_name="Elevation (m)")
     
     code = models.CharField(max_length=64, unique=True)
     
@@ -811,7 +814,6 @@ class Station(BaseModel):
         return self.name + ' - ' + self.code
 
 
-
 # Specifies the minute offsets within the hour for triggering scheduled wis2box data pushes.
 class Wis2PublishOffset(models.Model):
     code = models.IntegerField()
@@ -820,6 +822,7 @@ class Wis2PublishOffset(models.Model):
 
     def __str__(self):
         return self.description
+
 
 # holds all stations which allow international exhange (internationa_exchange = True in the Station model)
 # this model is automatically updated by a signal (update_wis2boxPublish_on_international_exchange_change)
@@ -968,30 +971,43 @@ class Document(BaseModel):
         return self.file.name
 
 
+DATA_EXPORT_MODE_CHOICES = [
+    ("legacy", "Legacy AQC/MQC settings"),
+    ("validated", "Validated data"),
+    ("qc_good", "Good data (Effective QC)"),
+    ("all", "All data"),
+    ("summary", "Stored summary"),
+]
+
+
 class CombineDataFile(BaseModel):
     ready_at = models.DateTimeField(null=True, blank=True)
     ready = models.BooleanField(default=False)
     initial_date = models.DateTimeField(null=True, blank=True)
     final_date = models.DateTimeField(null=True, blank=True)
-    aqc_checks = models.BooleanField(null=False, blank=False, default=False) # automatic quality control (aqc)
-    mqc_checks = models.BooleanField(null=False, blank=False, default=False) # manual quality control (mqc)
+    aqc_checks = models.BooleanField(null=False, blank=False, default=False)  # Legacy AQC filter.
+    mqc_checks = models.BooleanField(null=False, blank=False, default=False)  # Legacy manual-flag filter.
+    # New exports set this explicitly; existing history keeps its original meaning.
+    export_mode = models.CharField(max_length=16, choices=DATA_EXPORT_MODE_CHOICES, default="legacy")
     source = models.CharField(max_length=30, null=False, blank=False, default="Raw data")
     lines = models.IntegerField(null=True, blank=True, default=None)
     prepared_by = models.CharField(max_length=256, null=True, blank=True)
     stations_ids = models.TextField(null=False, blank=False)
-    variable_ids= models.TextField(null=True, blank=True)
+    variable_ids = models.TextField(null=True, blank=True)
     aggregation = models.CharField(max_length=256, null=True, blank=False, default="N/A")
 
     def __str__(self):
         return 'file ' + str(self.id)
-    
+
+
 class DataFile(BaseModel):
     ready_at = models.DateTimeField(null=True, blank=True)
     ready = models.BooleanField(default=False)
     initial_date = models.DateTimeField(null=True, blank=True)
     final_date = models.DateTimeField(null=True, blank=True)
-    aqc_checks = models.BooleanField(null=False, blank=False, default=False) # automatic quality control (aqc)
-    mqc_checks = models.BooleanField(null=False, blank=False, default=False) # manual quality control (mqc)
+    aqc_checks = models.BooleanField(null=False, blank=False, default=False)  # Legacy AQC filter.
+    mqc_checks = models.BooleanField(null=False, blank=False, default=False)  # Legacy manual-flag filter.
+    export_mode = models.CharField(max_length=16, choices=DATA_EXPORT_MODE_CHOICES, default="legacy")
     source = models.CharField(max_length=30, null=False, blank=False, default="Raw data")
     lines = models.IntegerField(null=True, blank=True, default=None)
     prepared_by = models.CharField(max_length=256, null=True, blank=True)
@@ -1104,15 +1120,6 @@ class PeriodicJob(BaseModel):
         ordering = ('station', 'periodic_job_type',)
 
 
-
-class District(models.Model):
-    id_field = models.IntegerField()
-    district = models.CharField(max_length=64)
-    acres = models.FloatField()
-    hectares = models.FloatField()
-    geom = models.MultiPolygonField(srid=4326)
-
-
 class NoaaTransmissionType(models.Model):
     acronym = models.CharField(max_length=5, unique=True)
     description = models.CharField(max_length=255)
@@ -1194,8 +1201,8 @@ class Flash(BaseModel):
 class QcRangeThreshold(BaseModel):
     station = models.ForeignKey(Station, on_delete=models.CASCADE)
     variable = models.ForeignKey(Variable, on_delete=models.CASCADE)
-    range_min = models.FloatField(null=True, blank=True)
-    range_max = models.FloatField(null=True, blank=True)
+    range_min = models.FloatField()
+    range_max = models.FloatField()
     month = models.IntegerField(default=1)
 
     def __str__(self):
@@ -1209,8 +1216,8 @@ class QcRangeThreshold(BaseModel):
 class QcStepThreshold(BaseModel):
     station = models.ForeignKey(Station, on_delete=models.CASCADE)
     variable = models.ForeignKey(Variable, on_delete=models.CASCADE)
-    step_min = models.FloatField(null=True, blank=True)
-    step_max = models.FloatField(null=True, blank=True)
+    step_min = models.FloatField()
+    step_max = models.FloatField()
 
     class Meta:
         ordering = ('station', 'variable')
@@ -1244,9 +1251,9 @@ class FTPServer(BaseModel):
 
 
 class StationFileIngestion(BaseModel):
-    ftp_server = models.ForeignKey(FTPServer, on_delete=models.DO_NOTHING)
+    ftp_server = models.ForeignKey(FTPServer, on_delete=models.CASCADE)
     remote_folder = models.CharField(max_length=1024)
-    station = models.ForeignKey(Station, on_delete=models.DO_NOTHING)
+    station = models.ForeignKey(Station, on_delete=models.CASCADE)
     file_pattern = models.CharField(max_length=256)
     decoder = models.ForeignKey(Decoder, on_delete=models.DO_NOTHING)
     cron_schedule = models.CharField(max_length=64, default='15/15 * * * *')
@@ -1338,7 +1345,15 @@ class ManualStationDataFile(BaseModel):
     month = models.CharField(max_length=128, default="Not Found")
     observation = models.TextField(null=True, blank=True)
     override_data_on_conflict = models.BooleanField(default=False)
-    is_manually_validated = models.BooleanField(default=False)
+    is_manually_reviewed = models.BooleanField(default=False)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    initiated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="manual_station_imports_initiated",
+    )
 
     def __str__(self):
         return f'{self.filepath}'
@@ -1395,8 +1410,24 @@ class DcpMessages(BaseModel):
 
     payload = models.TextField()
 
-    def station(self):
-        return NoaaDcpsStation.objects.get(noaa_dcp=self.noaa_dcp).station
+    def stations(self):
+        """
+        Return all stations associated with this DCP
+        when the message was received.
+
+        Start dates are inclusive, end dates are exclusive.
+        A NULL end date means the association remains active.
+        """
+
+        associations = NoaaDcpsStation.objects.filter(
+            noaa_dcp=self.noaa_dcp,
+            start_date__lte=self.datetime
+        ).filter(
+            Q(end_date__isnull=True) |
+            Q(end_date__gt=self.datetime)
+        ).select_related('station')
+
+        return [association.station for association in associations]
 
     class Meta:
         unique_together = ('noaa_dcp', 'datetime')
@@ -1546,7 +1577,7 @@ class BackupTask(BaseModel):
     cron_schedule = models.CharField(max_length=64, default='0 0 * * *', validators=[cron_validator])
     file_name = models.CharField(max_length=1024)
     retention = models.IntegerField(verbose_name="Retention (in days)")
-    ftp_server = models.ForeignKey(FTPServer, on_delete=models.DO_NOTHING, null=True, blank=True)
+    ftp_server = models.ForeignKey(FTPServer, on_delete=models.CASCADE, null=True, blank=True)
     remote_folder = models.CharField(max_length=1024)
     is_active = models.BooleanField()
 
@@ -1560,6 +1591,7 @@ class BackupLog(BaseModel):
     status = models.CharField(max_length=64)
     message = models.CharField(max_length=1024)
     backup_task = models.ForeignKey(BackupTask, on_delete=models.CASCADE)
+    last_heartbeat_at = models.DateTimeField(null=True, blank=True, db_index=True)
     file_path = models.CharField(max_length=1024)
     file_size = models.FloatField(null=True, blank=True, verbose_name="File Size (MB)")
 
@@ -1681,7 +1713,6 @@ class Equipment(BaseModel):
         return f"{self.equipment_type.name} {model_name} {self.serial_number}"
    
 
-
 class VisitType(BaseModel):
     name = models.CharField(max_length=64, unique=True, blank=False, null=False)
     description = models.CharField(max_length=256, blank=True, null=True)
@@ -1706,10 +1737,13 @@ class MaintenanceReport(BaseModel):
 
     # New Maintenace Report
     station = models.ForeignKey(Station, on_delete=models.DO_NOTHING)
-    # https://stackoverflow.com/questions/49882526/validation-for-datefield-so-it-doesnt-take-future-dates-in-django
+
     visit_type = models.ForeignKey(VisitType, on_delete=models.DO_NOTHING)
+
     responsible_technician = models.ForeignKey(Technician, related_name='responsible_technician', on_delete=models.DO_NOTHING)
+
     visit_date = models.DateField(help_text="Enter the date of the visit", validators=[no_future])
+
     initial_time = models.TimeField() # Set timezone
 
     status = models.CharField(max_length=1, choices=Status.choices, default=Status.DRAFT)
@@ -1726,7 +1760,8 @@ class MaintenanceReport(BaseModel):
     other_technician_3 = models.ForeignKey(Technician, related_name='other_technician_3', on_delete=models.DO_NOTHING, blank=True, null=True)
 
     next_visit_date = models.DateField(blank=True, null=True)
-    end_time = models.TimeField(blank=True, null=True) # Sem timezone
+
+    end_time = models.TimeField(blank=True, null=True) # Set timezone
 
     current_visit_summary = RichTextField(blank=True, null=True)
     next_visit_summary = RichTextField(blank=True, null=True)
@@ -1768,6 +1803,7 @@ class MaintenanceReportEquipment(BaseModel):
     class Meta:
         unique_together = (('maintenance_report', 'new_equipment'), ('maintenance_report', 'equipment_type', 'equipment_order'))
 
+
 class WMOCodeValue(BaseModel):
     code_table = models.ForeignKey(CodeTable, on_delete=models.DO_NOTHING)
     value = models.CharField(max_length=8)
@@ -1776,23 +1812,28 @@ class WMOCodeValue(BaseModel):
     class Meta:
         unique_together = ('code_table', 'value')
 
+
 class AquaCropCropType(models.IntegerChoices):
     LEAFY = 1, 'Leafy vegetable'
     ROOT_TUBER = 2, 'Root/tuber'
     FRUIT_GRAIN = 3, 'Fruit/grain'
 
+
 class AquaCropPlantMethod(models.IntegerChoices):
     TRANSPLANTED = 0, 'Transplanted'
     SOWN = 1, 'Sown'
+
 
 class AquaCropCalendarType(models.IntegerChoices):
     CALENDAR = 1, 'Calendar days'
     GDD = 2, 'Growing degree days'
 
+
 class AquaCropGDDMethods(models.IntegerChoices):
     FAO_METHOD_1 = 1, 'FAO Method 1'
     FAO_METHOD_2 = 2, 'FAO Method 2'
     FAO_METHOD_3 = 3, 'FAO Method 3'
+
 
 class Crop(BaseModel):
     name = models.CharField(
@@ -2631,3 +2672,154 @@ class StagedRawDataTask(BaseModel):
             models.Index(fields=["station_data_file", "station", "variable"]),
             models.Index(fields=["station", "variable", "start_datetime", "end_datetime"]),
         ]
+
+
+class CaptureForm(BaseModel):
+    """Global layout. A configuration revision never versions observations."""
+    name = models.CharField(max_length=100, unique=True)
+    slug = models.SlugField(max_length=100, unique=True, editable=False)
+    description = models.TextField(blank=True)
+    form_type = models.CharField(max_length=8, choices=[
+        ('intraday', 'Intraday'), ('daily', 'Daily')
+    ])
+    schedule_type = models.CharField(max_length=8, blank=True, choices=[
+        ('full_day', 'Full day'), ('range', 'Time range')
+    ])
+    interval_seconds = models.PositiveIntegerField()
+    start_time = models.TimeField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    is_system = models.BooleanField(default=False, editable=False)
+    is_active = models.BooleanField(default=True)
+    revision = models.PositiveIntegerField(default=1, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(check=models.Q(revision__gte=1), name='capture_revision_positive'),
+            models.CheckConstraint(
+                check=(
+                    models.Q(form_type='daily', schedule_type='', interval_seconds=86400,
+                             start_time__isnull=True, end_time__isnull=True)
+                    | (models.Q(form_type='intraday', interval_seconds__gte=60,
+                                interval_seconds__lt=86400)
+                       & (models.Q(schedule_type='full_day', start_time__isnull=True,
+                                   end_time__isnull=True)
+                          | models.Q(schedule_type='range', start_time__isnull=False,
+                                     end_time__isnull=False, end_time__gt=models.F('start_time'))))
+                ), name='capture_schedule_shape'),
+            models.CheckConstraint(
+                check=(models.Q(is_system=False) |
+                       models.Q(is_active=True, slug='synop', form_type='intraday',
+                                interval_seconds=3600, schedule_type='full_day') |
+                       models.Q(is_active=True, slug='monthly', form_type='daily')),
+                name='capture_builtin_schedule'),
+        ]
+
+    def clean(self):
+        from .capture_schedule import observation_times
+        observation_times(self)
+
+    def __str__(self):
+        return self.name
+
+
+class CaptureFormVariable(BaseModel):
+    form = models.ForeignKey(CaptureForm, related_name='columns', on_delete=models.CASCADE)
+    variable = models.ForeignKey(Variable, on_delete=models.PROTECT)
+    order = models.PositiveIntegerField()
+    custom_heading = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['order']
+        constraints = [
+            models.UniqueConstraint(fields=['form', 'variable'], name='unique_capture_form_variable'),
+            models.UniqueConstraint(fields=['form', 'order'], name='unique_capture_form_order'),
+            models.CheckConstraint(check=models.Q(order__gte=1), name='capture_order_positive'),
+        ]
+
+
+class LRGSConfiguration(models.Model):
+    """One global LRGS connection record; settings.py remains the bootstrap fallback.
+
+    The primary key and database constraint enforce the singleton even if an
+    administrator bypasses the management page. Credentials are stored as-is,
+    matching SURFACE's current FTP policy; never serialize or log the password.
+    """
+
+    id = dj_models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    server_host = dj_models.CharField(max_length=255)
+    server_port = dj_models.PositiveIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(65535)]
+    )
+    max_interval_hours = dj_models.PositiveIntegerField(
+        validators=[MinValueValidator(3), MaxValueValidator(8760)],
+        help_text="Automatic retrieval lookback cap in HOURS (not the server retention period).",
+    )
+    username = dj_models.CharField(max_length=128)
+    password = dj_models.CharField(max_length=256)
+    updated_at = dj_models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "LRGS configuration"
+        constraints = [
+            dj_models.CheckConstraint(check=Q(id=1), name="wx_lrgs_config_singleton_pk")
+        ]
+
+    def save(self, *args, **kwargs):
+        # Keep the single-row invariant even when called outside the API.
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return "Global LRGS configuration"
+
+
+class LRGSIngestionRun(models.Model):
+    """Audit a scheduled or manual retrieval without changing NoaaDcp.last_datetime.
+
+    Exactly one queued/running manual pull per DCP can exist at a time; scheduled
+    pulls also use the same PostgreSQL advisory lock while executing.
+    """
+
+    MODES = (("scheduled", "Scheduled"), ("recent", "Pull now: recent"),
+             ("historical", "Pull now: historical"))
+    STATUSES = (("queued", "Queued"), ("running", "Running"),
+                ("success", "Succeeded"), ("partial", "Partially succeeded"),
+                ("failed", "Failed"), ("skipped", "Skipped"))
+
+    noaa_dcp = dj_models.ForeignKey("wx.NoaaDcp", on_delete=dj_models.PROTECT,
+                                related_name="lrgs_ingestion_runs")
+    mode = dj_models.CharField(max_length=16, choices=MODES)
+    status = dj_models.CharField(max_length=16, choices=STATUSES, default="queued")
+    requested_by = dj_models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                                     on_delete=dj_models.SET_NULL)
+    since_utc = dj_models.DateTimeField()
+    until_utc = dj_models.DateTimeField()
+    messages_received = dj_models.PositiveIntegerField(default=0)
+    station_deliveries = dj_models.PositiveIntegerField(default=0)
+    report = dj_models.JSONField(default=dict, blank=True)
+    error_message = dj_models.TextField(blank=True, default="")
+    celery_task_id = dj_models.CharField(max_length=100, blank=True, default="")
+    created_at = dj_models.DateTimeField(auto_now_add=True)
+    started_at = dj_models.DateTimeField(null=True, blank=True)
+    finished_at = dj_models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [
+            dj_models.UniqueConstraint(
+                fields=["noaa_dcp"],
+                condition=Q(status__in=["queued", "running"]),
+                name="wx_one_pending_lrgs_pull_per_dcp",
+            )
+        ]
+
+    def __str__(self):
+        return "%s (%s, %s)" % (self.noaa_dcp_id, self.mode, self.status)
+
+
+class LRGSFrame(dj_models.Model):
+    """Preserve exact 37-byte header + body, including same-second variants."""
+    message = dj_models.ForeignKey(DcpMessages, on_delete=dj_models.CASCADE,
+                                   related_name="lrgs_frames")
+    digest = dj_models.CharField(max_length=64, unique=True)
+    raw = dj_models.BinaryField()

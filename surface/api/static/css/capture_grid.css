@@ -1,0 +1,59 @@
+.sc-code-picker {
+    box-sizing: border-box;
+    padding: 5px;
+    background: #fff;
+    border: 1px solid #d4d4d4;
+    border-radius: 6px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.14);
+    color: #303030;
+}
+/* Isolate the compact editor from global Materialize input sizing. */
+.sc-code-picker.ag-custom-component-popup > input.browser-default {
+    display: block;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100%;
+    min-width: 0;
+    height: 30px !important;
+    min-height: 0 !important;
+    margin: 0 0 4px !important;
+    padding: 0 8px !important;
+    border: 1px solid #c8c8c8 !important;
+    border-radius: 4px;
+    background: #fff;
+    color: #303030;
+    font: inherit;
+    line-height: normal !important;
+    box-shadow: none !important;
+}
+.sc-code-picker.ag-custom-component-popup > input.browser-default:focus {
+    outline: none;
+    border-color: #1976d2 !important;
+    box-shadow: inset 0 0 0 1px #1976d2 !important;
+}
+.sc-code-picker [role=listbox] { max-height:240px;overflow:auto; }
+.sc-code-picker [role=option] { padding:5px 9px; cursor:pointer; }
+.sc-code-picker [role=option]:hover,.sc-code-picker [aria-selected=true] { background:#e6effb; }
+
+/* Keep the keyboard focus ring on the cell, away from the text and caret. */
+.cf-page .cf-grid .ag-cell-inline-editing {
+    border: 1px solid #1976d2 !important;
+    box-shadow: none !important;
+}
+.cf-page .cf-grid .ag-cell-inline-editing .ag-input-field-input,
+.cf-page .cf-grid .ag-cell-inline-editing .ag-input-wrapper {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    box-sizing: border-box !important;
+}
+
+/* Materialize disables pointer events on native checkboxes. AG Grid uses
+   a transparent input over its check mark as the actual click target. */
+:is(.cf-page, .mc-page, .sc-page) .ag-selection-checkbox input.ag-checkbox-input:not(:disabled) {
+    pointer-events: auto !important;
+    cursor: pointer;
+}

@@ -1,0 +1,45 @@
+<section v-show="panelVisible" class="reading-panel" aria-label="Selected observation">
+    <div class="reading-panel-head">
+        <v-btn icon small :aria-expanded="String(panelExpanded)" aria-controls="reading-detail"
+               :aria-label="panelExpanded ? 'Collapse observation details' : 'Expand observation details'"
+               @click="panelExpanded = !panelExpanded">
+            <v-icon>[[ panelExpanded ? 'mdi-chevron-up' : 'mdi-chevron-down' ]]</v-icon>
+        </v-btn>
+        <strong>Selected observation</strong>
+        <span class="reading-caption" aria-live="polite">[[ readingCaption ]]</span>
+        <v-chip v-if="selectedReading && selectedReading.locked" small color="purple darken-3" dark>
+            <v-icon left small>mdi-lock</v-icon>[[ selectedReading.status ]]
+        </v-chip>
+    </div>
+    <div v-show="panelExpanded" id="reading-detail" class="reading-detail">
+        <v-text-field label="Observer" readonly tabindex="-1" outlined dense hide-details
+                      :value="selectedReading ? selectedReading.observer || '—' : '—'"></v-text-field>
+        <v-text-field label="Remarks" outlined dense hide-details maxlength="1000"
+                      :value="selectedReading ? selectedReading.note : ''"
+                      :disabled="!!(selectedReading && selectedReading.locked)"
+                      :readonly="!remarkEditable"
+                      :placeholder="selectedReading && !selectedReading.filled ? 'Enter a reading first' : 'Add a remark for this reading'"
+                      @input="editRemark"></v-text-field>
+        <v-btn v-if="panelWritable" outlined small color="primary"
+               :disabled="!remarkEditable || !copyTargets.length || !selectedReading.note.trim()"
+               @click="bulkDialog=true">
+            <v-icon small left>mdi-content-copy</v-icon>Apply to row
+        </v-btn>
+    </div>
+</section>
+<v-dialog v-model="bulkDialog" max-width="480">
+    <v-card v-if="bulkDialog && selectedReading">
+        <v-card-title>Apply this remark to the row?</v-card-title>
+        <v-card-text>
+            <p><strong>[[ selectedReading.label ]]</strong></p>
+            <p class="reading-quote">[[ selectedReading.note ]]</p>
+            <p>This will change [[ copyTargets.length ]] other reading(s) and replace [[ replaceCount ]] existing remark(s).</p>
+            Empty, missing and locked readings are skipped. Changes stay in the form until you save.
+        </v-card-text>
+        <v-card-actions>
+            <v-spacer></v-spacer>
+            <v-btn text @click="bulkDialog=false">Cancel</v-btn>
+            <v-btn depressed color="primary" @click="copyRemark">Apply to row</v-btn>
+        </v-card-actions>
+    </v-card>
+</v-dialog>

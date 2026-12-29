@@ -5,6 +5,136 @@ All notable changes to SURFACE CDMS will be documented in this file.
 This project follows Semantic Versioning.
 
 
+## [1.1.0] - 2026-12-29
+
+SURFACE CDMS 1.1.0 introduces a redesigned installation experience,
+expanded international support, improved deployment recovery and
+enhanced default quality control configurations.
+
+### Installation and Deployment
+
+- Redesigned the multilingual installation wizard and navigation.
+- Introduced a local installation worker and improved system compatibility checks.
+- Added dedicated System Checks with blocking and non-blocking results.
+- Added Demo installation with dedicated branding, a world map and demonstration fixtures.
+- Improved backup selection, installation progress monitoring and error reporting.
+- Added protection and management of previous installations.
+- Improved Docker permission handling and administrator verification.
+
+### Database Restoration and Recovery
+
+- Added recovery and continuation of interrupted database migrations.
+- Added installation recovery through the wizard and surface install --resume.
+- Improved compatibility checks for restored databases.
+- Preserved existing database configurations by skipping initial and country-specific fixtures during restoration.
+- Improved handling of existing administrator accounts during restoration.
+- Corrected migration issues affecting persistence thresholds and legacy cloud-height variables.
+
+### International Support
+
+- Expanded support to 52 country and territory profiles.
+- Expanded geographical coverage across WMO Regions III and IV, including additional support for Albania.
+- Introduced country-specific branding, geographical boundaries, administrative regions and timezone configurations.
+- Added a searchable country directory with flags, ISO codes and interactive map previews.
+- Updated default WIS2 topic hierarchy configurations.
+
+### Quality Control
+
+- Added seven default reference stations.
+- Added 1,064 default reference station-variable assignments.
+- Added 2,976 monthly range thresholds.
+- Added 252 step thresholds.
+- Added 318 persistence thresholds.
+
+### Application Improvements
+
+- Excluded reference stations from FTP and LRGS ingestion station selection.
+- Excluded reference stations from the station metadata queryset.
+- Enabled the station map basemap by default.
+
+### Maintenance
+
+- Improved installer translations and configuration terminology.
+- Expanded automated installation, recovery and package integrity tests.
+- Standardized application artifact generation and release packaging.
+- Updated developer and release documentation.
+
+### Upgrade Notes
+
+- Existing database installations retain their configurations during restoration.
+- Additional reference stations and quality control fixtures may require manual installation when restoring an existing database.
+- Administrators should review country-specific WIS2 topic hierarchy settings before operational use.
+
+
+## [1.1.0-rc.1] - 2026-12-28
+
+### Changed
+
+- Renamed Fresh installation to New installation throughout the installer.
+- Simplified installation instructions and improved wizard navigation feedback.
+- Updated the installer exit button styling.
+- Improved the Demo installation disclaimer to clarify feature limitations.
+- Hid developer-specific configuration options from the installation wizard.
+- Updated translations to reflect the revised installer terminology.
+- Set the default WIS2 topic hierarchy to Unknown for 18 country and territory configurations where no topic was previously defined.
+
+### Fixed
+
+- Corrected the System Checks navigation indicator so non-blocking review items no longer prevent the step from displaying as complete.
+
+### Maintenance
+
+- Updated installer smoke tests and developer documentation to reflect the revised installation terminology.
+
+
+## [1.1.0-beta.3] - 2026-12-22
+
+### Added
+
+- Added seven default reference stations for quality control.
+- Added 1,064 default reference station-variable assignments.
+- Added 2,976 monthly range thresholds, 252 step thresholds and 318 persistence thresholds.
+
+### Changed
+
+- Updated the embedded SURFACE application to include the default reference station fixtures for fresh (new) installations.
+
+
+## [1.1.0-beta.2] - 2026-12-22
+
+### Added
+
+- Added Demo installation with a world map, UTC, dedicated branding and fixtures. Demo skips country setup and sets `SURFACE_IS_DEMO=True` in `production.env`.
+- Added restore recovery in the wizard and through `surface install --resume`. After correcting a migration failure, administrators can retry without restoring the database again.
+- Added a choice to enter different credentials or skip administrator creation when a requested username already exists in a restored database.
+- Added optional Docker group membership and a developer setting for `SURFACE_DJANGO_DEBUG`.
+
+### Changed
+
+- Expanded country and territory profiles across WMO Regions III and IV and added Albania. Updated geographic boundaries, time zones, branding and reference data.
+- Reworked the country selector into a searchable directory with flags and ISO codes. The map expands in the overview and displays the selected country's settings in a footer.
+- Updated the Vuetify wizard, backup file picker, progress display and recovery prompts. Resuming a paused installation requires fresh sudo authorization.
+- Updated the installer CLI to account for the current user's Docker permissions.
+- Moved GeoJSON files to Git LFS and expanded the developer release and migration guidance.
+
+### Fixed
+
+- Corrected task counts and progress percentages when resuming a restore.
+- Updated `wx.0080` to avoid pending PostgreSQL trigger events when filling missing persistence windows before applying non-null constraints.
+- Updated `wx.0090` to disambiguate known legacy cloud-height variable names before enforcing uniqueness. Other duplicate names or symbols still require review.
+
+### Restore notes
+
+- The installer applies compatible forward migrations and skips initial and country-specific fixtures on restore. Administrators should review new reference data separately.
+- Duplicate station names or aliases may need manual correction before resuming. The installer does not rename stations automatically.
+
+
+## [1.1.0-beta.1] · Local testing
+
+- Added the local installer worker, preflight and retention controls, restore migration checks, country branding and the multilingual Atlantic wizard.
+- Added administrator verification, CLI history and package checks.
+- Unified the repository and installer build commands.
+
 ## [1.0.0] - 2026-05-27
 
 ### Added

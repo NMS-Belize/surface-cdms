@@ -1,0 +1,88 @@
+<style>
+  /* A persistent control for platforms that hide native scrollbars. */
+  .v-application input.capture-scroll[type=range] {
+    display:block; width:100%; height:24px; margin:0 0 4px; padding:0;
+    background:transparent; border:0; cursor:pointer;
+    appearance:none; -webkit-appearance:none; touch-action:pan-y;
+  }
+  .capture-scroll + span.thumb {display:none!important}
+  .capture-scroll::-webkit-slider-runnable-track {height:10px;border-radius:6px;background:#e3e8eb}
+  .capture-scroll::-moz-range-track {height:10px;border-radius:6px;background:#e3e8eb}
+  .capture-scroll::-webkit-slider-thumb {
+    -webkit-appearance:none; width:var(--capture-thumb,48px);height:10px;
+    background:#607d8b;border-radius:6px;cursor:grab;
+  }
+  .capture-scroll::-moz-range-thumb {
+    width:var(--capture-thumb,48px);height:10px;border:0;
+    background:#607d8b;border-radius:6px;cursor:grab;
+  }
+  .capture-scroll:active::-webkit-slider-thumb {background:#1976d2;cursor:grabbing}
+  .capture-scroll:active::-moz-range-thumb {background:#1976d2;cursor:grabbing}
+  .v-application input.capture-scroll:disabled {opacity:.4;cursor:default}
+  .capture-scroll:focus-visible {outline:2px solid #1976d2;outline-offset:1px}
+</style>
+<script>
+(function () {
+  // Materialize inserts a span.thumb before Vue mounts. Ignore it when locating the grid.
+  const cleanups = new WeakMap();
+  Vue.directive('capture-scroll', {
+    inserted(el) {
+      el.value = '0';
+      let host = el.nextElementSibling;
+      while (host && host.matches('span.thumb')) host = host.nextElementSibling;
+      if (!host) return;
+      let viewport, content;
+      const sync = () => {
+        if (viewport) el.value = String(Math.round(viewport.scrollLeft));
+      };
+      const size = () => {
+        if (!viewport) return;
+        const width = viewport.clientWidth;
+        const total = viewport.scrollWidth;
+        const max = Math.max(0,total-width);
+        el.disabled = !width || !max;
+        el.max = String(max || 1);
+        const thumb = el.disabled ? el.clientWidth :
+          Math.max(36,Math.round(el.clientWidth*width/total));
+        el.style.setProperty('--capture-thumb',Math.min(thumb,el.clientWidth)+'px');
+        sync();
+      };
+      const resize = new ResizeObserver(size);
+      const connect = () => {
+        const next = host.matches('.creator-viewport') ? host : host.querySelector('.ag-center-cols-viewport');
+        const inside = next && next.querySelector('table,.ag-center-cols-container');
+        if (next === viewport && inside === content) return;
+        if (viewport) viewport.removeEventListener('scroll',sync);
+        resize.disconnect();
+        viewport = next;
+        content = inside;
+        el.disabled = true;
+        if (!viewport) return;
+        viewport.addEventListener('scroll',sync,{passive:true});
+        resize.observe(viewport);
+        resize.observe(el);
+        if (content) resize.observe(content);
+        size();
+      };
+      const move = () => { if (viewport) viewport.scrollLeft = Number(el.value); };
+      const mount = new MutationObserver(() => {
+        if (!content || !host.contains(content)) connect();
+      });
+      mount.observe(host,{childList:true,subtree:true});
+      el.addEventListener('input',move);
+      connect();
+      cleanups.set(el, () => {
+        resize.disconnect();
+        mount.disconnect();
+        if (viewport) viewport.removeEventListener('scroll',sync);
+        el.removeEventListener('input',move);
+      });
+    },
+    unbind(el) {
+      const remove = cleanups.get(el);
+      if (remove) remove();
+      cleanups.delete(el);
+    }
+  });
+})();
+</script>

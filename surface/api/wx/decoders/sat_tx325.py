@@ -1,6 +1,9 @@
 # SAT_TX325
 
 import logging
+from collections import Counter
+
+from wx.decoders.lrgs_common import numeric_record, observation_lines, observation_time
 from datetime import datetime, timedelta
 
 import pytz
@@ -11,6 +14,8 @@ from wx.models import VariableFormat, DcpMessages
 
 tz_utc = pytz.timezone("UTC")
 tz_bz = pytz.timezone("Etc/GMT+6")
+
+LRGS_FORMAT_ID = 7
 
 ELEMENTS = {
     "BATTERY VOLTAGE": 200,
@@ -187,3 +192,48 @@ def read_data(station_id, dcp_address, config_file, response, err_message):
         insert(records)
     else:
         print('SAT_TX325 DECODER - NO DATA FOUND - ' + err_message.decode('ascii'))
+
+
+def decode_message(station_id, header_date, payload, interval_lookup_table):
+    """Decode one archived LRGS payload without writing to the database."""
+    records, issues = [], Counter()
+    # Some SAT_TX325 bodies start with a standalone quote before THHMM.
+    # Ignore only that first line, never embedded quotes or malformed rows.
+    first = True
+    for text in observation_lines(payload, issues):
+        if first:
+            first = False
+            if text == '"':
+                continue
+        fields = [field.strip() for field in text.split(',')]
+        if fields[-1] == '':
+            fields.pop()
+        # Some loggers append a thirteenth, unmapped field.
+        if len(fields) == len(ELEMENTS) + 2:
+            fields.pop()
+        if len(fields) != len(ELEMENTS) + 1:
+            issues[f'SAT_TX325 expected {len(ELEMENTS)} measurements, received {len(fields) - 1}. Check the archived message.'] += 1
+            continue
+        try:
+            if not fields[0].startswith('T'):
+                raise ValueError('Expected THHMM')
+            stamp = observation_time(header_date, fields[0][1:])
+        except ValueError:
+            issues['Invalid observation time'] += 1
+            continue
+
+        for position, variable in enumerate(ELEMENTS.values(), 1):
+            token = fields[position]
+            # Preserve existing scaling. G/B remain available in the archive.
+            if position > 2 and token.endswith(('G', 'B')):
+                token = token[:-1]
+            record = numeric_record(
+                station_id, variable, interval_lookup_table[str(position)],
+                stamp, token, issues,
+                divisor=10 if position > 2 else 1,
+            )
+            if record is not None:
+                records.append(record)
+    if not records and not issues:
+        issues['No observations after the opening quote'] += 1
+    return records, issues

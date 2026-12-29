@@ -1,0 +1,3818 @@
+[
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 181,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.616Z",
+    "updated_at": "2026-10-23T15:51:06.616Z",
+    "station": 905,
+    "variable": 10,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 182,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.621Z",
+    "updated_at": "2026-10-23T15:51:06.621Z",
+    "station": 905,
+    "variable": 12,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 183,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.625Z",
+    "updated_at": "2026-10-23T15:51:06.625Z",
+    "station": 905,
+    "variable": 16,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 184,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.629Z",
+    "updated_at": "2026-10-23T15:51:06.629Z",
+    "station": 905,
+    "variable": 14,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 185,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.633Z",
+    "updated_at": "2026-10-23T15:51:06.633Z",
+    "station": 905,
+    "variable": 18,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 186,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.637Z",
+    "updated_at": "2026-10-23T15:51:06.637Z",
+    "station": 905,
+    "variable": 106,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 187,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.641Z",
+    "updated_at": "2026-10-23T15:51:06.641Z",
+    "station": 905,
+    "variable": 4052,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 188,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.645Z",
+    "updated_at": "2026-10-23T15:51:06.645Z",
+    "station": 905,
+    "variable": 105,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 189,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.650Z",
+    "updated_at": "2026-10-23T15:51:06.650Z",
+    "station": 905,
+    "variable": 104,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 190,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.654Z",
+    "updated_at": "2026-10-23T15:51:06.654Z",
+    "station": 905,
+    "variable": 40,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 191,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.658Z",
+    "updated_at": "2026-10-23T15:51:06.658Z",
+    "station": 905,
+    "variable": 4053,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 192,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.662Z",
+    "updated_at": "2026-10-23T15:51:06.662Z",
+    "station": 905,
+    "variable": 4054,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 193,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.666Z",
+    "updated_at": "2026-10-23T15:51:06.666Z",
+    "station": 905,
+    "variable": 101,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 194,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.670Z",
+    "updated_at": "2026-10-23T15:51:06.670Z",
+    "station": 905,
+    "variable": 0,
+    "window": 724,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 195,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.675Z",
+    "updated_at": "2026-10-23T15:51:06.675Z",
+    "station": 905,
+    "variable": 61,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 196,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.679Z",
+    "updated_at": "2026-10-23T15:51:06.679Z",
+    "station": 905,
+    "variable": 60,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 197,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.684Z",
+    "updated_at": "2026-10-23T15:51:06.684Z",
+    "station": 905,
+    "variable": 4010,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 198,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.688Z",
+    "updated_at": "2026-10-23T15:51:06.688Z",
+    "station": 905,
+    "variable": 4011,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 199,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.692Z",
+    "updated_at": "2026-10-23T15:51:06.692Z",
+    "station": 905,
+    "variable": 30,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 200,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.695Z",
+    "updated_at": "2026-10-23T15:51:06.695Z",
+    "station": 905,
+    "variable": 34,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 201,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.698Z",
+    "updated_at": "2026-10-23T15:51:06.698Z",
+    "station": 905,
+    "variable": 33,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 202,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.702Z",
+    "updated_at": "2026-10-23T15:51:06.702Z",
+    "station": 905,
+    "variable": 32,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 203,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.706Z",
+    "updated_at": "2026-10-23T15:51:06.706Z",
+    "station": 905,
+    "variable": 21,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 204,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.710Z",
+    "updated_at": "2026-10-23T15:51:06.710Z",
+    "station": 905,
+    "variable": 23,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 205,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.714Z",
+    "updated_at": "2026-10-23T15:51:06.714Z",
+    "station": 905,
+    "variable": 77,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 206,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.718Z",
+    "updated_at": "2026-10-23T15:51:06.718Z",
+    "station": 905,
+    "variable": 100,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 207,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.722Z",
+    "updated_at": "2026-10-23T15:51:06.722Z",
+    "station": 905,
+    "variable": 102,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 208,
+  "fields": {
+    "created_at": "2026-10-23T15:51:06.726Z",
+    "updated_at": "2026-10-23T15:51:06.726Z",
+    "station": 905,
+    "variable": 103,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 209,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.765Z",
+    "updated_at": "2026-10-23T16:02:25.765Z",
+    "station": 906,
+    "variable": 10,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 210,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.769Z",
+    "updated_at": "2026-10-23T16:02:25.769Z",
+    "station": 906,
+    "variable": 12,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 211,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.774Z",
+    "updated_at": "2026-10-23T16:02:25.774Z",
+    "station": 906,
+    "variable": 16,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 212,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.778Z",
+    "updated_at": "2026-10-23T16:02:25.778Z",
+    "station": 906,
+    "variable": 14,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 213,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.782Z",
+    "updated_at": "2026-10-23T16:02:25.782Z",
+    "station": 906,
+    "variable": 18,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 214,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.786Z",
+    "updated_at": "2026-10-23T16:02:25.786Z",
+    "station": 906,
+    "variable": 106,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 215,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.790Z",
+    "updated_at": "2026-10-23T16:02:25.790Z",
+    "station": 906,
+    "variable": 4052,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 216,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.794Z",
+    "updated_at": "2026-10-23T16:02:25.794Z",
+    "station": 906,
+    "variable": 105,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 217,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.798Z",
+    "updated_at": "2026-10-23T16:02:25.798Z",
+    "station": 906,
+    "variable": 104,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 218,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.802Z",
+    "updated_at": "2026-10-23T16:02:25.802Z",
+    "station": 906,
+    "variable": 40,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 219,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.806Z",
+    "updated_at": "2026-10-23T16:02:25.806Z",
+    "station": 906,
+    "variable": 4053,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 220,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.810Z",
+    "updated_at": "2026-10-23T16:02:25.810Z",
+    "station": 906,
+    "variable": 4054,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 221,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.814Z",
+    "updated_at": "2026-10-23T16:02:25.814Z",
+    "station": 906,
+    "variable": 101,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 222,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.818Z",
+    "updated_at": "2026-10-23T16:02:25.818Z",
+    "station": 906,
+    "variable": 0,
+    "window": 724,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 223,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.822Z",
+    "updated_at": "2026-10-23T16:02:25.822Z",
+    "station": 906,
+    "variable": 61,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 224,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.827Z",
+    "updated_at": "2026-10-23T16:02:25.827Z",
+    "station": 906,
+    "variable": 60,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 225,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.831Z",
+    "updated_at": "2026-10-23T16:02:25.831Z",
+    "station": 906,
+    "variable": 4010,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 226,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.835Z",
+    "updated_at": "2026-10-23T16:02:25.835Z",
+    "station": 906,
+    "variable": 4011,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 227,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.839Z",
+    "updated_at": "2026-10-23T16:02:25.839Z",
+    "station": 906,
+    "variable": 30,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 228,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.843Z",
+    "updated_at": "2026-10-23T16:02:25.843Z",
+    "station": 906,
+    "variable": 34,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 229,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.848Z",
+    "updated_at": "2026-10-23T16:02:25.848Z",
+    "station": 906,
+    "variable": 33,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 230,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.852Z",
+    "updated_at": "2026-10-23T16:02:25.852Z",
+    "station": 906,
+    "variable": 32,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 231,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.856Z",
+    "updated_at": "2026-10-23T16:02:25.856Z",
+    "station": 906,
+    "variable": 21,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 232,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.860Z",
+    "updated_at": "2026-10-23T16:02:25.860Z",
+    "station": 906,
+    "variable": 23,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 233,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.864Z",
+    "updated_at": "2026-10-23T16:02:25.864Z",
+    "station": 906,
+    "variable": 77,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 234,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.868Z",
+    "updated_at": "2026-10-23T16:02:25.868Z",
+    "station": 906,
+    "variable": 100,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 235,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.872Z",
+    "updated_at": "2026-10-23T16:02:25.872Z",
+    "station": 906,
+    "variable": 102,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 236,
+  "fields": {
+    "created_at": "2026-10-23T16:02:25.876Z",
+    "updated_at": "2026-10-23T16:02:25.876Z",
+    "station": 906,
+    "variable": 103,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 237,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.961Z",
+    "updated_at": "2026-10-23T16:03:25.961Z",
+    "station": 902,
+    "variable": 10,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 238,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.965Z",
+    "updated_at": "2026-10-23T16:03:25.965Z",
+    "station": 902,
+    "variable": 12,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 239,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.969Z",
+    "updated_at": "2026-10-23T16:03:25.969Z",
+    "station": 902,
+    "variable": 16,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 240,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.973Z",
+    "updated_at": "2026-10-23T16:03:25.973Z",
+    "station": 902,
+    "variable": 14,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 241,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.976Z",
+    "updated_at": "2026-10-23T16:03:25.976Z",
+    "station": 902,
+    "variable": 18,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 242,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.979Z",
+    "updated_at": "2026-10-23T16:03:25.979Z",
+    "station": 902,
+    "variable": 106,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 243,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.983Z",
+    "updated_at": "2026-10-23T16:03:25.983Z",
+    "station": 902,
+    "variable": 4052,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 244,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.987Z",
+    "updated_at": "2026-10-23T16:03:25.987Z",
+    "station": 902,
+    "variable": 105,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 245,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.990Z",
+    "updated_at": "2026-10-23T16:03:25.991Z",
+    "station": 902,
+    "variable": 104,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 246,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.995Z",
+    "updated_at": "2026-10-23T16:03:25.995Z",
+    "station": 902,
+    "variable": 40,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 247,
+  "fields": {
+    "created_at": "2026-10-23T16:03:25.999Z",
+    "updated_at": "2026-10-23T16:03:25.999Z",
+    "station": 902,
+    "variable": 4053,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 248,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.002Z",
+    "updated_at": "2026-10-23T16:03:26.002Z",
+    "station": 902,
+    "variable": 4054,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 249,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.006Z",
+    "updated_at": "2026-10-23T16:03:26.006Z",
+    "station": 902,
+    "variable": 101,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 250,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.011Z",
+    "updated_at": "2026-10-23T16:03:26.011Z",
+    "station": 902,
+    "variable": 0,
+    "window": 724,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 251,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.015Z",
+    "updated_at": "2026-10-23T16:03:26.015Z",
+    "station": 902,
+    "variable": 61,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 252,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.019Z",
+    "updated_at": "2026-10-23T16:03:26.019Z",
+    "station": 902,
+    "variable": 60,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 253,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.023Z",
+    "updated_at": "2026-10-23T16:03:26.023Z",
+    "station": 902,
+    "variable": 4010,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 254,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.027Z",
+    "updated_at": "2026-10-23T16:03:26.027Z",
+    "station": 902,
+    "variable": 4011,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 255,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.031Z",
+    "updated_at": "2026-10-23T16:03:26.031Z",
+    "station": 902,
+    "variable": 30,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 256,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.035Z",
+    "updated_at": "2026-10-23T16:03:26.035Z",
+    "station": 902,
+    "variable": 34,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 257,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.039Z",
+    "updated_at": "2026-10-23T16:03:26.039Z",
+    "station": 902,
+    "variable": 33,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 258,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.043Z",
+    "updated_at": "2026-10-23T16:03:26.043Z",
+    "station": 902,
+    "variable": 32,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 259,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.048Z",
+    "updated_at": "2026-10-23T16:03:26.048Z",
+    "station": 902,
+    "variable": 21,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 260,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.053Z",
+    "updated_at": "2026-10-23T16:03:26.053Z",
+    "station": 902,
+    "variable": 23,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 261,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.056Z",
+    "updated_at": "2026-10-23T16:03:26.056Z",
+    "station": 902,
+    "variable": 77,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 262,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.059Z",
+    "updated_at": "2026-10-23T16:03:26.059Z",
+    "station": 902,
+    "variable": 100,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 263,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.062Z",
+    "updated_at": "2026-10-23T16:03:26.062Z",
+    "station": 902,
+    "variable": 102,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 264,
+  "fields": {
+    "created_at": "2026-10-23T16:03:26.065Z",
+    "updated_at": "2026-10-23T16:03:26.065Z",
+    "station": 902,
+    "variable": 103,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 265,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.732Z",
+    "updated_at": "2026-10-23T16:05:17.732Z",
+    "station": 904,
+    "variable": 10,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 266,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.736Z",
+    "updated_at": "2026-10-23T16:05:17.736Z",
+    "station": 904,
+    "variable": 12,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 267,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.739Z",
+    "updated_at": "2026-10-23T16:05:17.740Z",
+    "station": 904,
+    "variable": 16,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 268,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.743Z",
+    "updated_at": "2026-10-23T16:05:17.743Z",
+    "station": 904,
+    "variable": 14,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 269,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.747Z",
+    "updated_at": "2026-10-23T16:05:17.747Z",
+    "station": 904,
+    "variable": 18,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 270,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.751Z",
+    "updated_at": "2026-10-23T16:05:17.751Z",
+    "station": 904,
+    "variable": 106,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 271,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.755Z",
+    "updated_at": "2026-10-23T16:05:17.755Z",
+    "station": 904,
+    "variable": 4052,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 272,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.759Z",
+    "updated_at": "2026-10-23T16:05:17.759Z",
+    "station": 904,
+    "variable": 105,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 273,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.762Z",
+    "updated_at": "2026-10-23T16:05:17.762Z",
+    "station": 904,
+    "variable": 104,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 274,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.767Z",
+    "updated_at": "2026-10-23T16:05:17.767Z",
+    "station": 904,
+    "variable": 40,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 275,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.771Z",
+    "updated_at": "2026-10-23T16:05:17.771Z",
+    "station": 904,
+    "variable": 4053,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 276,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.775Z",
+    "updated_at": "2026-10-23T16:05:17.775Z",
+    "station": 904,
+    "variable": 4054,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 277,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.779Z",
+    "updated_at": "2026-10-23T16:05:17.779Z",
+    "station": 904,
+    "variable": 101,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 278,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.783Z",
+    "updated_at": "2026-10-23T16:05:17.783Z",
+    "station": 904,
+    "variable": 0,
+    "window": 724,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 279,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.787Z",
+    "updated_at": "2026-10-23T16:05:17.787Z",
+    "station": 904,
+    "variable": 61,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 280,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.791Z",
+    "updated_at": "2026-10-23T16:05:17.791Z",
+    "station": 904,
+    "variable": 60,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 281,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.794Z",
+    "updated_at": "2026-10-23T16:05:17.794Z",
+    "station": 904,
+    "variable": 4010,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 282,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.798Z",
+    "updated_at": "2026-10-23T16:05:17.798Z",
+    "station": 904,
+    "variable": 4011,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 283,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.802Z",
+    "updated_at": "2026-10-23T16:05:17.802Z",
+    "station": 904,
+    "variable": 30,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 284,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.806Z",
+    "updated_at": "2026-10-23T16:05:17.806Z",
+    "station": 904,
+    "variable": 34,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 285,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.809Z",
+    "updated_at": "2026-10-23T16:05:17.809Z",
+    "station": 904,
+    "variable": 33,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 286,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.814Z",
+    "updated_at": "2026-10-23T16:05:17.814Z",
+    "station": 904,
+    "variable": 32,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 287,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.817Z",
+    "updated_at": "2026-10-23T16:05:17.817Z",
+    "station": 904,
+    "variable": 21,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 288,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.822Z",
+    "updated_at": "2026-10-23T16:05:17.822Z",
+    "station": 904,
+    "variable": 23,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 289,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.826Z",
+    "updated_at": "2026-10-23T16:05:17.826Z",
+    "station": 904,
+    "variable": 77,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 290,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.830Z",
+    "updated_at": "2026-10-23T16:05:17.830Z",
+    "station": 904,
+    "variable": 100,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 291,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.835Z",
+    "updated_at": "2026-10-23T16:05:17.835Z",
+    "station": 904,
+    "variable": 102,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 292,
+  "fields": {
+    "created_at": "2026-10-23T16:05:17.838Z",
+    "updated_at": "2026-10-23T16:05:17.838Z",
+    "station": 904,
+    "variable": 103,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 293,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.549Z",
+    "updated_at": "2026-10-23T16:57:57.549Z",
+    "station": 907,
+    "variable": 10,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 294,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.554Z",
+    "updated_at": "2026-10-23T16:57:57.554Z",
+    "station": 907,
+    "variable": 12,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 295,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.558Z",
+    "updated_at": "2026-10-23T16:57:57.558Z",
+    "station": 907,
+    "variable": 16,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 296,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.562Z",
+    "updated_at": "2026-10-23T16:57:57.562Z",
+    "station": 907,
+    "variable": 14,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 297,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.565Z",
+    "updated_at": "2026-10-23T16:57:57.565Z",
+    "station": 907,
+    "variable": 18,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 298,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.568Z",
+    "updated_at": "2026-10-23T16:57:57.568Z",
+    "station": 907,
+    "variable": 106,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 299,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.572Z",
+    "updated_at": "2026-10-23T16:57:57.572Z",
+    "station": 907,
+    "variable": 4052,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 300,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.576Z",
+    "updated_at": "2026-10-23T16:57:57.576Z",
+    "station": 907,
+    "variable": 105,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 301,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.580Z",
+    "updated_at": "2026-10-23T16:57:57.580Z",
+    "station": 907,
+    "variable": 104,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 302,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.583Z",
+    "updated_at": "2026-10-23T16:57:57.583Z",
+    "station": 907,
+    "variable": 19,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 303,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.587Z",
+    "updated_at": "2026-10-23T16:57:57.587Z",
+    "station": 907,
+    "variable": 4008,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 304,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.591Z",
+    "updated_at": "2026-10-23T16:57:57.591Z",
+    "station": 907,
+    "variable": 4009,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 305,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.595Z",
+    "updated_at": "2026-10-23T16:57:57.595Z",
+    "station": 907,
+    "variable": 40,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 306,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.599Z",
+    "updated_at": "2026-10-23T16:57:57.599Z",
+    "station": 907,
+    "variable": 4053,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 307,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.603Z",
+    "updated_at": "2026-10-23T16:57:57.603Z",
+    "station": 907,
+    "variable": 4054,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 308,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.607Z",
+    "updated_at": "2026-10-23T16:57:57.607Z",
+    "station": 907,
+    "variable": 101,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 309,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.611Z",
+    "updated_at": "2026-10-23T16:57:57.611Z",
+    "station": 907,
+    "variable": 0,
+    "window": 724,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 310,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.615Z",
+    "updated_at": "2026-10-23T16:57:57.615Z",
+    "station": 907,
+    "variable": 61,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 311,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.620Z",
+    "updated_at": "2026-10-23T16:57:57.620Z",
+    "station": 907,
+    "variable": 60,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 312,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.624Z",
+    "updated_at": "2026-10-23T16:57:57.624Z",
+    "station": 907,
+    "variable": 4010,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 313,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.629Z",
+    "updated_at": "2026-10-23T16:57:57.629Z",
+    "station": 907,
+    "variable": 4011,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 314,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.633Z",
+    "updated_at": "2026-10-23T16:57:57.633Z",
+    "station": 907,
+    "variable": 30,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 315,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.638Z",
+    "updated_at": "2026-10-23T16:57:57.638Z",
+    "station": 907,
+    "variable": 34,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 316,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.642Z",
+    "updated_at": "2026-10-23T16:57:57.642Z",
+    "station": 907,
+    "variable": 33,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 317,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.646Z",
+    "updated_at": "2026-10-23T16:57:57.646Z",
+    "station": 907,
+    "variable": 32,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 318,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.651Z",
+    "updated_at": "2026-10-23T16:57:57.651Z",
+    "station": 907,
+    "variable": 21,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 319,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.655Z",
+    "updated_at": "2026-10-23T16:57:57.655Z",
+    "station": 907,
+    "variable": 23,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 320,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.660Z",
+    "updated_at": "2026-10-23T16:57:57.660Z",
+    "station": 907,
+    "variable": 77,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 321,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.664Z",
+    "updated_at": "2026-10-23T16:57:57.664Z",
+    "station": 907,
+    "variable": 100,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 322,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.669Z",
+    "updated_at": "2026-10-23T16:57:57.669Z",
+    "station": 907,
+    "variable": 102,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 323,
+  "fields": {
+    "created_at": "2026-10-23T16:57:57.673Z",
+    "updated_at": "2026-10-23T16:57:57.673Z",
+    "station": 907,
+    "variable": 103,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 324,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.716Z",
+    "updated_at": "2026-10-23T17:01:24.716Z",
+    "station": 903,
+    "variable": 10,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 325,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.721Z",
+    "updated_at": "2026-10-23T17:01:24.721Z",
+    "station": 903,
+    "variable": 12,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 326,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.725Z",
+    "updated_at": "2026-10-23T17:01:24.725Z",
+    "station": 903,
+    "variable": 16,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 327,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.729Z",
+    "updated_at": "2026-10-23T17:01:24.729Z",
+    "station": 903,
+    "variable": 14,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 328,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.733Z",
+    "updated_at": "2026-10-23T17:01:24.733Z",
+    "station": 903,
+    "variable": 18,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 329,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.737Z",
+    "updated_at": "2026-10-23T17:01:24.737Z",
+    "station": 903,
+    "variable": 11,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 330,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.741Z",
+    "updated_at": "2026-10-23T17:01:24.741Z",
+    "station": 903,
+    "variable": 19,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 331,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.745Z",
+    "updated_at": "2026-10-23T17:01:24.745Z",
+    "station": 903,
+    "variable": 4008,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 332,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.749Z",
+    "updated_at": "2026-10-23T17:01:24.749Z",
+    "station": 903,
+    "variable": 4009,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 333,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.753Z",
+    "updated_at": "2026-10-23T17:01:24.753Z",
+    "station": 903,
+    "variable": 40,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 334,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.757Z",
+    "updated_at": "2026-10-23T17:01:24.757Z",
+    "station": 903,
+    "variable": 4053,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 335,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.761Z",
+    "updated_at": "2026-10-23T17:01:24.761Z",
+    "station": 903,
+    "variable": 4054,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 336,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.767Z",
+    "updated_at": "2026-10-23T17:01:24.767Z",
+    "station": 903,
+    "variable": 101,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 337,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.773Z",
+    "updated_at": "2026-10-23T17:01:24.773Z",
+    "station": 903,
+    "variable": 0,
+    "window": 724,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 338,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.779Z",
+    "updated_at": "2026-10-23T17:01:24.779Z",
+    "station": 903,
+    "variable": 34,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 339,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.784Z",
+    "updated_at": "2026-10-23T17:01:24.784Z",
+    "station": 903,
+    "variable": 33,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 340,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.788Z",
+    "updated_at": "2026-10-23T17:01:24.788Z",
+    "station": 903,
+    "variable": 32,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 341,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.792Z",
+    "updated_at": "2026-10-23T17:01:24.792Z",
+    "station": 903,
+    "variable": 21,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 342,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.796Z",
+    "updated_at": "2026-10-23T17:01:24.796Z",
+    "station": 903,
+    "variable": 23,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 343,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.799Z",
+    "updated_at": "2026-10-23T17:01:24.799Z",
+    "station": 903,
+    "variable": 77,
+    "window": 120,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 344,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.804Z",
+    "updated_at": "2026-10-23T17:01:24.804Z",
+    "station": 903,
+    "variable": 100,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 345,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.808Z",
+    "updated_at": "2026-10-23T17:01:24.808Z",
+    "station": 903,
+    "variable": 102,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 346,
+  "fields": {
+    "created_at": "2026-10-23T17:01:24.812Z",
+    "updated_at": "2026-10-23T17:01:24.812Z",
+    "station": 903,
+    "variable": 103,
+    "window": 120,
+    "minimum_variance": 1.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90000,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 0,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90001,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90002,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 2,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90003,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 3,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90004,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90005,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 5,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90006,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 6,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90007,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 7,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90008,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 8,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90009,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 9,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90010,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 10,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90011,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 11,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90012,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 12,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90013,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 13,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90014,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 14,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90015,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 15,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90016,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 16,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90017,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 17,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90018,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 18,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90019,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 19,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90020,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 20,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90021,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 21,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90022,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 22,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90023,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 23,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90024,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 24,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90025,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 25,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90026,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 26,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90027,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 27,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90028,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 28,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90029,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 30,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90030,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 31,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90031,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 32,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90032,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 33,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90033,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 34,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90034,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 35,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90035,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 40,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90036,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 41,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90037,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 50,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90038,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 51,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90039,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 52,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90040,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 53,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90041,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 54,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90042,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 55,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90043,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-30T16:49:53.952Z",
+    "station": 0,
+    "variable": 56,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90044,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 57,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90045,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 58,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90046,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 59,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90047,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 60,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90048,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 61,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90049,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 62,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90050,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 63,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90051,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 70,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90052,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 71,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90053,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 72,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90054,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 73,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90055,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 74,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90056,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 75,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90057,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 76,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90058,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 77,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90059,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 78,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90060,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 79,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90061,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 80,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90062,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 81,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90063,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 82,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90064,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 100,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90065,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 101,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90066,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 102,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90067,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 103,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90068,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 104,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90069,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 105,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90070,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 106,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90071,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 107,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90072,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 200,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90073,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 201,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90074,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1000,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90075,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1001,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90076,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1002,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90077,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1003,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90078,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1004,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90079,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1005,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90080,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1006,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90081,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1007,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90082,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1008,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90083,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1009,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90084,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1010,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90085,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1011,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90086,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1012,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90087,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1013,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90088,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1014,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90089,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1015,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90090,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1016,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90091,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1017,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90092,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1018,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90093,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1019,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90094,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 1020,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90095,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4005,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90096,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4006,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90097,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-30T16:48:22.330Z",
+    "station": 0,
+    "variable": 4007,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90098,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4008,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90099,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4009,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90100,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4010,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90101,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4011,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90102,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4013,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90103,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4014,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90104,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4015,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90105,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4016,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90106,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4017,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90107,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4018,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90108,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4019,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90109,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4020,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90110,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4021,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90111,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4022,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90112,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4023,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90113,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4024,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90114,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4025,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90115,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4026,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90116,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4027,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90117,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4028,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90118,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4029,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90119,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4030,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90120,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4031,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90121,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4032,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90122,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4033,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90123,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4034,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90124,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4035,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90125,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4036,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90126,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4037,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90127,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4038,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90128,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4039,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90129,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4040,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90130,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4041,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90131,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4042,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90132,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4043,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90133,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4044,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90134,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4045,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90135,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4046,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90136,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4047,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90137,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4048,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90138,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4049,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90139,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4050,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90140,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4052,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90141,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4053,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90142,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4054,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90143,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4055,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90144,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4056,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90145,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4057,
+    "window": 1,
+    "minimum_variance": 0.1
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90146,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4058,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90147,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4059,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90148,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4060,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90149,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4061,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90150,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4062,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+},
+{
+  "model": "wx.qcpersistthreshold",
+  "pk": 90151,
+  "fields": {
+    "created_at": "2026-10-12T05:33:39.837Z",
+    "updated_at": "2026-10-12T05:33:39.837Z",
+    "station": 0,
+    "variable": 4063,
+    "window": 1,
+    "minimum_variance": 0.0
+  }
+}
+]
